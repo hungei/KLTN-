@@ -1,0 +1,527 @@
+from typing import Dict, List, Any, Optional
+from datetime import datetime, timezone
+
+class BuildContextMemory:
+    """
+    Quản lý bộ nhớ hội thoại và trạng thái cấu hình PC theo phiên (session).
+    Giúp Multi-Agent ghi nhớ các linh kiện đang được thảo luận và các phản biện qua các lượt chat.
+    """
+    def __init__(self):
+        # Lưu trữ lịch sử chat: session_id -> list of message dicts
+        self._history: Dict[str, List[Dict[str, Any]]] = {}
+        # Lưu trữ ngữ cảnh cấu hình đang build: session_id -> dict of component slots
+        self._build_contexts: Dict[str, Dict[str, Any]] = {}
+        # Lưu trữ các ý chính / kết quả tư vấn đã chốt: session_id -> list of insights
+        self._insights: Dict[str, List[Dict[str, Any]]] = {}
+        # Phân vùng quản lý chuỗi so sánh (Comparison Context): session_id -> comparison state
+        self._comparison_contexts: Dict[str, Dict[str, Any]] = {}
+        # Lưu trữ ngân sách gần nhất đã trao đổi: session_id -> budget_vnd
+        self._last_budgets: Dict[str, int] = {}
+
+    def set_last_budget(self, session_id: str, budget: int):
+        """Lưu ngân sách gần nhất của phiên để các câu hỏi nối tiếp có thể kế thừa."""
+        if budget and budget > 0:
+            self._last_budgets[session_id] = int(budget)
+            if session_id != "default_user":
+                self._last_budgets["default_user"] = int(budget)
+
+    def get_last_budget(self, session_id: str = "default_user") -> Optional[int]:
+        """Truy xuất ngân sách gần nhất trong phiên hội thoại."""
+        b = self._last_budgets.get(session_id)
+        if not b and session_id != "default_user":
+            b = self._last_budgets.get("default_user")
+        if not b:
+            b = self._build_contexts.get(session_id, {}).get("budget_vnd")
+        if not b and session_id != "default_user":
+            b = self._build_contexts.get("default_user", {}).get("budget_vnd")
+        if not b:
+            insights = self._insights.get(session_id, [])
+            for ins in reversed(insights):
+                if ins.get("budget_vnd") and ins["budget_vnd"] > 0:
+                    return ins["budget_vnd"]
+        return b
+
+    def _default_comparison_context(self) -> Dict[str, Any]:
+        """Cấu trúc mặc định cho phân vùng comparison_context của một session."""
+        return {
+            "base_component": None,     # Linh kiện mốc (Anchor), dùng làm đối tượng so sánh nền
+            "target_component": None,   # Linh kiện vừa đem ra đối chiếu
+            "candidate_pool": [],       # Danh sách toàn bộ các ứng viên đã tham gia chuỗi so sánh [A, B, C...]
+            "history_pairs": []         # Lưu vết các cặp đối đầu: [(A, B), (A, C)]
+        }
+
+    def get_comparison_context(self, session_id: str = "default_user") -> Dict[str, Any]:
+        """
+        Lấy phân vùng quản lý so sánh (comparison_context) của phiên làm việc.
+        Bao gồm base_component, target_component, candidate_pool và history_pairs.
+        """
+        ctx = self._comparison_contexts.get(session_id)
+        if not ctx:
+            ctx = self._default_comparison_context()
+            self._comparison_contexts[session_id] = ctx
+
+        # Đảm bảo có đầy đủ các key tiêu chuẩn
+        for k, v in self._default_comparison_context().items():
+            if k not in ctx:
+                ctx[k] = list(v) if isinstance(v, list) else v
+        return ctx
+
+    def update_comparison_context(
+        self,
+        session_id: str,
+        base_component: Optional[str] = None,
+        target_component: Optional[str] = None,
+        candidate_pool: Optional[List[str]] = None,
+        pair: Optional[Any] = None
+    ) -> Dict[str, Any]:
+        """
+        Cập nhật phân vùng comparison_context cho session_id:
+        - base_component: Linh kiện mốc (Anchor), dùng làm đối tượng so sánh nền
+        - target_component: Linh kiện vừa đem ra đối chiếu
+        - candidate_pool: Danh sách toàn bộ các ứng viên đã tham gia chuỗi so sánh [A, B, C...]
+        - pair: Cặp đối đầu vừa thực hiện: (base, target)
+        Đồng thời đồng bộ recent_components (tối đa 2 linh kiện của lượt gần nhất) phục vụ giải quyết đại từ.
+        """
+        ctx = self.get_comparison_context(session_id)
+
+        if base_component:
+            ctx["base_component"] = base_component
+            if base_component not in ctx["candidate_pool"]:
+                ctx["candidate_pool"].append(base_component)
+
+        if target_component:
+            ctx["target_component"] = target_component
+            if target_component not in ctx["candidate_pool"]:
+                ctx["candidate_pool"].append(target_component)
+
+        if candidate_pool:
+            for c in candidate_pool:
+                if c and c not in ctx["candidate_pool"]:
+                    ctx["candidate_pool"].append(c)
+
+        if pair:
+            p_tuple = tuple(pair) if isinstance(pair, (list, tuple)) and len(pair) == 2 else None
+            if p_tuple and (not ctx["history_pairs"] or ctx["history_pairs"][-1] != p_tuple):
+                ctx["history_pairs"].append(p_tuple)
+
+        # Cập nhật recent_components: tối đa 2 linh kiện của lượt gần nhất phục vụ giải quyết đại từ
+        recents = []
+        if ctx.get("target_component"):
+            recents.append(ctx["target_component"])
+        if ctx.get("base_component") and ctx["base_component"] not in recents:
+            recents.append(ctx["base_component"])
+        if not recents and ctx.get("candidate_pool"):
+            recents = ctx["candidate_pool"][-2:]
+
+        recents = recents[:2]
+        self.update_build_context(session_id, {"recent_components": recents})
+        self._comparison_contexts[session_id] = ctx
+        return ctx
+
+    def get_candidate_pool(self, session_id: str = "default_user") -> List[str]:
+        """Lấy toàn bộ danh sách các ứng viên đã tham gia chuỗi so sánh."""
+        ctx = self.get_comparison_context(session_id)
+        pool = ctx.get("candidate_pool") or []
+        if pool:
+            return list(pool)
+        return self.get_recent_components(session_id)
+
+    def reset_comparison_context(self, session_id: str):
+        """
+        Xóa sạch phân vùng comparison_context của phiên làm việc (Context Flush).
+        """
+        self._comparison_contexts[session_id] = self._default_comparison_context()
+
+    def clear_comparison_context(self, session_id: str):
+        """
+        Alias cho reset_comparison_context phục vụ tương thích ngược.
+        """
+        self.reset_comparison_context(session_id)
+
+    def flush_on_intent_shift(self, session_id: str, new_intent: str) -> bool:
+        """
+        Xóa sạch ngữ cảnh so sánh (Context Flush) ngay khi người dùng chuyển dịch chủ đề (Intent Shift)
+        sang hỏi bảo hành (store_policy), sự cố (troubleshoot), chào hỏi (greeting),
+        câu hỏi ngoài phạm vi (out_of_scope), yêu cầu làm rõ (clarification_needed)
+        hoặc build dàn PC 8 món (deep_consultation).
+        Trả về True nếu có thực hiện flush.
+        """
+        flush_intents = {
+            "store_policy",
+            "troubleshoot",
+            "deep_consultation",
+            "greeting",
+            "out_of_scope",
+            "clarification_needed",
+        }
+        if new_intent in flush_intents:
+            self.reset_comparison_context(session_id)
+            if new_intent == "deep_consultation":
+                # Tránh các linh kiện so sánh đơn lẻ làm ô nhiễm 8 slot linh kiện khi build dàn full
+                if session_id in self._build_contexts:
+                    self._build_contexts[session_id].pop("recent_components", None)
+                if "default_user" in self._build_contexts:
+                    self._build_contexts["default_user"].pop("recent_components", None)
+            return True
+        return False
+
+    def resolve_pronoun_reference(self, session_id: str, query: str) -> Optional[str]:
+        """
+        Duy trì tính kế thừa đại từ chỉ định ('con này', 'card đó', 'cấu hình trên', 'con ban đầu')
+        mà không làm mất linh kiện mốc (Anchor Component).
+        Trả về tên linh kiện tương ứng nếu phát hiện đại từ chỉ định.
+        """
+        ctx = self.get_comparison_context(session_id)
+        base = ctx.get("base_component")
+        target = ctx.get("target_component")
+        recents = self.get_recent_components(session_id)
+
+        q_lower = query.lower()
+
+        # 1. Tham chiếu đến linh kiện mốc (Anchor): 'con ban đầu', 'con gốc', 'con trước', 'card ban đầu'...
+        base_patterns = [
+            "con ban đầu", "con gốc", "con trước", "con thứ nhất", "linh kiện mốc",
+            "con mốc", "card ban đầu", "vga ban đầu", "cpu ban đầu", "cái ban đầu",
+            "con cũ", "card trước", "con đầu tiên", "cái đầu tiên"
+        ]
+        if any(p in q_lower for p in base_patterns):
+            if base:
+                return base
+            if recents:
+                return recents[0]
+
+        # 2. Tham chiếu đến linh kiện vừa đối chiếu / vừa nhắc tới (Target / Latest):
+        # 'con này', 'cái này', 'món này', 'card này', 'con đó', 'card đó'...
+        target_patterns = [
+            "con này", "cái này", "món này", "sản phẩm này", "card này", "vga này",
+            "cpu này", "thằng này", "con đó", "cái đó", "món đó", "card đó", "vga đó",
+            "sản phẩm đó", "thằng đó", "nó"
+        ]
+        if any(p in q_lower for p in target_patterns):
+            if target:
+                return target
+            if recents:
+                return recents[0]
+            if base:
+                return base
+
+        # 3. Tham chiếu đến linh kiện đối lập: 'con kia', 'cái kia', 'con còn lại'
+        other_patterns = ["con kia", "cái kia", "con còn lại", "cái còn lại", "món kia"]
+        if any(p in q_lower for p in other_patterns):
+            if base and target:
+                return base
+            if len(recents) >= 2:
+                return recents[1]
+
+        return None
+
+    def get_history(self, session_id: str = "default", limit: int = 10) -> List[Dict[str, Any]]:
+        """
+        Lấy danh sách các tin nhắn gần nhất trong phiên.
+        """
+        if session_id not in self._history:
+            return []
+        return self._history[session_id][-limit:]
+
+    def add_message(self, session_id: str, role: str, content: str, metadata: Optional[Dict[str, Any]] = None):
+        """
+        Ghi nhận một tin nhắn mới vào lịch sử hội thoại.
+        """
+        if session_id not in self._history:
+            self._history[session_id] = []
+
+        message = {
+            "role": role,
+            "content": content,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "metadata": metadata or {}
+        }
+        self._history[session_id].append(message)
+
+    def update_build_context(self, session_id: str, components: Dict[str, Any]):
+        """
+        Cập nhật hoặc ghi đè các linh kiện đang được chọn trong phiên làm việc.
+        Ví dụ: components = {"CPU": "Ryzen 5 7500F", "GPU": "RTX 4060"}
+        """
+        if session_id not in self._build_contexts:
+            self._build_contexts[session_id] = {}
+        self._build_contexts[session_id].update(components)
+
+    def get_build_context(self, session_id: str = "default_user") -> Dict[str, Any]:
+        """
+        Lấy trạng thái cấu hình hiện tại của phiên.
+        """
+        ctx = self._build_contexts.get(session_id, {})
+        if not ctx and session_id != "default_user":
+            ctx = self._build_contexts.get("default_user", {})
+        return ctx
+
+    def clear_session(self, session_id: str):
+        """
+        Xóa lịch sử và ngữ cảnh của một phiên.
+        """
+        self._history.pop(session_id, None)
+        self._build_contexts.pop(session_id, None)
+        self._insights.pop(session_id, None)
+        self._comparison_contexts.pop(session_id, None)
+        self._last_budgets.pop(session_id, None)
+
+    def get_last_bot_message(self, session_id: str = "default_user") -> Optional[str]:
+        """Lấy câu trả lời gần nhất của trợ lý trong phiên."""
+        history = self.get_history(session_id)
+        if not history and session_id != "default_user":
+            history = self.get_history("default_user")
+        for msg in reversed(history):
+            if msg.get("role") in ("assistant", "bot"):
+                return msg.get("content", "")
+        return None
+
+    def get_last_bot_metadata(self, session_id: str = "default_user") -> Dict[str, Any]:
+        """Lấy metadata của câu trả lời gần nhất từ trợ lý."""
+        history = self.get_history(session_id)
+        if not history and session_id != "default_user":
+            history = self.get_history("default_user")
+        for msg in reversed(history):
+            if msg.get("role") in ("assistant", "bot"):
+                return msg.get("metadata", {})
+        return {}
+
+    def get_conversation_context_str(self, session_id: str = "default_user", limit: int = 4, max_chars_per_msg: int = 3000) -> str:
+        """
+        Định dạng lịch sử chat gần nhất thành chuỗi ngữ cảnh cho LLM hoặc Router.
+        Bảo toàn danh sách linh kiện và bảng đề xuất thay vì cắt cụt.
+        """
+        history = self.get_history(session_id, limit=limit)
+        if not history and session_id != "default_user":
+            history = self.get_history("default_user", limit=limit)
+        if not history:
+            return ""
+        lines = []
+        for msg in history:
+            role = "Người dùng" if msg.get("role") == "user" else "Trợ lý PC Advisor"
+            content = msg.get("content", "").strip()
+            if len(content) > max_chars_per_msg:
+                content = content[:max_chars_per_msg] + "... [lược bớt chi tiết thừa]"
+            lines.append(f"{role}: {content}")
+        return "\n".join(lines)
+
+    def extract_components_from_text(self, text: str) -> List[str]:
+        """Trích xuất tên các linh kiện xuất hiện trong văn bản bot/user đa định dạng."""
+        import re
+        comps = []
+        noise_words = {
+            "tiêu chí so sánh", "tiêu chí", "linh kiện", "giá bán tham chiếu", "phân loại",
+            "điểm chuyên gia", "thông số", "đặc điểm", "ưu điểm", "nhược điểm", "sản phẩm"
+        }
+
+        # Pattern 0: Bảng 5 cột tiền định (| 1 | 🔲 Vi xử lý (CPU) | Intel Core i5-12400F | 2,790,000 | Sẵn hàng |)
+        p0 = re.findall(r"\|\s*\d+\s*\|\s*[^|]+?\s*\|\s*([^|]+?)\s*\|\s*[\d,\.]+\s*\|", text)
+        for c in p0:
+            clean = c.strip()
+            if len(clean) > 3 and clean.lower() not in noise_words and clean not in comps:
+                comps.append(clean)
+
+        # Pattern 1: Tiêu đề số thứ tự: #### 1. ASUS Dual GeForce RTX 4060...
+        p1 = re.findall(r"#{2,4}\s*\d+\.\s*([^\n\(\:\-]+)", text)
+        for c in p1:
+            clean = c.strip()
+            if len(clean) > 3 and clean.lower() not in noise_words and clean not in comps:
+                comps.append(clean)
+
+        # Pattern 2: Bảng linh kiện | **CPU** | Core i5-12400F |
+        p2 = re.findall(r"\|\s*\*{0,2}(?:CPU|GPU|VGA|Mainboard|RAM|PSU|Nguồn|Case|Cooler|Storage|SSD)\*{0,2}\s*\|\s*\*{0,2}([^|\*]+?)\*{0,2}\s*\|", text, re.IGNORECASE)
+        for c in p2:
+            clean = c.strip()
+            if len(clean) > 3 and not clean.lower().startswith("tên") and clean.lower() not in noise_words and clean not in comps:
+                comps.append(clean)
+
+        # Pattern 3: Header của Bảng so sánh trực diện (| Tiêu chí so sánh | **Comp A** | **Comp B** |)
+        table_lines = [l for l in text.split("\n") if l.strip().startswith("|")]
+        for tl in table_lines:
+            if "tiêu chí" in tl.lower():
+                headers = re.findall(r"\*\*([^*|]+?)\*\*", tl)
+                for h in headers:
+                    clean = h.strip()
+                    if len(clean) > 3 and clean.lower() not in noise_words and clean not in comps:
+                        comps.append(clean)
+
+        # Pattern 4: Danh sách so sánh chi tiết (- **Tên linh kiện:**)
+        p4 = re.findall(r"^[\s\-\*]*\*\*([^*:\n]+?)\*\*\s*:", text, flags=re.MULTILINE)
+        for c in p4:
+            clean = c.strip()
+            if len(clean) > 3 and clean.lower() not in noise_words and clean not in comps:
+                comps.append(clean)
+
+        # Pattern 5: Chuỗi đối đầu giữa các linh kiện: "giữa **Comp A vs Comp B**"
+        p5 = re.findall(r"giữa\s+\*\*([^*]+?)\*\*", text, re.IGNORECASE)
+        for block in p5:
+            parts = re.split(r"\s+vs\s+", block, flags=re.IGNORECASE)
+            for part in parts:
+                clean = part.strip()
+                if len(clean) > 3 and clean.lower() not in noise_words and clean not in comps:
+                    comps.append(clean)
+
+        # Pattern 6: Quyết định chốt lựa chọn: "👉 **Comp Name**"
+        p6 = re.findall(r"👉\s*\*\*([^*\n]+?)\*\*", text)
+        for c in p6:
+            clean = c.strip()
+            if len(clean) > 3 and clean.lower() not in noise_words and clean not in comps:
+                comps.append(clean)
+
+        # Pattern 7: Khuyên dùng / Lựa chọn số 1: "**Comp Name** là lựa chọn"
+        p7 = re.findall(r"\*\*([^*:\n]+?)\*\*\s+là lựa chọn", text, re.IGNORECASE)
+        for c in p7:
+            clean = c.strip()
+            if len(clean) > 3 and clean.lower() not in noise_words and clean not in comps:
+                comps.append(clean)
+
+        return comps
+
+    def get_recent_components(self, session_id: str = "default_user") -> List[Any]:
+        """Lấy danh sách các linh kiện đã được thảo luận ở lượt chat gần nhất."""
+        # 1. Kiểm tra build context trực tiếp của phiên
+        ctx = self.get_build_context(session_id)
+        if ctx.get("components") and isinstance(ctx["components"], list) and len(ctx["components"]) > 0:
+            return list(ctx["components"])
+        ctx_comps = self._build_contexts.get(session_id, {}).get("recent_components")
+        if ctx_comps and isinstance(ctx_comps, list) and len(ctx_comps) > 0:
+            return list(ctx_comps)
+        if session_id != "default_user":
+            ctx_def = self.get_build_context("default_user")
+            if ctx_def.get("components") and isinstance(ctx_def["components"], list) and len(ctx_def["components"]) > 0:
+                return list(ctx_def["components"])
+            ctx_def_rc = self._build_contexts.get("default_user", {}).get("recent_components")
+            if ctx_def_rc and isinstance(ctx_def_rc, list) and len(ctx_def_rc) > 0:
+                return list(ctx_def_rc)
+
+        # 2. Kiểm tra metadata của tin nhắn bot gần nhất
+        meta = self.get_last_bot_metadata(session_id)
+        if meta and meta.get("components") and len(meta["components"]) > 0:
+            return list(meta["components"])
+
+        # 3. Trích xuất bằng regex từ nội dung trả lời gần nhất của bot
+        last_bot_text = self.get_last_bot_message(session_id)
+        if last_bot_text:
+            extracted = self.extract_components_from_text(last_bot_text)
+            if extracted:
+                return extracted
+
+        # 4. Quét ngược qua toàn bộ các tin nhắn bot trong lịch sử phiên
+        history = self.get_history(session_id)
+        for msg in reversed(history):
+            if msg.get("role") in ("assistant", "bot"):
+                c_list = self.extract_components_from_text(msg.get("content", ""))
+                if c_list and len(c_list) >= 2:
+                    return c_list
+
+        return []
+
+    def save_insight(
+        self,
+        session_id: str,
+        query: str,
+        answer: str,
+        intent: Optional[str] = None,
+        budget_vnd: Optional[int] = None,
+        components: Optional[List[str]] = None
+    ):
+        """
+        Lưu ý chính của câu hỏi và câu trả lời trong phiên (Conversation Summary & Insight Cache).
+        """
+        if session_id not in self._insights:
+            self._insights[session_id] = []
+
+        import re
+        clean_q = re.sub(r"[^\w\s]", " ", query.lower()).strip()
+        tokens = set(t for t in clean_q.split() if len(t) > 1)
+
+        insight = {
+            "query": query,
+            "clean_query": clean_q,
+            "tokens": list(tokens),
+            "answer": answer,
+            "intent": intent,
+            "budget_vnd": budget_vnd,
+            "components": components or self.extract_components_from_text(answer),
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        }
+        self._insights[session_id].append(insight)
+
+    def find_matching_insight(self, session_id: str, query: str) -> Optional[Dict[str, Any]]:
+        """
+        Tìm kiếm câu trả lời đã lưu trong cuộc hội thoại nếu người dùng hỏi lại câu tương tự
+        hoặc yêu cầu nhắc lại kết quả trước đó.
+        Giúp tiết kiệm thời gian xử lý và giảm lãng phí token LLM.
+        """
+        insights = self._insights.get(session_id, [])
+        if not insights:
+            return None
+
+        import re
+        q_lower = query.lower().strip()
+        clean_q = re.sub(r"[^\w\s]", " ", q_lower).strip()
+        query_tokens = set(t for t in clean_q.split() if len(t) > 1)
+
+        # 0. Tuyệt đối KHÔNG dùng cache cho các câu hỏi nối tiếp phụ thuộc ngữ cảnh
+        context_dependent_keywords = [
+            "tốt nhất", "ngon nhất", "chọn cái", "chọn con", "chốt", "nên chọn", "nên mua", "nên lấy",
+            "cái nào", "con nào", "trong số", "trong 3", "so sánh", "khác gì", "hơn hay kém",
+            "lấy cái nào", "lấy con nào", "hợp lý nhất", "đáng mua nhất", "tối ưu nhất", "phù hợp nhất",
+            "đáng tiền nhất", "chọn giúp", "chốt giúp", "con nào hơn", "cái nào hơn"
+        ]
+        if any(kw in q_lower for kw in context_dependent_keywords):
+            return None
+
+        # 0b. Tuyệt đối KHÔNG dùng cache tương đồng tĩnh cho các câu hỏi tư vấn build trọn bộ PC
+        # (Yêu cầu tư vấn cấu hình luôn cần tính toán trực tiếp từ Knowledge Graph và thuật toán phân bổ mới nhất)
+        is_pc_build_req = any(k in q_lower for k in ["build pc", "tư vấn", "dàn pc", "cấu hình", "mua pc", "lắp pc"]) and any(k in q_lower for k in ["triệu", "tr", "k", "vnd", "dong", "đ"])
+        if is_pc_build_req:
+            # Chỉ cho phép trích xuất khi người dùng chủ động yêu cầu nhắc lại kết quả vừa tư vấn
+            if not any(kw in q_lower for kw in ["nhắc lại", "nói lại", "cấu hình lúc nãy", "cấu hình nãy", "dàn nãy"]):
+                return None
+
+        # 1. Phát hiện yêu cầu nhắc lại cấu hình / kết quả vừa tư vấn
+        recall_keywords = [
+            "nhắc lại", "nói lại", "cấu hình lúc nãy", "cấu hình nãy", "dàn máy nãy",
+            "dàn pc nãy", "dàn vừa tư vấn", "cấu hình vừa nãy", "cấu hình vừa tư vấn",
+            "dàn máy vừa nãy", "tóm lại cấu hình nãy", "tóm lại dàn nãy"
+        ]
+        if any(kw in q_lower for kw in recall_keywords):
+            # Trả về insight tư vấn cấu hình gần nhất
+            for ins in reversed(insights):
+                if ins.get("intent") in ("deep_consultation", "general", None) or ins.get("components"):
+                    return {
+                        "answer": f"> 💡 *[Trích xuất nhanh từ kết quả tư vấn trước đó trong phiên chat của bạn]:*\n\n{ins['answer']}",
+                        "intent": ins.get("intent", "recalled_consultation"),
+                        "matched_query": ins["query"]
+                    }
+
+        # 2. Phát hiện câu hỏi trùng khớp hoặc có độ tương đồng rất cao (Jaccard similarity >= 0.80)
+        # Chỉ áp dụng cho các câu hỏi độc lập có độ dài đủ lớn (tránh câu ngắn cụt lặp lại gây nhầm lẫn)
+        if len(query_tokens) < 3:
+            return None
+
+        for ins in reversed(insights):
+            saved_clean = ins.get("clean_query", "")
+            # Trùng khớp tuyệt đối
+            if clean_q == saved_clean:
+                return ins
+
+            # So khớp tập token
+            saved_tokens = set(ins.get("tokens", []))
+            if query_tokens and saved_tokens:
+                intersection = query_tokens.intersection(saved_tokens)
+                union = query_tokens.union(saved_tokens)
+                similarity = len(intersection) / len(union) if union else 0.0
+
+                # Nếu độ tương đồng cao và có cùng ngân sách (nếu có số tiền)
+                if similarity >= 0.80:
+                    return ins
+
+        return None
+
+
+# Global Memory instance
+agent_memory = BuildContextMemory()
+AgentMemory = BuildContextMemory
+

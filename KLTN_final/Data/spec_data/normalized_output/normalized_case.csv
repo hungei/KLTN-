@@ -1,0 +1,21 @@
+﻿id,sku,ten_san_pham,brand,model,loai_case,ho_tro_mainboard,chieu_cao_tan_cpu_toi_da_mm,quat_kem_theo,mat_hong,mau_sac
+1,260804013,Vỏ máy tính / Case ASUS TUF Gaming GT502 White,ASUS,TUF Gaming GT502 White,Dual Chamber,"ATX, Micro-ATX, Mini-ITX",165,Chưa kèm quạt,Kính cường lực,Trắng
+2,260804003,Vỏ máy tính / Case Corsair 4000D AIRFLOW Tempered Glass Black,CORSAIR,4000D AIRFLOW Black,Mid Tower,"ATX, Micro-ATX, Mini-ITX",165,Chưa kèm quạt,Kính cường lực,Đen
+3,260804004,Vỏ máy tính / Case Corsair 5000D AIRFLOW White,CORSAIR,5000D AIRFLOW White,Mid-Tower cỡ lớn,"ATX, Micro-ATX, Mini-ITX",165,Chưa kèm quạt,Kính cường lực,Trắng
+4,260804008,Vỏ máy tính / Case Deepcool CC560 ARGB Black,DEEPCOOL,CC560 ARGB Black,Mid Tower,"ATX, Micro-ATX, Mini-ITX",165,3 x Fan ARGB,Kính cường lực,Đen
+5,260804007,Vỏ máy tính / Case Deepcool CH560 DIGITAL White,DEEPCOOL,CH560 DIGITAL White,Mid Tower,"ATX, Micro-ATX, Mini-ITX",165,Chưa kèm quạt,Kính cường lực (Tempered Glass),Trắng
+6,260804014,Vỏ máy tính / Case HYTE Y60 Red / Black (Bể cá góc vát 3 mặt kính),HYTE,Y60 Red,Mid-Tower 3 kính,"ATX, Micro-ATX, Mini-ITX",165,Chưa kèm quạt,Kính cường lực 3 mặt,Đen
+7,260804006,Vỏ máy tính / Case Lian Li LANCOOL 216 RGB Black,LIAN LI,LANCOOL 216 RGB Black,Mid Tower,"ATX, Micro-ATX, Mini-ITX",165,3 x Fan ARGB,Kính cường lực,Đen
+8,260804005,Vỏ máy tính / Case Lian Li O11 Dynamic EVO Black,LIAN LI,O11 Dynamic EVO Black,Dual Chamber,"ATX, Micro-ATX, Mini-ITX",165,Chưa kèm quạt,Kính cường lực,Đen
+9,260804011,Vỏ máy tính / Case MIK LV12 M Black (Bể cá mATX),MIK,LV12 M Black,Micro-ATX Bể Cá,"Micro-ATX, Mini-ITX",165,Chưa kèm quạt,Kính cường lực đôi,Đen
+10,260804012,Vỏ máy tính / Case Montech AIR 903 MAX White,MONTECH,AIR 903 MAX White,Mid Tower,"ATX, Micro-ATX, Mini-ITX",165,3 x Fan ARGB,Kính cường lực,Trắng
+11,220909035,Thùng máy/ Case MSI MAG FORCE M100A (4 Fan RGB),MSI,MAG FORCE M100A,Mid Tower,"Micro-ATX, Mini-ITX",160,"1 x 120 mm RGB, 3 x 120 mm RGB",Mica,Đen
+12,260804001,Vỏ máy tính / Case NZXT H5 Flow RGB Black (CC-H51FB-R1),NZXT,H5 Flow RGB Black,Mid Tower,"ATX, Micro-ATX, Mini-ITX",165,3 x Fan ARGB,Kính cường lực,Đen
+13,260804002,Vỏ máy tính / Case NZXT H9 Flow White (CM-H91FW-01),NZXT,H9 Flow White,Dual Chamber Mid Tower,"ATX, Micro-ATX, Mini-ITX",165,Chưa kèm quạt,Kính cường lực đôi,Trắng
+14,260804015,Vỏ máy tính / Case Phanteks NV5 Black (Panoramic Glass),PHANTEKS,NV5 Black,Mid Tower,"ATX, Micro-ATX, Mini-ITX",165,3 x Fan ARGB,Kính cường lực,Đen
+15,260804016,Vỏ máy tính / Case Thermalright Prism 360 White (Mặt kính bể cá),THERMALRIGHT,Prism 360 White,Mid Tower,"ATX, Micro-ATX, Mini-ITX",165,Chưa kèm quạt,Kính cường lực,Trắng
+16,230900024,Quạt/ Fan case Xigmatek Starlink Arctic (Pack x 3) (EN41310),XIGMATEK,Starlink Arctic,Mid Tower,"ATX, Micro-ATX, Mini-ITX",165,Chưa kèm quạt,Kính cường lực (Tempered Glass),Trắng
+17,230900025,Quạt/ Fan case Xigmatek Starlink Ultra (Pack x 3) (EN40412),XIGMATEK,Starlink Ultra,Mid Tower,"ATX, Micro-ATX, Mini-ITX",165,Chưa kèm quạt,Kính cường lực (Tempered Glass),Đen
+18,230900026,Quạt/ Fan case Xigmatek Starlink Ultra Arctic (Pack x 3) (EN40856),XIGMATEK,Starlink Ultra Arctic,Mid Tower,"ATX, Micro-ATX, Mini-ITX",165,Chưa kèm quạt,Kính cường lực (Tempered Glass),Trắng
+19,260804009,Vỏ máy tính / Case Xigmatek Endorphin Ultra W White (EN41341),XIGMATEK,Endorphin Ultra W White,Mid Tower Bể Cá,"ATX, Micro-ATX, Mini-ITX",165,Chưa kèm quạt,Kính cường lực đôi,Trắng
+20,260804010,Vỏ máy tính / Case Xigmatek Gaming X 3FX (EN46188) kèm 3 fan LED,XIGMATEK,Gaming X 3FX,Mid Tower,"ATX, Micro-ATX, Mini-ITX",165,Chưa kèm quạt,Kính cường lực,Đen

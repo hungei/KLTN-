@@ -1,0 +1,494 @@
+import os
+import time
+import asyncio
+from typing import Dict, Any, Optional, List
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse, Response
+from fastapi.middleware.cors import CORSMiddleware
+from dotenv import load_dotenv
+
+from src.api.schemas import ChatRequest, ChatResponse
+from src.database.connection import neo4j_db
+from src.agents.crew import run_graphrag_crew
+from src.agents.langgraph_workflow import run_langgraph_pipeline, run_hybrid_orchestrator
+from src.agents.memory import agent_memory
+from src.services.neo4j_memory_service import (
+    is_authenticated_user,
+    save_essential_graph_memory,
+    get_user_graph_memory
+)
+
+load_dotenv()
+
+app = FastAPI(
+    title="GraphRAG Multi-Agent PC Advisor Service",
+    description="Hệ thống Multi-Agent tư vấn cấu hình PC theo mô hình Ranked Debate & Refine kết hợp Knowledge Graph Neo4j và Rule-based Check.",
+    version="2.0.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), "templates")
+INDEX_HTML_PATH = os.path.join(TEMPLATE_DIR, "index.html")
+OBSERVATORY_HTML_PATH = os.path.join(TEMPLATE_DIR, "observatory.html")
+
+@app.get("/observatory", response_class=HTMLResponse)
+async def serve_observatory_ui():
+    """
+    Trang Bảng Giám Sát Đa Đại Lý (Multi-Agent Observatory & Debate Inspector Dashboard),
+    cho phép GVHD và Hội đồng theo dõi trực quan luồng phản biện, so sánh cấu hình và bắt lỗi.
+    """
+    if os.path.exists(OBSERVATORY_HTML_PATH):
+        with open(OBSERVATORY_HTML_PATH, "r", encoding="utf-8") as f:
+            return HTMLResponse(content=f.read(), status_code=200)
+    return HTMLResponse("<h2>Observatory UI is not available</h2>", status_code=404)
+
+from pydantic import BaseModel
+class ObservatoryInspectRequest(BaseModel):
+    user_question: str
+    budget_vnd: Optional[int] = 0
+
+@app.post("/api/v1/observatory/inspect")
+async def inspect_multi_agent_pipeline(payload: ObservatoryInspectRequest):
+    """
+    API trích xuất toàn bộ vết hoạt động của từng node trong LangGraph StateGraph,
+    phân tích chi tiết Proposer A vs B, Critic bắt lỗi, và Refiner sửa chữa.
+    """
+    try:
+        from src.agents.langgraph_workflow import run_langgraph_observatory_trace
+        trace = await asyncio.to_thread(
+            run_langgraph_observatory_trace,
+            user_query=payload.user_question,
+            budget_vnd=payload.budget_vnd or 0
+        )
+        return trace
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Lỗi phân tích Observatory: {str(e)}")
+
+@app.get("/", response_class=HTMLResponse)
+async def serve_home_ui():
+    """
+    Giao diện Web tương tác trực tiếp trên trình duyệt,
+    cho phép người dùng nhập yêu cầu, chọn framework và xem kết quả tư vấn PC.
+    """
+    if os.path.exists(INDEX_HTML_PATH):
+        with open(INDEX_HTML_PATH, "r", encoding="utf-8") as f:
+            return HTMLResponse(content=f.read(), status_code=200)
+    return HTMLResponse(
+        content="<h2>GraphRAG Multi-Agent PC Advisor</h2><p>Vui lòng truy cập <a href='/docs'>/docs</a> để xem tài liệu API Swagger.</p>",
+        status_code=200
+    )
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def serve_favicon():
+    """
+    Tránh lỗi 404 Not Found khi trình duyệt tự động request favicon.ico.
+    """
+    svg_icon = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+        <rect width="100" height="100" rx="20" fill="#06B6D4"/>
+        <path d="M55 15 L25 55 L48 55 L42 85 L75 45 L52 45 Z" fill="#FFFFFF"/>
+    </svg>"""
+    return Response(content=svg_icon, media_type="image/svg+xml")
+
+@app.post("/api/v1/chat", response_model=ChatResponse)
+async def chat_with_multi_agent(payload: ChatRequest):
+    """
+    Endpoint tiếp nhận yêu cầu build PC hoặc câu hỏi phần cứng,
+    xử lý qua quy trình 3 giai đoạn: Tạo song song -> Chọn lọc -> Phản biện có kiểm soát.
+    """
+    start_time = time.time()
+    framework = (payload.framework or "hybrid").lower()
+    active_session = payload.session_id or payload.user_id or "default_user"
+    user_id_to_persist = payload.user_id if is_authenticated_user(payload.user_id) else None
+
+    # Phân tích ảnh nếu khách hàng gửi kèm ảnh linh kiện qua Vision Service
+    if payload.image_base64:
+        try:
+            from src.services.vision_service import analyze_hardware_image
+            v_res = await analyze_hardware_image(payload.image_base64, user_query=payload.user_question)
+            if v_res.get("status") == "success":
+                v_data = v_res.get("data", {})
+                is_hw = v_data.get("is_hardware", False)
+                det_type = str(v_data.get("detected_type", "")).lower()
+                markdown_ans = v_data.get("detailed_markdown") or v_data.get("summary_vi") or ""
+
+                # TRƯỜNG HỢP 1: Ảnh KHÔNG PHẢI linh kiện phần cứng (phong cảnh, người, ngoài lề)
+                if not is_hw or det_type in ("nonhardware", "other", "none"):
+                    non_hw_ans = markdown_ans or (
+                        "Dạ, TechShop nhận thấy hình ảnh bạn vừa gửi là ảnh phong cảnh / đời sống, không phải là hình ảnh linh kiện máy tính hay thiết bị công nghệ.\n\n"
+                        "👉 Để em có thể hỗ trợ giám định và tư vấn tốt nhất, bạn vui lòng gửi ảnh chụp:\n"
+                        "- Tem thông số kỹ thuật bộ nguồn (PSU)\n"
+                        "- Vỏ hộp hoặc mã model card đồ họa (VGA), CPU, bo mạch chủ, RAM, ổ cứng SSD\n"
+                        "- Hoặc ảnh chụp bên trong thùng máy tính / màn hình báo lỗi nhé!"
+                    )
+                    agent_memory.add_message(active_session, role="user", content=payload.user_question)
+                    agent_memory.add_message(active_session, role="assistant", content=non_hw_ans, metadata={"intent": "vision_non_hardware"})
+                    return ChatResponse(
+                        answer=non_hw_ans,
+                        status="success",
+                        metadata={
+                            "engine": "Hardware Vision Inspector",
+                            "intent": "vision_non_hardware",
+                            "execution_route": "vision_direct_non_hardware",
+                            "is_hardware": False
+                        }
+                    )
+
+                # TRƯỜNG HỢP 2: Ảnh LÀ linh kiện phần cứng (GPU, PSU, RAM, CPU...)
+                det_comp = v_data.get("full_component_name") or v_data.get("model_name")
+                
+                # Lưu vào Neo4j nếu là user đã đăng nhập
+                if user_id_to_persist and det_comp:
+                    try:
+                        save_essential_graph_memory(
+                            user_id=user_id_to_persist,
+                            session_id=active_session,
+                            query=f"Gửi ảnh linh kiện: {det_comp}",
+                            answer=markdown_ans,
+                            intent="hardware_vision_inspection",
+                            owned_components=[det_comp]
+                        )
+                    except Exception as ge:
+                        print(f"[Main] Neo4j vision memory error: {ge}")
+
+                # Kiểm tra xem khách hàng có YÊU CẦU BUILD TRỌN BỘ PC hoặc CUNG CẤP NGÂN SÁCH không
+                q_raw = (payload.user_question or "").lower()
+                build_keywords = ["build pc", "cấu hình", "dàn pc", "lắp máy", "lắp pc", "mua thêm", "còn lại", "ngân sách", "triệu", "tr ", "vnd", "dong"]
+                explicit_build_request = any(k in q_raw for k in build_keywords) and not q_raw.startswith("thẩm định") and not q_raw.startswith("phân tích linh kiện")
+
+                if not explicit_build_request:
+                    # Khách chỉ muốn xem/thẩm định/đánh giá linh kiện trong ảnh -> TRẢ VỀ BÁO CÁO THẨM ĐỊNH CHI TIẾT
+                    # TUYỆT ĐỐI KHÔNG BUNG BẢNG BÁO GIÁ BUILD PC HOẶC DANH SÁCH SẢN PHẨM KHÔNG MONG MUỐN!
+                    agent_memory.add_message(active_session, role="user", content=payload.user_question)
+                    agent_memory.add_message(active_session, role="assistant", content=markdown_ans, metadata={"intent": "hardware_vision_inspection", "component": det_comp})
+                    return ChatResponse(
+                        answer=markdown_ans,
+                        status="success",
+                        metadata={
+                            "engine": "Hardware Vision Inspector",
+                            "intent": "hardware_vision_inspection",
+                            "execution_route": "vision_direct_component_assessment",
+                            "component_detected": det_comp,
+                            "is_hardware": True
+                        }
+                    )
+                else:
+                    # Khách vừa gửi ảnh linh kiện VỪA yêu cầu build máy/ngân sách cụ thể
+                    # -> Đưa vào hybrid orchestrator với linh kiện đã nhận diện
+                    payload.user_question = f"[Khách có sẵn linh kiện đã chụp: {det_comp}]. Yêu cầu của khách: {payload.user_question}"
+            else:
+                # Phân tích ảnh không thành công (timeout, định dạng lỗi...)
+                # Trả lời thông báo lịch sự, không nhảy lung tung sang luồng build máy
+                err_text = (
+                    "Dạ, TechShop chưa thể nhận diện rõ nét hình ảnh bạn vừa gửi (do kết nối thị giác AI tạm thời gián đoạn hoặc ảnh chưa rõ tem nhãn).\n\n"
+                    "👉 Bạn vui lòng chụp cận cảnh hơn vào tem thông số kỹ thuật của linh kiện, hoặc gõ trực tiếp tên mã linh kiện để em hỗ trợ tư vấn chi tiết nhé!"
+                )
+                agent_memory.add_message(active_session, role="user", content=payload.user_question)
+                agent_memory.add_message(active_session, role="assistant", content=err_text, metadata={"intent": "vision_error_fallback"})
+                return ChatResponse(
+                    answer=err_text,
+                    status="error",
+                    metadata={
+                        "engine": "Hardware Vision Inspector",
+                        "intent": "vision_error_fallback",
+                        "execution_route": "vision_direct_error_fallback",
+                        "is_hardware": False
+                    }
+                )
+        except Exception as v_err:
+            print(f"[Main] Warning: Vision analysis failed: {v_err}")
+            err_text = (
+                "Dạ, TechShop chưa thể nhận diện rõ nét hình ảnh bạn vừa gửi (do kết nối thị giác AI tạm thời gián đoạn hoặc ảnh chưa rõ tem nhãn).\n\n"
+                "👉 Bạn vui lòng chụp cận cảnh hơn vào tem thông số kỹ thuật của linh kiện, hoặc gõ trực tiếp tên mã linh kiện để em hỗ trợ tư vấn chi tiết nhé!"
+            )
+            agent_memory.add_message(active_session, role="user", content=payload.user_question)
+            agent_memory.add_message(active_session, role="assistant", content=err_text, metadata={"intent": "vision_error_fallback"})
+            return ChatResponse(
+                answer=err_text,
+                status="error",
+                metadata={
+                    "engine": "Hardware Vision Inspector",
+                    "intent": "vision_error_fallback",
+                    "execution_route": "vision_direct_error_fallback",
+                    "is_hardware": False
+                }
+            )
+
+    try:
+        # 0. Kiểm tra bộ nhớ Insight Cache trong phiên (chỉ dùng nếu không gửi ảnh mới)
+        cached_insight = agent_memory.find_matching_insight(active_session, payload.user_question) if not payload.image_base64 else None
+        if cached_insight:
+            execution_time = round(time.time() - start_time, 2)
+            cached_answer = cached_insight["answer"]
+            agent_memory.add_message(active_session, role="user", content=payload.user_question)
+            agent_memory.add_message(
+                active_session,
+                role="assistant",
+                content=cached_answer,
+                metadata={"intent": cached_insight.get("intent", "cached_qa"), "components": cached_insight.get("components", [])}
+            )
+            return ChatResponse(
+                answer=cached_answer,
+                status="success",
+                metadata={
+                    "execution_time_seconds": execution_time,
+                    "engine": "Session Insight Cache (Direct Memory Hit)",
+                    "intent": cached_insight.get("intent", "cached_qa"),
+                    "execution_route": "session_memory_cache",
+                    "database": "Neo4j Knowledge Graph (Active)",
+                    "framework": framework,
+                    "session_id": active_session,
+                    "cache_hit": True
+                }
+            )
+
+        # Trích xuất hoặc kế thừa ngân sách (Budget Resolution & Memory Continuity)
+        resolved_budget = payload.budget_vnd
+        if not resolved_budget or resolved_budget <= 0:
+            import re
+            q_clean = payload.user_question.lower()
+            # Xử lý tiếng lóng: "củ khoai", "củ" = triệu VNĐ, khoảng ngân sách "28-30 triệu" -> lấy mốc trên
+            # Tránh bẫy đuôi model linh kiện như b760m, h610m, b650m (phải có khoảng trắng hoặc đầu câu trước m)
+            range_match = re.search(r"(\d+(?:[\.,]\d+)?)\s*[-–—~đến]\s*(\d+(?:[\.,]\d+)?)\s*(?:triệu|tr\b|củ(?:\s*khoai)?)", q_clean)
+            if range_match:
+                try:
+                    resolved_budget = int(float(range_match.group(2).replace(",", ".")) * 1000000)
+                except Exception:
+                    pass
+            if not resolved_budget or resolved_budget <= 0:
+                m = re.search(r"(?<![a-z0-9])(\d+(?:[\.,]\d+)?)\s*(?:triệu|tr\b|củ(?:\s*khoai)?|(?<=\s)m\b)", q_clean)
+                if m:
+                    try:
+                        resolved_budget = int(float(m.group(1).replace(",", ".")) * 1000000)
+                    except Exception:
+                        pass
+        if not resolved_budget or resolved_budget <= 0:
+            resolved_budget = agent_memory.get_last_budget(active_session)
+
+        if resolved_budget and resolved_budget > 0:
+            agent_memory.set_last_budget(active_session, resolved_budget)
+
+        if framework == "langgraph":
+            # Luồng LangGraph thuần túy (StateGraph + Debate Loop)
+            ai_answer = await asyncio.to_thread(
+                run_langgraph_pipeline,
+                user_query=payload.user_question,
+                budget_vnd=resolved_budget or 25000000
+            )
+            engine_name = "LangGraph (StateGraph + Debate Loop)"
+            route_name = "direct_langgraph"
+            intent_name = "deep_consultation"
+        elif framework == "crewai":
+            # Luồng CrewAI Multi-Agent thuần túy
+            ai_answer = await run_graphrag_crew(
+                user_question=payload.user_question,
+                product_name=payload.product_name,
+                budget_vnd=resolved_budget,
+                session_id=active_session
+            )
+            engine_name = "CrewAI (Ranked Debate & Refine)"
+            route_name = "direct_crewai"
+            intent_name = "deep_consultation"
+        else:
+            # Mặc định hoặc framework == "hybrid": Mô hình Hybrid Orchestrator
+            hybrid_res = await asyncio.to_thread(
+                run_hybrid_orchestrator,
+                user_query=payload.user_question,
+                budget_vnd=resolved_budget,
+                session_id=active_session,
+                user_id=user_id_to_persist
+            )
+            ai_answer = hybrid_res.get("answer", "")
+            intent_name = hybrid_res.get("intent", "general")
+            route_name = hybrid_res.get("execution_route", "hybrid_orchestrator")
+            engine_name = f"Hybrid Orchestrator (LangGraph Master + CrewAI [{route_name}])"
+
+        execution_time = round(time.time() - start_time, 2)
+
+        # Đồng bộ xóa sạch ngữ cảnh so sánh nếu phát hiện chuyển dịch chủ đề (Intent Shift)
+        agent_memory.flush_on_intent_shift(active_session, intent_name)
+
+        # Lưu vết hội thoại và ý chính vào bộ nhớ phiên agent_memory (Multi-turn Context & Insights)
+        agent_memory.add_message(active_session, role="user", content=payload.user_question)
+        recent_comps = agent_memory.get_recent_components(active_session)
+        agent_memory.add_message(
+            active_session,
+            role="assistant",
+            content=ai_answer,
+            metadata={"intent": intent_name, "components": recent_comps}
+        )
+        agent_memory.save_insight(
+            session_id=active_session,
+            query=payload.user_question,
+            answer=ai_answer,
+            intent=intent_name,
+            budget_vnd=resolved_budget,
+            components=recent_comps
+        )
+
+        # Lưu thông tin thiết yếu (Essential Graph Memory) vào Neo4j - CHỈ VỚI TÀI KHOẢN ĐÃ ĐĂNG NHẬP
+        if user_id_to_persist:
+            try:
+                save_essential_graph_memory(
+                    user_id=user_id_to_persist,
+                    session_id=active_session,
+                    query=payload.user_question,
+                    answer=ai_answer,
+                    intent=intent_name,
+                    budget_vnd=resolved_budget,
+                    components=recent_comps
+                )
+            except Exception as mem_err:
+                print(f"[Main] Warning: Failed to persist essential graph memory to Neo4j: {mem_err}")
+
+        return ChatResponse(
+            answer=ai_answer,
+            status="success",
+            metadata={
+                "execution_time_seconds": execution_time,
+                "engine": engine_name,
+                "intent": intent_name,
+                "execution_route": route_name,
+                "database": "Neo4j Knowledge Graph (Active)",
+                "framework": framework,
+                "session_id": active_session
+            }
+        )
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Lỗi trong quá trình xử lý Multi-Agent: {str(e)}"
+        )
+
+@app.post("/api/v1/session/clear")
+async def clear_chat_session(session_id: str = "default_user"):
+    """
+    Xóa bộ nhớ lịch sử và ngữ cảnh của phiên làm việc.
+    """
+    agent_memory.clear_session(session_id)
+    return {"status": "success", "message": f"Đã làm mới phiên chat: {session_id}"}
+
+@app.get("/api/v1/session/history")
+async def get_chat_history(session_id: str = "default_user"):
+    """
+    Lấy danh sách các tin nhắn đã lưu trong bộ nhớ phiên.
+    """
+    return {
+        "status": "success",
+        "session_id": session_id,
+        "history": agent_memory.get_history(session_id)
+    }
+
+@app.get("/api/v1/memory/graph-user/{user_id}")
+async def get_graph_user_memory(user_id: str):
+    """
+    Truy xuất bộ nhớ tóm tắt cốt lõi của khách hàng từ Neo4j Graph Database.
+    Chỉ trả về dữ liệu nếu user_id là tài khoản hợp lệ, không phải khách vãng lai.
+    """
+    if not is_authenticated_user(user_id):
+        return {
+            "status": "unauthenticated",
+            "user_id": user_id,
+            "message": "Khách vãng lai không lưu trữ bộ nhớ trên Neo4j Graph.",
+            "data": {}
+        }
+    mem = get_user_graph_memory(user_id)
+    return {
+        "status": "success",
+        "user_id": user_id,
+        "data": mem
+    }
+
+# ─────────────────── Vision Multimodal API ───────────────────
+
+@app.post("/api/v1/vision/analyze")
+async def analyze_image_endpoint(payload: Dict[str, Any]):
+    """
+    Tiếp nhận ảnh chụp linh kiện (tem nguồn, card đồ họa, CPU, RAM...) và phân tích thông số kỹ thuật.
+    """
+    image_b64 = payload.get("image_base64") or payload.get("image")
+    if not image_b64:
+        raise HTTPException(status_code=400, detail="Thiếu dữ liệu ảnh image_base64.")
+    
+    from src.services.vision_service import analyze_hardware_image
+    result = await analyze_hardware_image(image_b64, user_query=payload.get("user_question"))
+    return result
+
+# ─────────────────── Synchronization APIs ───────────────────
+
+@app.post("/api/v1/sync/product")
+async def sync_single_product_endpoint(payload: Dict[str, Any]):
+    """
+    Tiếp nhận thông tin sản phẩm mới hoặc cập nhật từ TechShop Web Admin,
+    đồng bộ tức thì vào Neo4j Knowledge Graph và tri thức của AI Advisor.
+    """
+    from src.tools.sync_service import sync_single_product_to_neo4j
+    result = sync_single_product_to_neo4j(payload)
+    return result
+
+@app.post("/api/v1/sync/catalog")
+async def sync_full_catalog_endpoint(payload: Optional[Dict[str, Any]] = None):
+    """
+    Kích hoạt đồng bộ hàng loạt toàn bộ danh mục sản phẩm từ Web Store sang Neo4j.
+    """
+    from src.tools.sync_service import sync_all_products_from_web_store
+    products_list = []
+    if payload and "products" in payload:
+        products_list = payload["products"]
+    else:
+        # Tự động nạp trực tiếp từ Web Store service nếu không truyền kèm payload
+        import httpx
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                resp = await client.get("http://localhost:5000/products?limit=1500")
+                if resp.status_code == 200:
+                    data = resp.json()
+                    products_list = data if isinstance(data, list) else data.get("items", [])
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Không thể kết nối TechShop Web API (cổng 5000): {e}")
+
+    result = sync_all_products_from_web_store(products_list)
+    return result
+
+@app.get("/api/v1/sync/stats")
+async def get_sync_stats():
+    """
+    Xem thống kê số lượng và độ phủ sản phẩm trong Neo4j Knowledge Graph.
+    """
+    labels = ['Laptop', 'CPU', 'GPU', 'Mainboard', 'RAM', 'Storage', 'PSU', 'Cooler', 'Case', 'Monitor', 'Mouse', 'Keyboard', 'Audio', 'Networking', 'Software']
+    stats = {}
+    for lbl in labels:
+        try:
+            r = neo4j_db.execute_query(f"MATCH (n:{lbl}) RETURN count(n) as c")
+            stats[lbl] = r[0]["c"] if r else 0
+        except Exception:
+            stats[lbl] = 0
+    total = sum(stats.values())
+    return {
+        "status": "success",
+        "total_products_in_graph": total,
+        "categories": stats
+    }
+
+@app.get("/health")
+async def health_check():
+    """
+    Kiểm tra trạng thái của API và kết nối tới cơ sở dữ liệu Neo4j.
+    """
+    db_status = neo4j_db.health_check()
+    return {
+        "status": "healthy" if db_status else "degraded",
+        "database_connection": "connected" if db_status else "disconnected",
+        "architecture": "Ranked Debate & Refine Multi-Agent"
+    }
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("src.main:app", host="0.0.0.0", port=8000, reload=True)

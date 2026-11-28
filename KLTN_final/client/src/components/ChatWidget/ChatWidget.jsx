@@ -1,0 +1,753 @@
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  Bot, X, SendHorizontal, Sparkles, RefreshCw, MessageSquare,
+  Maximize2, Minimize2, Mic, MicOff, Volume2, VolumeX,
+  Square, Pencil, History, Plus, Trash2, ArrowLeft, Clock,
+  Image as ImageIcon
+} from 'lucide-react'
+import { useChat } from '../../context/ChatContext.jsx'
+import { useToast } from '../../context/ToastContext.jsx'
+import { chatWindowVariants, chatBubble, staggerContainer } from '../../utils/motion.js'
+import MarkdownMessage from './MarkdownMessage.jsx'
+import {
+  isSpeechRecognitionSupported,
+  createSpeechRecognizer,
+  speakVietnamese,
+  stopSpeaking
+} from '../../utils/voiceAssistant.js'
+
+/* ── 3-dot typing indicator ── */
+function TypingIndicator() {
+  return (
+    <div className="flex items-center gap-1.5 px-4 py-3 rounded-2xl bg-surface-100 w-fit">
+      <span className="h-2 w-2 rounded-full bg-ink-faint animate-dot1 inline-block" />
+      <span className="h-2 w-2 rounded-full bg-ink-faint animate-dot2 inline-block" />
+      <span className="h-2 w-2 rounded-full bg-ink-faint animate-dot3 inline-block" />
+    </div>
+  )
+}
+
+/* ── Message bubble ── */
+function MessageBubble({ message, isLast, isLoading, isSpeaking, onToggleSpeak, onEdit }) {
+  const isUser = message.role === 'user'
+  return (
+    <motion.div
+      variants={chatBubble}
+      initial="hidden"
+      animate="show"
+      className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
+    >
+      {!isUser && (
+        <div className="h-7 w-7 flex-shrink-0 flex items-center justify-center rounded-full bg-brand mr-2 mt-auto">
+          <Sparkles className="h-3.5 w-3.5 text-white" />
+        </div>
+      )}
+      <div
+        className={`relative group/bubble max-w-[94%] rounded-2xl px-4 py-3 text-sm leading-relaxed break-words shadow-xs
+          ${isUser
+            ? 'bg-brand text-white rounded-br-sm'
+            : 'bg-surface-50 text-ink rounded-bl-sm border border-surface-200/80'
+          }`}
+      >
+        {message.image && (
+          <div className="mb-2.5 max-w-[220px] overflow-hidden rounded-xl border border-white/20 shadow-xs">
+            <img src={message.image} alt="Linh kiện" className="h-auto w-full object-cover max-h-[180px]" />
+          </div>
+        )}
+        {!isUser && message.text && !isLoading && (
+          <button
+            onClick={() => onToggleSpeak(message)}
+            className={`absolute top-2.5 right-2.5 p-1 rounded-md transition-colors cursor-pointer ${
+              isSpeaking
+                ? 'bg-brand/10 text-brand ring-1 ring-brand/30 animate-pulse'
+                : 'text-ink-faint hover:text-brand hover:bg-surface-100 opacity-60 hover:opacity-100'
+            }`}
+            title={isSpeaking ? 'Dừng phát âm thanh' : 'Nghe trợ lý đọc nội dung (Text-to-Speech)'}
+          >
+            {isSpeaking ? <VolumeX className="h-3.5 w-3.5 text-brand" /> : <Volume2 className="h-3.5 w-3.5" />}
+          </button>
+        )}
+        {isLast && isLoading && !message.text ? (
+          <TypingIndicator />
+        ) : !message.text && !isLoading ? (
+          <span className="text-amber-600 text-xs italic">
+            ⚠️ Câu trả lời bị gián đoạn do chuyển trang. Bạn vui lòng gửi lại câu hỏi nhé!
+          </span>
+        ) : isUser ? (
+          <div className="flex items-start justify-between gap-2 group/user-line">
+            <span className="whitespace-pre-wrap break-words flex-1">{message.text}</span>
+            {onEdit && (
+              <button
+                onClick={() => onEdit(message.text)}
+                className="opacity-0 group-hover/user-line:opacity-100 p-1 text-white/80 hover:text-white hover:bg-white/20 rounded transition-all cursor-pointer shrink-0"
+                title="Sửa lại câu hỏi này"
+              >
+                <Pencil className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="pr-4">
+            <MarkdownMessage content={message.text} isBot={true} />
+          </div>
+        )}
+      </div>
+    </motion.div>
+  )
+}
+
+const QUICK_PROMPTS = [
+  'Laptop văn phòng dưới 15 triệu',
+  'Build PC gaming 20 triệu',
+  'So sánh i5 vs Ryzen 5',
+]
+
+export default function ChatWidget() {
+  const location = useLocation()
+  const {
+    open,
+    setOpen,
+    messages,
+    loading,
+    sendMessage,
+    stopGenerating,
+    resetChat,
+    editingQuestion,
+    setEditingQuestion,
+    activeSessionId,
+    sessions,
+    createNewSession,
+    switchSession,
+    removeSession,
+    refreshSessions,
+  } = useChat()
+  const { addToast } = useToast()
+
+  const [question, setQuestion] = useState('')
+  const [selectedImage, setSelectedImage] = useState(null)
+  const [showCallout, setShowCallout] = useState(true)
+  const [isExpanded, setIsExpanded] = useState(false)
+  const [isListening, setIsListening] = useState(false)
+  const [speakingMsgId, setSpeakingMsgId] = useState(null)
+  const [showHistory, setShowHistory] = useState(false)
+
+  const bottomRef = useRef(null)
+  const inputRef = useRef(null)
+  const scrollRef = useRef(null)
+  const recognitionRef = useRef(null)
+  const fileInputRef = useRef(null)
+
+  const processImageFile = (file) => {
+    if (!file || !file.type.startsWith('image/')) return
+    const reader = new FileReader()
+    reader.onload = (event) => {
+      const img = new window.Image()
+      img.onload = () => {
+        const canvas = document.createElement('canvas')
+        let width = img.width
+        let height = img.height
+        const maxDim = 1024
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width)
+            width = maxDim
+          } else {
+            width = Math.round((width * maxDim) / height)
+            height = maxDim
+          }
+        }
+        canvas.width = width
+        canvas.height = height
+        const ctx = canvas.getContext('2d')
+        ctx.drawImage(img, 0, 0, width, height)
+        const compressedB64 = canvas.toDataURL('image/jpeg', 0.82)
+        setSelectedImage(compressedB64)
+      }
+      img.src = event.target.result
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const handlePaste = (e) => {
+    const items = e.clipboardData?.items
+    if (!items) return
+    for (const item of items) {
+      if (item.type.indexOf('image') !== -1) {
+        const file = item.getAsFile()
+        if (file) {
+          processImageFile(file)
+        }
+      }
+    }
+  }
+
+  // Tự động điền câu hỏi vào ô nhập liệu khi người dùng chọn Sửa hoặc Dừng
+  useEffect(() => {
+    if (editingQuestion) {
+      setQuestion(editingQuestion)
+      setEditingQuestion(null)
+      setTimeout(() => {
+        if (inputRef.current) {
+          inputRef.current.focus()
+          inputRef.current.style.height = 'auto'
+          inputRef.current.style.height = `${Math.min(inputRef.current.scrollHeight, 112)}px`
+        }
+      }, 50)
+    }
+  }, [editingQuestion, setEditingQuestion])
+
+  /* ── Smooth auto-scroll on new message ── */
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTo({
+        top: scrollRef.current.scrollHeight,
+        behavior: 'smooth',
+      })
+    }
+  }, [messages, loading])
+
+  /* ── Focus input when opened ── */
+  useEffect(() => {
+    if (open) setTimeout(() => inputRef.current?.focus(), 350)
+  }, [open])
+
+  /* ── Listen to external trigger ── */
+  useEffect(() => {
+    const handleOpenChat = () => setOpen(true)
+    window.addEventListener('open-chat-widget', handleOpenChat)
+    return () => window.removeEventListener('open-chat-widget', handleOpenChat)
+  }, [setOpen])
+
+  // Tự động dừng thu âm và đọc thoại khi đóng hoặc unmount
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try { recognitionRef.current.stop() } catch {}
+      }
+      stopSpeaking()
+    }
+  }, [])
+
+  // Ẩn popup chat widget khi người dùng đang ở trang chatbot toàn màn hình (chỉ return sau khi đã gọi toàn bộ hooks)
+  const isFullChatPage = ['/chatbot', '/tu-van', '/tu-van-ai', '/ai-advisor', '/advisor'].includes(location.pathname)
+  if (isFullChatPage) {
+    return null
+  }
+
+  const toggleListening = () => {
+    if (!isSpeechRecognitionSupported()) {
+      addToast('Trình duyệt của bạn chưa hỗ trợ Voice. Bạn vui lòng sử dụng Google Chrome hoặc Microsoft Edge nhé!', 'warning')
+      return
+    }
+
+    if (isListening) {
+      if (recognitionRef.current) {
+        try { recognitionRef.current.stop() } catch {}
+      }
+      setIsListening(false)
+      return
+    }
+
+    try {
+      const rec = createSpeechRecognizer({
+        onStart: () => {
+          setIsListening(true)
+          addToast('Đang lắng nghe giọng nói tiếng Việt...', 'info')
+        },
+        onResult: (transcript) => {
+          setQuestion(transcript)
+          if (inputRef.current) {
+            inputRef.current.style.height = 'auto'
+            inputRef.current.style.height = `${Math.min(inputRef.current.scrollHeight, 112)}px`
+          }
+        },
+        onError: (err) => {
+          setIsListening(false)
+          if (err !== 'no-speech') {
+            addToast('Không nhận diện được giọng nói hoặc chưa cấp quyền Micro', 'warning')
+          }
+        },
+        onEnd: () => {
+          setIsListening(false)
+        }
+      })
+
+      if (rec) {
+        recognitionRef.current = rec
+        rec.start()
+      }
+    } catch (err) {
+      console.warn('Speech recognition start error:', err)
+      setIsListening(false)
+    }
+  }
+
+  const handleToggleSpeak = (msg) => {
+    const msgId = msg.id || msg.text
+    if (speakingMsgId === msgId) {
+      stopSpeaking()
+      setSpeakingMsgId(null)
+      return
+    }
+
+    setSpeakingMsgId(msgId)
+    const ok = speakVietnamese(msg.text, {
+      onEnd: () => setSpeakingMsgId(null),
+      onError: () => setSpeakingMsgId(null)
+    })
+    if (!ok) {
+      setSpeakingMsgId(null)
+    }
+  }
+
+  const handleSend = (text) => {
+    if (isListening && recognitionRef.current) {
+      try { recognitionRef.current.stop() } catch {}
+      setIsListening(false)
+    }
+    stopSpeaking()
+    setSpeakingMsgId(null)
+
+    const content = (text || question).trim()
+    if (!content && !selectedImage) return
+    const imgToSend = selectedImage
+    setQuestion('')
+    setSelectedImage(null)
+    if (inputRef.current) {
+      inputRef.current.style.height = 'auto'
+    }
+    sendMessage(content, imgToSend)
+  }
+
+  const handleReset = () => {
+    stopSpeaking()
+    setSpeakingMsgId(null)
+    resetChat()
+  }
+
+  return (
+    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3 sm:bottom-7 sm:right-7">
+
+      {/* ── Chat Window ── */}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            key="chat-window"
+            id="chat-widget-window"
+            variants={chatWindowVariants}
+            initial="hidden"
+            animate="show"
+            exit="exit"
+            className={`${isExpanded ? 'w-[min(96vw,840px)]' : 'w-[min(94vw,480px)]'} overflow-hidden rounded-2xl bg-white dark:bg-slate-900
+                       border border-surface-200 dark:border-slate-800 shadow-2xl flex flex-col transition-all duration-300`}
+            style={{ height: isExpanded ? 'min(90vh,750px)' : 'min(84vh,630px)', transformOrigin: 'bottom right' }}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-surface-100 dark:border-slate-800 bg-surface-50/60 dark:bg-slate-900/60 backdrop-blur-sm">
+              <div className="flex items-center gap-2.5">
+                <div className="relative">
+                  <div className="h-9 w-9 flex items-center justify-center rounded-xl bg-brand shadow-brand-md">
+                    <Bot className="h-4.5 w-4.5 text-white" />
+                  </div>
+                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-positive-500 border-2 border-white" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-ink">LAPTOPAI Assistant</p>
+                  <p className="text-[11px] text-ink-faint">AI tư vấn phần cứng · Đang trực tuyến</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => {
+                    createNewSession()
+                    setShowHistory(false)
+                    addToast('Đã bắt đầu đoạn chat mới', 'info')
+                  }}
+                  className="p-1.5 rounded-lg text-ink-faint hover:bg-surface-100 hover:text-brand transition-colors"
+                  title="Bắt đầu đoạn chat mới (+)"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setShowHistory(v => !v)}
+                  className={`p-1.5 rounded-lg transition-colors ${
+                    showHistory
+                      ? 'bg-brand/10 text-brand ring-1 ring-brand/30'
+                      : 'text-ink-faint hover:bg-surface-100 hover:text-ink'
+                  }`}
+                  title={showHistory ? 'Trở lại cuộc trò chuyện' : 'Xem lịch sử các đoạn chat'}
+                >
+                  <History className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setIsExpanded(prev => !prev)}
+                  className="p-1.5 rounded-lg text-ink-faint hover:bg-surface-100 hover:text-ink transition-colors"
+                  title={isExpanded ? 'Thu nhỏ cửa sổ' : 'Phóng to cửa sổ rộng'}
+                >
+                  {isExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                </button>
+                <button
+                  onClick={handleReset}
+                  className="p-1.5 rounded-lg text-ink-faint hover:bg-surface-100 hover:text-ink transition-colors"
+                  title="Làm mới nội dung"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  onClick={() => setOpen(false)}
+                  className="p-1.5 rounded-lg text-ink-faint hover:bg-surface-100 hover:text-ink transition-colors"
+                  title="Đóng cửa sổ chat"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Khung hiển thị Lịch sử phiên chat (Session History Drawer) */}
+            {showHistory ? (
+              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-surface-50/50">
+                <div className="flex items-center justify-between pb-2 border-b border-surface-200">
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setShowHistory(false)}
+                      className="p-1 rounded-md text-ink-muted hover:text-ink hover:bg-surface-100"
+                      title="Quay lại chat"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                    </button>
+                    <span className="text-xs font-bold text-ink uppercase tracking-wider">
+                      Lịch sử tư vấn ({sessions.length})
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => {
+                      createNewSession()
+                      setShowHistory(false)
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand text-white text-xs font-medium hover:bg-brand-700 transition-colors shadow-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Đoạn chat mới</span>
+                  </button>
+                </div>
+
+                {sessions.length === 0 ? (
+                  <div className="py-12 text-center text-ink-muted text-xs space-y-2">
+                    <Clock className="h-8 w-8 mx-auto text-ink-faint stroke-1" />
+                    <p className="font-semibold text-ink">Chưa có phiên chat nào được lưu</p>
+                    <p className="text-[11px] max-w-xs mx-auto text-ink-faint">
+                      Đăng nhập tài khoản để tự động lưu lại các phiên tư vấn cấu hình và câu hỏi của bạn.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {sessions.map((s) => {
+                      const isActive = s.id === activeSessionId
+                      return (
+                        <div
+                          key={s.id}
+                          onClick={() => {
+                            switchSession(s.id)
+                            setShowHistory(false)
+                          }}
+                          className={`group/session flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-brand/5 border-brand ring-1 ring-brand/20 shadow-xs'
+                              : 'bg-white border-surface-200 hover:border-brand/40 hover:shadow-xs'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1 pr-2">
+                            <div className="flex items-center gap-2">
+                              <p className={`text-xs font-semibold truncate ${isActive ? 'text-brand' : 'text-ink'}`}>
+                                {s.title || 'Tư vấn phần cứng'}
+                              </p>
+                              {isActive && (
+                                <span className="px-1.5 py-0.2 rounded text-[10px] bg-brand text-white font-medium shrink-0">
+                                  Đang mở
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-ink-faint mt-1 flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              <span>{s.updated_at ? new Date(s.updated_at).toLocaleDateString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : 'Vừa xong'}</span>
+                              <span>· {s.messages?.length || 0} tin nhắn</span>
+                            </p>
+                          </div>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              removeSession(s.id)
+                            }}
+                            className="opacity-0 group-hover/session:opacity-100 p-1.5 text-ink-faint hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                            title="Xóa đoạn chat này"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Messages */
+              <div
+                ref={scrollRef}
+                className="flex-1 overflow-y-auto px-4 py-4 space-y-3 scroll-smooth"
+              >
+                {messages.map((msg, i) => (
+                  <MessageBubble
+                    key={i}
+                    message={msg}
+                    isLast={i === messages.length - 1}
+                    isLoading={loading}
+                    isSpeaking={speakingMsgId === (msg.id || msg.text)}
+                    onToggleSpeak={handleToggleSpeak}
+                    onEdit={(txt) => {
+                      setQuestion(txt)
+                      inputRef.current?.focus()
+                    }}
+                  />
+                ))}
+                <div ref={bottomRef} />
+              </div>
+            )}
+
+            {/* Quick prompts (shown only at start) */}
+            {!showHistory && messages.length <= 1 && (
+              <div className="px-4 pb-2 flex flex-wrap gap-1.5">
+                {QUICK_PROMPTS.map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => handleSend(p)}
+                    className="text-[11px] px-2.5 py-1 rounded-full bg-brand-50 text-brand
+                               border border-brand-100 hover:bg-brand-100 transition-colors cursor-pointer"
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Input */}
+            <form
+              onSubmit={(e) => { e.preventDefault(); handleSend() }}
+              className="border-t border-surface-100 p-3"
+            >
+              {isListening && (
+                <div className="flex items-center gap-2 mb-2 px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 text-xs animate-pulse">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
+                  </span>
+                  <span className="font-medium">Đang lắng nghe giọng nói tiếng Việt... Hãy nói câu hỏi của bạn</span>
+                </div>
+              )}
+              {selectedImage && (
+                <div className="relative mb-2 inline-flex items-center gap-2 p-1.5 pr-3 rounded-xl bg-surface-100 border border-surface-200">
+                  <img src={selectedImage} alt="Preview" className="h-10 w-10 object-cover rounded-lg border border-surface-300" />
+                  <span className="text-xs text-ink font-medium truncate max-w-[150px]">Ảnh linh kiện</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedImage(null)}
+                    className="p-1 rounded-full hover:bg-surface-200 text-ink-muted hover:text-rose-500 cursor-pointer"
+                    title="Xóa ảnh"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+              <input
+                type="file"
+                ref={fileInputRef}
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (file) processImageFile(file)
+                  e.target.value = ''
+                }}
+              />
+              <div className="flex items-end gap-2 rounded-xl border border-surface-200
+                              bg-surface-50 px-3 py-2 focus-within:border-brand focus-within:ring-2
+                              focus-within:ring-brand-100 transition-all duration-200">
+                <textarea
+                  ref={inputRef}
+                  rows={1}
+                  onPaste={handlePaste}
+                  className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none
+                             placeholder:text-ink-faint resize-none max-h-28 overflow-y-auto leading-relaxed py-0.5"
+                  value={question}
+                  onChange={(e) => {
+                    setQuestion(e.target.value)
+                    e.target.style.height = 'auto'
+                    e.target.style.height = `${Math.min(e.target.scrollHeight, 112)}px`
+                  }}
+                  placeholder={isListening ? 'Đang thu âm giọng nói...' : 'Nhập câu hỏi, bấm micro hoặc gửi ảnh linh kiện...'}
+                  disabled={loading}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault()
+                      handleSend()
+                    }
+                  }}
+                />
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`flex h-8 w-8 items-center justify-center rounded-lg transition-all flex-shrink-0 mb-0.5 cursor-pointer ${
+                    selectedImage
+                      ? 'bg-brand text-white shadow-xs'
+                      : 'bg-surface-200/70 text-ink-muted hover:bg-surface-200 hover:text-brand'
+                  }`}
+                  title="Gửi ảnh linh kiện để AI đọc thông số (hoặc bấm Ctrl+V)"
+                >
+                  <ImageIcon className="h-4 w-4" />
+                </motion.button>
+                <motion.button
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  type="button"
+                  onClick={toggleListening}
+                  className={`flex h-8 w-8 items-center justify-center rounded-lg transition-all flex-shrink-0 mb-0.5 cursor-pointer ${
+                    isListening
+                      ? 'bg-rose-500 text-white animate-pulse shadow-md shadow-rose-500/30 ring-2 ring-rose-400'
+                      : 'bg-surface-200/70 text-ink-muted hover:bg-surface-200 hover:text-brand'
+                  }`}
+                  title={isListening ? 'Đang ghi âm (bấm để dừng)' : 'Nói câu hỏi qua Micro (Speech-to-Text)'}
+                >
+                  {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </motion.button>
+                {loading ? (
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    type="button"
+                    onClick={stopGenerating}
+                    className="flex h-8 px-2.5 items-center gap-1 justify-center rounded-lg bg-rose-600
+                               text-white transition-all hover:bg-rose-700 flex-shrink-0 mb-0.5 cursor-pointer shadow-sm animate-pulse"
+                    title="Dừng phản hồi và sửa lại câu hỏi"
+                  >
+                    <Square className="h-3 w-3 fill-current" />
+                    <span className="text-[11px] font-semibold">Dừng</span>
+                  </motion.button>
+                ) : (
+                  <motion.button
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{  scale: 0.95 }}
+                    type="submit"
+                    disabled={!question.trim() && !selectedImage}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand
+                               text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed
+                               hover:bg-brand-700 flex-shrink-0 mb-0.5 cursor-pointer"
+                    title="Gửi tin nhắn"
+                  >
+                    <SendHorizontal className="h-3.5 w-3.5" />
+                  </motion.button>
+                )}
+              </div>
+            </form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Callout Badge / Dòng nhắc nhở thu hút khách hàng ── */}
+      <AnimatePresence>
+        {!open && showCallout && (
+          <motion.div
+            initial={{ opacity: 0, y: 12, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.85 }}
+            transition={{ type: 'spring', damping: 20, stiffness: 300 }}
+            onClick={() => setOpen(true)}
+            className="group/callout flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white
+                       border border-surface-200 shadow-xl hover:shadow-2xl hover:border-brand/50
+                       transition-all cursor-pointer max-w-[280px] select-none text-left"
+          >
+            <div className="relative flex-shrink-0 flex items-center justify-center">
+              <span className="absolute inline-flex h-3 w-3 rounded-full bg-emerald-400 opacity-75 animate-ping" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-bold text-brand uppercase tracking-wider flex items-center gap-1">
+                <Sparkles className="h-3 w-3 text-brand" /> Trợ lý TechShop AI
+              </p>
+              <p className="text-xs text-ink font-medium leading-tight mt-0.5">
+                Cần tư vấn PC, laptop hay phụ kiện? Chat ngay nhé! 👋
+              </p>
+            </div>
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                setShowCallout(false)
+              }}
+              className="p-1 rounded-full text-ink-faint hover:text-ink hover:bg-surface-100 transition-colors flex-shrink-0"
+              title="Đóng lời nhắc"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ── Launcher Button ── */}
+      <div className="relative group">
+        {/* Breathing pulse ring */}
+        {!open && (
+          <motion.div
+            animate={{ scale: [1, 1.3, 1.3], opacity: [0.45, 0, 0] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: 'easeOut' }}
+            className="absolute inset-0 rounded-full bg-brand"
+          />
+        )}
+        <motion.button
+          type="button"
+          onClick={() => {
+            setOpen((v) => !v)
+            if (!open) setShowCallout(false)
+          }}
+          animate={!open ? { scale: [1, 1.04, 1] } : { scale: 1 }}
+          transition={!open
+            ? { duration: 2.5, repeat: Infinity, ease: 'easeInOut' }
+            : { duration: 0.2 }
+          }
+          whileHover={{ scale: 1.08 }}
+          whileTap={{ scale: 0.94 }}
+          className="relative z-10 flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full
+                     bg-gradient-to-tr from-brand-700 via-brand to-brand-500 text-white shadow-2xl shadow-brand/40
+                     transition-transform hover:shadow-brand/60"
+          title={open ? 'Đóng chat AI' : 'Tư vấn AI'}
+          aria-label={open ? 'Đóng chat AI' : 'Mở chat AI'}
+          aria-expanded={open}
+          aria-controls={open ? 'chat-widget-window' : undefined}
+        >
+          <AnimatePresence mode="wait">
+            {open ? (
+              <motion.span key="x"
+                initial={{ rotate: -90, opacity: 0 }}
+                animate={{ rotate: 0,   opacity: 1 }}
+                exit={{    rotate: 90,  opacity: 0 }}
+                transition={{ duration: 0.2 }}
+              >
+                <X className="h-6 w-6 sm:h-7 sm:w-7" />
+              </motion.span>
+            ) : (
+              <motion.span key="bot"
+                initial={{ rotate: 90, opacity: 0 }}
+                animate={{ rotate: 0,  opacity: 1 }}
+                exit={{    rotate: -90, opacity: 0 }}
+                transition={{ duration: 0.2 }}
+              >
+                <Bot className="h-7 w-7 sm:h-8 sm:w-8" />
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </motion.button>
+      </div>
+    </div>
+  )
+}

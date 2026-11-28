@@ -1,0 +1,266 @@
+/**
+ * CoolerModel.jsx — Real 3D AIO Liquid Cooler & Air Tower GLB Models from mohinhAI
+ *
+ * Key Realism Guarantees:
+ * - For Air Tower Coolers: Loads real GLB models via RealPart (hyper_212_spectrum.glb, cooler_master_cpu_cooler.glb, cooler_rbg.glb, pc_cooler_2.glb, pc_cooler.glb).
+ * - For AIO Liquid Coolers: Loads the REAL 19.7MB /models/real/corsair_h150i_elitie_cpu_liquid_cooler.glb model,
+ *   placing its real Corsair iCUE Pump Block on the CPU socket and its real 360mm Radiator + Fin Array + 3 Real Corsair Fans
+ *   horizontally under the top case roof ceiling, connected by smooth braided coolant tubes.
+ */
+import { useMemo, useState, Suspense, Component } from 'react'
+import { useGLTF } from '@react-three/drei'
+import * as THREE from 'three'
+import { RGB_THEMES } from '../../data/pc3dConfig'
+import { getPanoramicAioTexture } from '../../utils/pcTextures'
+import PartLabel from './PartLabel.jsx'
+import RealPart from './RealPart.jsx'
+import { pickRealSpec } from '../../data/realModels.js'
+
+const PUMP_NODES = new Set([
+  'Cube.011_35', 'Cube.012_38', 'Cylinder.002_39', 'Cube.015_40',
+  'Cylinder.004_41', 'Cylinder.006_42', 'Cube.018_43', 'Cylinder.005_44',
+  'Cylinder.007_45', 'Cube.019_46', 'Curve.001_61'
+])
+const HOSE_NODES = new Set(['BezierCurve.002_18', 'BezierCurve.003_19'])
+
+class AioErrorBoundary extends Component {
+  state = { hasError: false }
+  static getDerivedStateFromError() { return { hasError: true } }
+  componentDidCatch(err) { console.warn('[CoolerModel] AIO GLB load error:', err) }
+  render() { return this.state.hasError ? null : this.props.children }
+}
+
+/** Smooth Curved Braided Coolant Hose */
+function BraidedHose({ points, radius = 0.017, color = '#0a0e16' }) {
+  const geometry = useMemo(() => {
+    const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)))
+    return new THREE.TubeGeometry(curve, 36, radius, 12, false)
+  }, [points, radius])
+
+  return (
+    <mesh geometry={geometry} castShadow>
+      <meshStandardMaterial color={color} roughness={0.78} metalness={0.18} />
+    </mesh>
+  )
+}
+
+/** Tryx Panorama 6.5" Curved AMOLED Screen Overlay when Panorama AIO is selected */
+function TryxPanoramaPumpBlock({ rgbThemeKey = 'cyberpunk', isWhite = false }) {
+  const theme = RGB_THEMES[rgbThemeKey] || RGB_THEMES.cyberpunk
+  const screenTexture = useMemo(() => getPanoramicAioTexture(theme, 27), [theme])
+  const housingColor = isWhite ? '#f8fafc' : '#0e1218'
+  const bezelColor = isWhite ? '#cbd5e1' : '#1e2430'
+
+  return (
+    <group position={[0.04, 0, 0.09]}>
+      <mesh position={[-0.04, 0, -0.075]}>
+        <boxGeometry args={[0.24, 0.24, 0.014]} />
+        <meshStandardMaterial color="#c47a0a" metalness={0.96} roughness={0.08} />
+      </mesh>
+      <group position={[0, 0, 0.02]}>
+        <mesh>
+          <boxGeometry args={[0.52, 0.24, 0.042]} />
+          <meshStandardMaterial color={housingColor} metalness={0.88} roughness={0.16} />
+        </mesh>
+        <mesh position={[0, 0, 0.021]}>
+          <boxGeometry args={[0.50, 0.22, 0.004]} />
+          <meshStandardMaterial color={bezelColor} metalness={0.95} roughness={0.08} />
+        </mesh>
+        <mesh position={[0, 0, 0.024]}>
+          <planeGeometry args={[0.48, 0.20]} />
+          <meshStandardMaterial
+            map={screenTexture}
+            emissive="#ffffff"
+            emissiveMap={screenTexture}
+            emissiveIntensity={1.15}
+            toneMapped={false}
+            metalness={0.08}
+            roughness={0.12}
+          />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
+/**
+ * Real Corsair iCUE H150i Elite 360mm AIO Liquid Cooler loaded directly from
+ * /models/real/corsair_h150i_elitie_cpu_liquid_cooler.glb
+ */
+function RealCorsairH150iAIO({
+  rgbThemeKey = 'cyberpunk',
+  isWhite = false,
+  isPanorama = false,
+  explode = 0,
+}) {
+  const { scene } = useGLTF('/models/real/corsair_h150i_elitie_cpu_liquid_cooler.glb')
+  const theme = RGB_THEMES[rgbThemeKey] || RGB_THEMES.cyberpunk
+
+  const { pumpGroup, radGroup } = useMemo(() => {
+    const rootChildren = scene.children?.[0]?.children?.[0]?.children || []
+
+    // 1. Build Real Pump Block sub-assembly from corsair_h150i_elitie_cpu_liquid_cooler.glb
+    const pumpClone = scene.clone(true)
+    const pumpRoot = pumpClone.children?.[0]?.children?.[0]
+    if (pumpRoot) {
+      pumpRoot.children.forEach((n) => {
+        n.visible = PUMP_NODES.has(n.name)
+      })
+    }
+    pumpClone.traverse((o) => {
+      if (!o.isMesh || !o.material) return
+      o.castShadow = true
+      o.receiveShadow = true
+      const m = o.material.clone()
+      ;['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'].forEach((k) => {
+        if (m[k]) {
+          m[k].anisotropy = 16
+          m[k].needsUpdate = true
+        }
+      })
+      if (!isWhite && m.name === 'white') {
+        m.color = new THREE.Color('#1e293b')
+      }
+      if (m.name === 'SVGMat.001' || m.name === 'Material.002') {
+        m.emissive = new THREE.Color(theme.primary)
+        m.emissiveIntensity = theme.intensity * 0.45
+      }
+      o.material = m
+    })
+    // Pump native bounds: min=[-0.269, -0.467, 0.794], max=[0.202, 0.297, 1.556], center=[-0.034, -0.085, 1.175]
+    // Anchor coldplate at X=-0.269, center Y=-0.085, center Z=1.175
+    pumpClone.position.set(0.269, 0.085, -1.175)
+    const pWrapper = new THREE.Group()
+    pWrapper.add(pumpClone)
+    // Rotate -90 deg around Y so +X pump face (with Corsair logo) points towards +Z viewer, coldplate (-X) rests at Z=0 on CPU
+    pWrapper.rotation.set(0, -Math.PI / 2, 0)
+    const pScale = 0.36 / 0.764
+    pWrapper.scale.set(pScale, pScale, pScale)
+
+    // 2. Build Real 360mm Radiator + Fin Array + 3 Corsair Fans sub-assembly
+    const radClone = scene.clone(true)
+    const radRoot = radClone.children?.[0]?.children?.[0]
+    if (radRoot) {
+      radRoot.children.forEach((n) => {
+        n.visible = !PUMP_NODES.has(n.name) && !HOSE_NODES.has(n.name)
+      })
+    }
+    radClone.traverse((o) => {
+      if (!o.isMesh || !o.material) return
+      o.castShadow = true
+      o.receiveShadow = true
+      const m = o.material.clone()
+      // Allow dark or white colorway while preserving Corsair hub logo decals (CRSR.D-e6f23eef)
+      if (!isWhite && (m.name === 'white' || m.name === 'gray_plastic')) {
+        m.color = new THREE.Color(m.name === 'white' ? '#1e2430' : '#111622')
+      }
+      o.material = m
+    })
+    // Radiator+Fans native bounds: min=[-0.820, -0.290, -1.886], max=[-0.295, 0.979, 2.295], center=[-0.5575, 0.3445, 0.2045], length=4.182
+    radClone.position.set(0.5575, -0.3445, -0.2045)
+    const rInner = new THREE.Group()
+    rInner.add(radClone)
+    // Rotate -90 deg around Z then -90 deg around Y: maps (x, y, z) -> (-z, -x, y)
+    // Native +X (3 Corsair fan faces) points DOWN (-Y) into the case; native -Z (barb fittings) points to +X (front of case)
+    rInner.rotation.set(0, 0, -Math.PI / 2)
+    const rWrapper = new THREE.Group()
+    rWrapper.add(rInner)
+    rWrapper.rotation.set(0, -Math.PI / 2, 0)
+    const rScale = 1.40 / 4.182
+    rWrapper.scale.set(rScale, rScale, rScale)
+
+    return { pumpGroup: pWrapper, radGroup: rWrapper }
+  }, [scene, isWhite, theme])
+
+  // CPU cooler PartShell is at world [-0.26, 0.44, -0.39].
+  // Placing radGroup at local [0.16, 0.52, 0.37] puts it at world [-0.10, 0.96, -0.02],
+  // tucked cleanly under the NZXT top interior ceiling (Y = 1.15) and centered between rear (-1.05) and front (+0.85)!
+  const radLocalPos = [0.16, 0.52 + explode * 0.45, 0.37]
+
+  // Connect braided hoses from the real pump fittings ([0.14, ±0.03, 0.05]) to the real radiator barb fittings
+  const tube1Points = [
+    [0.14,  0.035, 0.05 + explode * 0.25],
+    [0.32,  0.10 + explode * 0.12, 0.18 + explode * 0.18],
+    [0.54,  0.22 + explode * 0.22, 0.30 + explode * 0.12],
+    [0.72,  0.36 + explode * 0.35, 0.41 + explode * 0.06],
+    [radLocalPos[0] + 0.66, radLocalPos[1] - 0.03, radLocalPos[2] + 0.09],
+  ]
+  const tube2Points = [
+    [0.14, -0.035, 0.05 + explode * 0.25],
+    [0.35,  0.04 + explode * 0.12, 0.22 + explode * 0.18],
+    [0.58,  0.18 + explode * 0.22, 0.33 + explode * 0.12],
+    [0.75,  0.34 + explode * 0.35, 0.33 + explode * 0.06],
+    [radLocalPos[0] + 0.66, radLocalPos[1] - 0.03, radLocalPos[2] - 0.08],
+  ]
+
+  const hoseColor = isWhite ? '#e2e8f0' : '#0b0f17'
+
+  return (
+    <group>
+      {/* Pump Block on CPU Socket */}
+      <group position={[0, 0, explode * 0.25]}>
+        {isPanorama ? (
+          <TryxPanoramaPumpBlock rgbThemeKey={rgbThemeKey} isWhite={isWhite} />
+        ) : (
+          <primitive object={pumpGroup} />
+        )}
+      </group>
+
+      {/* Top 360mm Radiator + Fin Array + 3 Real Corsair Fans */}
+      <group position={radLocalPos}>
+        <primitive object={radGroup} />
+      </group>
+
+      {/* Braided Coolant Hoses connecting CPU Pump to Radiator Barbs */}
+      <BraidedHose points={tube1Points} radius={0.017} color={hoseColor} />
+      <BraidedHose points={tube2Points} radius={0.017} color={hoseColor} />
+    </group>
+  )
+}
+
+export default function CoolerModel({
+  data,
+  rgbThemeKey = 'cyberpunk',
+  explode = 0,
+  onClick
+}) {
+  const [hovered, setHovered] = useState(false)
+  const spec = pickRealSpec('cpu_cooler', data)
+
+  if (spec) {
+    return <RealPart spec={spec} data={data} rgbThemeKey={rgbThemeKey} onClick={onClick} labelPos={[0, 0.2, 0.7]} />
+  }
+
+  const name = (data?.name || '').toUpperCase()
+  const isWhite = name.includes('WHITE') || name.includes('TRẮNG') || (data?.specs?.color || '').toLowerCase().includes('white')
+  const isPanorama = /panorama|tryx/i.test(name)
+
+  return (
+    <group
+      onPointerOver={(e) => { e.stopPropagation(); setHovered(true) }}
+      onPointerOut={() => setHovered(false)}
+      onClick={(e) => { e.stopPropagation(); onClick?.() }}
+    >
+      <AioErrorBoundary>
+        <Suspense fallback={null}>
+          <RealCorsairH150iAIO
+            rgbThemeKey={rgbThemeKey}
+            isWhite={isWhite}
+            isPanorama={isPanorama}
+            explode={explode}
+          />
+        </Suspense>
+      </AioErrorBoundary>
+
+      {hovered && data && (
+        <PartLabel
+          name={data.name || 'Tản nhiệt nước AIO 360mm'}
+          price={data.price}
+          position={[0, 0.45, 0.4]}
+        />
+      )}
+    </group>
+  )
+}
+
+// Chỉ tải mô hình 3D tản nhiệt khi được chọn trong phòng máy 3D (On-demand loading)

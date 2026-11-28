@@ -1,0 +1,233 @@
+[
+  {
+    "id": 1,
+    "sku": "260803017",
+    "ten_san_pham": "Nguồn máy tính / PSU Antec Atom B650 650W 80 Plus Bronze",
+    "brand": "ANTEC",
+    "model": "Atom B650 650W 80 Plus Bronze",
+    "cong_suat_w": 650,
+    "hieu_suat_psu": "80_PLUS_BRONZE",
+    "modularity_psu": "NON_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 2,
+    "sku": "260803006",
+    "ten_san_pham": "Nguồn máy tính / PSU ASUS ROG Thor 1000W Platinum II",
+    "brand": "ASUS",
+    "model": "ROG Thor 1000W Platinum II",
+    "cong_suat_w": 1000,
+    "hieu_suat_psu": "80_PLUS_PLATINUM",
+    "modularity_psu": "FULLY_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 3,
+    "sku": "260803005",
+    "ten_san_pham": "Nguồn máy tính / PSU ASUS TUF Gaming 750W Gold 80 Plus Gold",
+    "brand": "ASUS",
+    "model": "TUF Gaming 750W Gold",
+    "cong_suat_w": 750,
+    "hieu_suat_psu": "80_PLUS_GOLD",
+    "modularity_psu": "FULLY_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 4,
+    "sku": "260808001",
+    "ten_san_pham": "Nguồn máy tính / PSU Cooler Master Elite V3 600W",
+    "brand": "COOLER MASTER",
+    "model": "Elite V3 600W",
+    "cong_suat_w": 600,
+    "hieu_suat_psu": "NON_80_PLUS",
+    "modularity_psu": "NON_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 5,
+    "sku": "260803002",
+    "ten_san_pham": "Nguồn máy tính / PSU Corsair RM750e 750W 80 Plus Gold Fully Modular",
+    "brand": "CORSAIR",
+    "model": "RM750e 750W 80 Plus Gold",
+    "cong_suat_w": 750,
+    "hieu_suat_psu": "80_PLUS_GOLD",
+    "modularity_psu": "FULLY_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 6,
+    "sku": "260803001",
+    "ten_san_pham": "Nguồn máy tính / PSU Corsair RM850e 850W 80 Plus Gold ATX 3.0 Fully Modular",
+    "brand": "CORSAIR",
+    "model": "RM850e 850W 80 Plus Gold ATX 3.0",
+    "cong_suat_w": 850,
+    "hieu_suat_psu": "80_PLUS_GOLD",
+    "modularity_psu": "FULLY_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 7,
+    "sku": "260803020",
+    "ten_san_pham": "Nguồn máy tính / PSU Corsair SF750 750W 80 Plus Platinum SFX (Nguồn nhỏ)",
+    "brand": "CORSAIR",
+    "model": "SF750 750W 80 Plus Platinum SFX",
+    "cong_suat_w": 750,
+    "hieu_suat_psu": "80_PLUS_PLATINUM",
+    "modularity_psu": "FULLY_MODULAR",
+    "form_factor": "SFX"
+  },
+  {
+    "id": 8,
+    "sku": "260803013",
+    "ten_san_pham": "Nguồn máy tính / PSU Deepcool DQ750-M-V2L 750W 80 Plus Gold White",
+    "brand": "DEEPCOOL",
+    "model": "DQ750-M-V2L 750W White",
+    "cong_suat_w": 750,
+    "hieu_suat_psu": "80_PLUS_GOLD",
+    "modularity_psu": "FULLY_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 9,
+    "sku": "260803010",
+    "ten_san_pham": "Nguồn máy tính / PSU Deepcool PK550D 550W 80 Plus Bronze",
+    "brand": "DEEPCOOL",
+    "model": "PK550D 550W 80 Plus Bronze",
+    "cong_suat_w": 550,
+    "hieu_suat_psu": "80_PLUS_BRONZE",
+    "modularity_psu": "NON_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 10,
+    "sku": "260803014",
+    "ten_san_pham": "Nguồn máy tính / PSU Gigabyte P650B 650W 80 Plus Bronze",
+    "brand": "GIGABYTE",
+    "model": "P650B 650W 80 Plus Bronze",
+    "cong_suat_w": 650,
+    "hieu_suat_psu": "80_PLUS_BRONZE",
+    "modularity_psu": "NON_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 11,
+    "sku": "260803009",
+    "ten_san_pham": "Nguồn máy tính / PSU Gigabyte UD850GM 850W 80 Plus Gold PG5 (ATX 3.0)",
+    "brand": "GIGABYTE",
+    "model": "UD850GM 850W 80 Plus Gold PG5",
+    "cong_suat_w": 850,
+    "hieu_suat_psu": "80_PLUS_GOLD",
+    "modularity_psu": "FULLY_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 12,
+    "sku": "260803018",
+    "ten_san_pham": "Nguồn máy tính / PSU Mik C650B 650W 80 Plus Bronze",
+    "brand": "MIK",
+    "model": "C650B 650W 80 Plus Bronze",
+    "cong_suat_w": 650,
+    "hieu_suat_psu": "80_PLUS_BRONZE",
+    "modularity_psu": "NON_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 13,
+    "sku": "260803004",
+    "ten_san_pham": "Nguồn máy tính / PSU MSI MAG A650BN 650W 80 Plus Bronze",
+    "brand": "MSI",
+    "model": "MAG A650BN 650W 80 Plus Bronze",
+    "cong_suat_w": 650,
+    "hieu_suat_psu": "80_PLUS_BRONZE",
+    "modularity_psu": "NON_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 14,
+    "sku": "260803003",
+    "ten_san_pham": "Nguồn máy tính / PSU MSI MAG A750GL PCIE5 750W 80 Plus Gold Fully Modular",
+    "brand": "MSI",
+    "model": "MAG A750GL PCIE5 750W 80 Plus Gold",
+    "cong_suat_w": 750,
+    "hieu_suat_psu": "80_PLUS_GOLD",
+    "modularity_psu": "FULLY_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 15,
+    "sku": "260803012",
+    "ten_san_pham": "Nguồn máy tính / PSU NZXT C850 Gold 850W 80 Plus Gold ATX 3.0",
+    "brand": "NZXT",
+    "model": "C850 Gold 850W 80 Plus Gold ATX 3.0",
+    "cong_suat_w": 850,
+    "hieu_suat_psu": "80_PLUS_GOLD",
+    "modularity_psu": "FULLY_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 16,
+    "sku": "260803007",
+    "ten_san_pham": "Nguồn máy tính / PSU Seasonic Focus GX-850 850W 80 Plus Gold",
+    "brand": "SEASONIC",
+    "model": "Focus GX-850 850W 80 Plus Gold",
+    "cong_suat_w": 850,
+    "hieu_suat_psu": "80_PLUS_GOLD",
+    "modularity_psu": "FULLY_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 17,
+    "sku": "260803019",
+    "ten_san_pham": "Nguồn máy tính / PSU Seasonic S12III 500W 80 Plus Bronze",
+    "brand": "SEASONIC",
+    "model": "S12III 500W 80 Plus Bronze",
+    "cong_suat_w": 500,
+    "hieu_suat_psu": "80_PLUS_BRONZE",
+    "modularity_psu": "NON_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 18,
+    "sku": "260803016",
+    "ten_san_pham": "Nguồn máy tính / PSU SilverStone ST50F-ES230 500W 80 Plus",
+    "brand": "SILVERSTONE",
+    "model": "ST50F-ES230 500W",
+    "cong_suat_w": 500,
+    "hieu_suat_psu": "80_PLUS_WHITE",
+    "modularity_psu": "NON_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 19,
+    "sku": "260803015",
+    "ten_san_pham": "Nguồn máy tính / PSU Thermalright TR-TG750 750W 80 Plus Gold",
+    "brand": "THERMALRIGHT",
+    "model": "TR-TG750 750W 80 Plus Gold",
+    "cong_suat_w": 750,
+    "hieu_suat_psu": "80_PLUS_GOLD",
+    "modularity_psu": "FULLY_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 20,
+    "sku": "260803011",
+    "ten_san_pham": "Nguồn máy tính / PSU Xigmatek X-Power III 650 (600W/230V EN45976)",
+    "brand": "XIGMATEK",
+    "model": "X-Power III 650 (600W)",
+    "cong_suat_w": 600,
+    "hieu_suat_psu": "NON_80_PLUS",
+    "modularity_psu": "NON_MODULAR",
+    "form_factor": "ATX"
+  },
+  {
+    "id": 21,
+    "sku": "260803008",
+    "ten_san_pham": "Nguồn máy tính / PSU Cooler Master MWE Bronze 750W V2 80 Plus Bronze",
+    "brand": "COOLER MASTER",
+    "model": "MWE Bronze 750W V2",
+    "cong_suat_w": 750,
+    "hieu_suat_psu": "80_PLUS_BRONZE",
+    "modularity_psu": "NON_MODULAR",
+    "form_factor": "ATX"
+  }
+]

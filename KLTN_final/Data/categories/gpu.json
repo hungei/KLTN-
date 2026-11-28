@@ -1,0 +1,1082 @@
+[
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-asrock-amd-radeon-rx-7800-xt-challenger-16gb-o--s260801008",
+    "name": "Card màn hình / VGA ASRock AMD Radeon RX 7800 XT Challenger 16GB OC",
+    "clean_name": "VGA ASRock AMD Radeon RX 7800 XT Challenger 16GB OC",
+    "price": "14490000",
+    "original_price": "15990000",
+    "discount": "-9",
+    "brand": "ASRock",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "ASRock",
+      "VGA ASRock RX 7800 XT Challenger 16GB"
+    ],
+    "description": "VGA ASRock Radeon RX 7800 XT Challenger 16GB OC với kiến trúc RDNA 3 cực mạnh, 16GB VRAM đáp ứng đồ họa 2K mượt mà.",
+    "short_description": "VGA ASRock RX 7800 XT Challenger 16GB OC RDNA 3.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "ASRock",
+      "GPU": "AMD Radeon RX 7800 XT",
+      "VRAM": "16GB GDDR6",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/wPM8-R4pdH5b9QANtZCtZbyK_4ICF1A2-CSdUeqSsGJFmlgzXQxYkHWDMsTvEESeSCZmfRec6l4Fy0yNWUlvtx3UjZ9rkAU"
+    ],
+    "variants": [],
+    "sku": "260801008",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "ASRock",
+        "model": "Card màn hình / VGA ASRock AMD Radeon RX 7800 XT Challenger 16GB OC",
+        "chipset_vendor": "AMD",
+        "chipset": "AMD Radeon RX 7800 XT",
+        "vram": "16GB GDDR6",
+        "memory_type": "GDDR6",
+        "memory_bus": "256-bit",
+        "pcie_version": "PCIe 4.0 x16",
+        "power_consumption": "170W",
+        "recommended_psu": "750W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-asrock-intel-arc-a750-challenger-d-8gb-oc--s260801020",
+    "name": "Card màn hình / VGA ASRock Intel Arc A750 Challenger D 8GB OC",
+    "clean_name": "VGA ASRock Intel Arc A750 Challenger D 8GB OC",
+    "price": "5290000",
+    "original_price": "5790000",
+    "discount": "-9",
+    "brand": "ASRock",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "ASRock",
+      "VGA ASRock Intel Arc A750 8GB"
+    ],
+    "description": "VGA ASRock Intel Arc A750 Challenger D 8GB OC mang lại hiệu năng render video AV1 xuất sắc tầm giá 5 triệu.",
+    "short_description": "VGA ASRock Intel Arc A750 8GB GDDR6 giá siêu hời.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "ASRock",
+      "GPU": "Intel Arc A750",
+      "VRAM": "8GB GDDR6",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/wPM8-R4pdH5b9QANtZCtZbyK_4ICF1A2-CSdUeqSsGJFmlgzXQxYkHWDMsTvEESeSCZmfRec6l4Fy0yNWUlvtx3UjZ9rkAU"
+    ],
+    "variants": [],
+    "sku": "260801020",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "ASRock",
+        "model": "Card màn hình / VGA ASRock Intel Arc A750 Challenger D 8GB OC",
+        "chipset_vendor": "Intel",
+        "chipset": "Intel Arc A750",
+        "vram": "8GB GDDR6",
+        "memory_type": "GDDR6",
+        "memory_bus": "128-bit",
+        "pcie_version": "PCIe 4.0 x8",
+        "power_consumption": "170W",
+        "recommended_psu": "500W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-asus-dual-geforce-rtx-4060-oc-edition-8gb--s260801006",
+    "name": "Card màn hình / VGA ASUS Dual GeForce RTX 4060 OC Edition 8GB GDDR6",
+    "clean_name": "VGA ASUS Dual GeForce RTX 4060 OC Edition 8GB",
+    "price": "8290000",
+    "original_price": "8990000",
+    "discount": "-8",
+    "brand": "Asus",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "ASUS",
+      "VGA ASUS Dual RTX 4060 OC 8GB"
+    ],
+    "description": "VGA ASUS Dual RTX 4060 OC 8GB GDDR6 sở hữu thiết kế 2 quạt Axial-tech nhỏ gọn, hiệu năng chiến game 1080p mượt mà.",
+    "short_description": "VGA ASUS Dual RTX 4060 OC 8GB GDDR6, thiết kế 2 quạt hiệu quả.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "Asus",
+      "GPU": "NVIDIA GeForce RTX 4060",
+      "VRAM": "8GB GDDR6",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/kWj0bCzOJLXMBH8ybchSKfbwLFkO9iR1nqEUvTGrS8QO-Gs5HyNKcsqNmQxEE95NegSB0DHA1K-yojsYYdeLc1hT1HMHwU5LEw"
+    ],
+    "variants": [],
+    "sku": "260801006",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "Asus",
+        "model": "Card màn hình / VGA ASUS Dual GeForce RTX 4060 OC Edition 8GB GDDR6",
+        "chipset_vendor": "NVIDIA",
+        "chipset": "NVIDIA GeForce RTX 4060",
+        "vram": "8GB GDDR6",
+        "memory_type": "GDDR6",
+        "memory_bus": "128-bit",
+        "pcie_version": "PCIe 4.0 x8",
+        "power_consumption": "115W",
+        "recommended_psu": "550W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-asus-proart-geforce-rtx-4070-ti-super-16gb--s260801017",
+    "name": "Card màn hình / VGA ASUS ProArt GeForce RTX 4070 Ti SUPER 16GB OC",
+    "clean_name": "VGA ASUS ProArt GeForce RTX 4070 Ti SUPER 16GB",
+    "price": "26490000",
+    "original_price": "28490000",
+    "discount": "-7",
+    "brand": "Asus",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "ASUS",
+      "VGA ASUS ProArt RTX 4070 Ti Super 16GB"
+    ],
+    "description": "VGA ASUS ProArt RTX 4070 Ti Super 16GB hướng đến nhà sáng tạo nội dung, đồ họa 3D, dựng phim chuyên nghiệp.",
+    "short_description": "VGA ASUS ProArt RTX 4070 Ti Super 16GB thanh lịch, mỏng nhẹ.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "Asus",
+      "GPU": "NVIDIA GeForce RTX 4070 Ti Super",
+      "VRAM": "16GB GDDR6X",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/5XJ_lymE8gAYkCMuJ96-zeguT2fkGK1oOsF7nD6MPclhnrLJY6ZMLxM_b0jqGFYHxCqGAtrcHLpwN2qHf9uEMyufkSz5igJsSQ"
+    ],
+    "variants": [],
+    "sku": "260801017",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "Asus",
+        "model": "Card màn hình / VGA ASUS ProArt GeForce RTX 4070 Ti SUPER 16GB OC",
+        "chipset_vendor": "NVIDIA",
+        "chipset": "NVIDIA GeForce RTX 4070 Ti Super",
+        "vram": "16GB GDDR6X",
+        "memory_type": "GDDR6X",
+        "memory_bus": "192-bit",
+        "pcie_version": "PCIe 4.0 x16",
+        "power_consumption": "285W",
+        "recommended_psu": "750W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-asus-rog-strix-geforce-rtx-4090-oc-24gb--s260801001",
+    "name": "Card màn hình / VGA ASUS ROG Strix GeForce RTX 4090 OC 24GB GDDR6X",
+    "clean_name": "VGA ASUS ROG Strix GeForce RTX 4090 OC 24GB",
+    "price": "58990000",
+    "original_price": "62990000",
+    "discount": "-6",
+    "brand": "Asus",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "ASUS",
+      "VGA ASUS ROG Strix RTX 4090 24GB"
+    ],
+    "description": "Card màn hình cao cấp VGA ASUS ROG Strix GeForce RTX 4090 OC 24GB GDDR6X đem lại hiệu năng đồ họa cực đại, hệ thống tản nhiệt 3 quạt Axial-tech vượt trội.",
+    "short_description": "VGA ASUS ROG Strix RTX 4090 OC 24GB GDDR6X, tản nhiệt ROG Strix cao cấp, LED RGB Aura Sync.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "Asus",
+      "GPU": "NVIDIA GeForce RTX 4090",
+      "VRAM": "24GB GDDR6X",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/5XJ_lymE8gAYkCMuJ96-zeguT2fkGK1oOsF7nD6MPclhnrLJY6ZMLxM_b0jqGFYHxCqGAtrcHLpwN2qHf9uEMyufkSz5igJsSQ"
+    ],
+    "variants": [],
+    "sku": "260801001",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "Asus",
+        "model": "Card màn hình / VGA ASUS ROG Strix GeForce RTX 4090 OC 24GB GDDR6X",
+        "chipset_vendor": "NVIDIA",
+        "chipset": "NVIDIA GeForce RTX 4090",
+        "vram": "24GB GDDR6X",
+        "memory_type": "GDDR6X",
+        "memory_bus": "384-bit",
+        "pcie_version": "PCIe 4.0 x16",
+        "power_consumption": "450W",
+        "recommended_psu": "1000W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-asus-tuf-gaming-geforce-rtx-3050-v2-oc-8gb--s260801012",
+    "name": "Card màn hình / VGA ASUS TUF Gaming GeForce RTX 3050 V2 OC 8GB",
+    "clean_name": "VGA ASUS TUF Gaming GeForce RTX 3050 V2 OC 8GB",
+    "price": "5990000",
+    "original_price": "6490000",
+    "discount": "-8",
+    "brand": "Asus",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "ASUS",
+      "VGA ASUS TUF RTX 3050 8GB"
+    ],
+    "description": "VGA ASUS TUF Gaming RTX 3050 V2 OC 8GB trang bị công nghệ Ray Tracing nhập môn giá rẻ.",
+    "short_description": "VGA ASUS TUF RTX 3050 8GB GDDR6 tản nhiệt phay xước bảnh bao.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "Asus",
+      "GPU": "NVIDIA GeForce RTX 3050",
+      "VRAM": "8GB GDDR6",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/Silgf9qRDl2PmIp61UZsV0xcNGM-2vuaV80ZFVxKHk_vu47eZkhk5de3q6hPDu3TXmW8SBpk0pRVKpcKDqoHiRX_2HKClvo"
+    ],
+    "variants": [],
+    "sku": "260801012",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "Asus",
+        "model": "Card màn hình / VGA ASUS TUF Gaming GeForce RTX 3050 V2 OC 8GB",
+        "chipset_vendor": "NVIDIA",
+        "chipset": "NVIDIA GeForce RTX 3050",
+        "vram": "8GB GDDR6",
+        "memory_type": "GDDR6",
+        "memory_bus": "128-bit",
+        "pcie_version": "PCIe 4.0 x8",
+        "power_consumption": "170W",
+        "recommended_psu": "500W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-asus-tuf-gaming-geforce-rtx-4080-super-16gb--s260801002",
+    "name": "Card màn hình / VGA ASUS TUF Gaming GeForce RTX 4080 Super 16GB GDDR6X",
+    "clean_name": "VGA ASUS TUF Gaming GeForce RTX 4080 Super 16GB",
+    "price": "31490000",
+    "original_price": "33990000",
+    "discount": "-7",
+    "brand": "Asus",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "ASUS",
+      "VGA ASUS TUF Gaming RTX 4080 Super 16GB"
+    ],
+    "description": "VGA ASUS TUF Gaming GeForce RTX 4080 Super 16GB GDDR6X với thiết kế vỏ kim loại bền bỉ, độ bền chuẩn quân sự, quạt làm mát kép và LED RGB.",
+    "short_description": "VGA ASUS TUF RTX 4080 Super 16GB GDDR6X, thiết kế TUF Gaming độ bền cao.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "Asus",
+      "GPU": "NVIDIA GeForce RTX 4080 Super",
+      "VRAM": "16GB GDDR6X",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/s8V5qny2WU-_z7Gug0d3w9BBx_uAc-eFKsvCBv23wTT0wb4Gyenpk-GiOrJxDF7iMld3bs56vtq8Y_L3WmW-g9yH14uvvmGIOA"
+    ],
+    "variants": [],
+    "sku": "260801002",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "Asus",
+        "model": "Card màn hình / VGA ASUS TUF Gaming GeForce RTX 4080 Super 16GB GDDR6X",
+        "chipset_vendor": "NVIDIA",
+        "chipset": "NVIDIA GeForce RTX 4080 Super",
+        "vram": "16GB GDDR6X",
+        "memory_type": "GDDR6X",
+        "memory_bus": "256-bit",
+        "pcie_version": "PCIe 4.0 x16",
+        "power_consumption": "320W",
+        "recommended_psu": "850W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-galax-geforce-rtx-4060-1-click-oc-2x-8gb--s260801013",
+    "name": "Card màn hình / VGA GALAX GeForce RTX 4060 1-Click OC 2X 8GB",
+    "clean_name": "VGA GALAX GeForce RTX 4060 1-Click OC 2X 8GB",
+    "price": "7890000",
+    "original_price": "8490000",
+    "discount": "-7",
+    "brand": "GALAX",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "GALAX",
+      "VGA GALAX RTX 4060 8GB"
+    ],
+    "description": "VGA GALAX RTX 4060 1-Click OC 8GB hỗ trợ ép xung dễ dàng qua phần mềm Xtreme Tuner.",
+    "short_description": "VGA GALAX RTX 4060 8GB GDDR6 tản nhiệt 2 quạt 92mm.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "GALAX",
+      "GPU": "NVIDIA GeForce RTX 4060",
+      "VRAM": "8GB GDDR6",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/mqzMGA-3fQ5ae6Mpos8f0V6YXb3vbWimBYtxR4rel3sK2Fmq6ybqUxXFYDGuClzVgzswhFWCzBoOGk-cR6oPiEwrcDAgMzVj=s0"
+    ],
+    "variants": [],
+    "sku": "260801013",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "GALAX",
+        "model": "Card màn hình / VGA GALAX GeForce RTX 4060 1-Click OC 2X 8GB",
+        "chipset_vendor": "NVIDIA",
+        "chipset": "NVIDIA GeForce RTX 4060",
+        "vram": "8GB GDDR6",
+        "memory_type": "GDDR6",
+        "memory_bus": "128-bit",
+        "pcie_version": "PCIe 4.0 x8",
+        "power_consumption": "115W",
+        "recommended_psu": "550W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-gigabyte-aorus-geforce-rtx-4090-master-24g--s260801015",
+    "name": "Card màn hình / VGA Gigabyte AORUS GeForce RTX 4090 MASTER 24G",
+    "clean_name": "VGA Gigabyte AORUS GeForce RTX 4090 MASTER 24G",
+    "price": "64990000",
+    "original_price": "68990000",
+    "discount": "-6",
+    "brand": "Gigabyte",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "Gigabyte",
+      "VGA Gigabyte AORUS RTX 4090 MASTER 24G"
+    ],
+    "description": "VGA flagship AORUS RTX 4090 Master 24GB tích hợp màn hình LCD Edge View hiển thị thông số hoạt động độc đáo.",
+    "short_description": "VGA AORUS RTX 4090 Master 24GB GDDR6X, màn hình LCD viền.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "Gigabyte",
+      "GPU": "NVIDIA GeForce RTX 4090",
+      "VRAM": "24GB GDDR6X",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/fRwwdRdZY2SyR_TXbxNy5X-HCaZ2YuPnVYNm83TS5izrtTFti1nl61X-j2Eh00wKc8Km7QJtJahnYybLzA_FIF-_BCp6NN0"
+    ],
+    "variants": [],
+    "sku": "260801015",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "Gigabyte",
+        "model": "Card màn hình / VGA Gigabyte AORUS GeForce RTX 4090 MASTER 24G",
+        "chipset_vendor": "NVIDIA",
+        "chipset": "NVIDIA GeForce RTX 4090",
+        "vram": "24GB GDDR6X",
+        "memory_type": "GDDR6X",
+        "memory_bus": "384-bit",
+        "pcie_version": "PCIe 4.0 x16",
+        "power_consumption": "450W",
+        "recommended_psu": "1000W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-gigabyte-geforce-gtx-1650-oc-4g--s260801011",
+    "name": "Card màn hình / VGA Gigabyte GeForce GTX 1650 OC 4G GDDR6",
+    "clean_name": "VGA Gigabyte GeForce GTX 1650 OC 4G",
+    "price": "3490000",
+    "original_price": "3890000",
+    "discount": "-10",
+    "brand": "Gigabyte",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "Gigabyte",
+      "VGA Gigabyte GTX 1650 OC 4G"
+    ],
+    "description": "Card đồ họa entry-level Gigabyte GTX 1650 OC 4GB GDDR6 nhỏ gọn, tiết kiệm điện năng không cần nguồn phụ.",
+    "short_description": "VGA Gigabyte GTX 1650 OC 4GB GDDR6 tiết kiệm điện.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "Gigabyte",
+      "GPU": "NVIDIA GeForce GTX 1650",
+      "VRAM": "4GB GDDR6",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/tmeUbKQVluzd47xEH3grHCAK5JQSqSv8c4SDB5I35LHO12yDk78cmAcuLWkFfnZ2bgc0G5sGiC1M6Cg18oA"
+    ],
+    "variants": [],
+    "sku": "260801011",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "Gigabyte",
+        "model": "Card màn hình / VGA Gigabyte GeForce GTX 1650 OC 4G GDDR6",
+        "chipset_vendor": "NVIDIA",
+        "chipset": "NVIDIA GeForce GTX 1650",
+        "vram": "4GB GDDR6",
+        "memory_type": "GDDR6",
+        "memory_bus": "128-bit",
+        "pcie_version": "PCIe 4.0 x8",
+        "power_consumption": "170W",
+        "recommended_psu": "500W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-gigabyte-geforce-rtx-3060-windforce-oc-12g--s260801007",
+    "name": "Card màn hình / VGA Gigabyte GeForce RTX 3060 WINDFORCE OC 12G",
+    "clean_name": "VGA Gigabyte GeForce RTX 3060 WINDFORCE OC 12G",
+    "price": "7190000",
+    "original_price": "7890000",
+    "discount": "-9",
+    "brand": "Gigabyte",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "Gigabyte",
+      "VGA Gigabyte RTX 3060 WINDFORCE OC 12G"
+    ],
+    "description": "VGA Gigabyte RTX 3060 WINDFORCE OC 12GB GDDR6 với dung lượng VRAM khủng 12GB, hỗ trợ công nghệ Ray Tracing và DLSS.",
+    "short_description": "VGA Gigabyte RTX 3060 WINDFORCE OC 12GB GDDR6, tản nhiệt kép.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "Gigabyte",
+      "GPU": "NVIDIA GeForce RTX 3060",
+      "VRAM": "12GB GDDR6",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/2LNovZ7R7EMuTFNaXkMUji7MYL6yzjRUShyQJzcrO2YU1nz5zUk8WzAh47yX4UAhqJBaaeDTJiQYegyGDp9FS8NRrMQgUkMk"
+    ],
+    "variants": [],
+    "sku": "260801007",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "Gigabyte",
+        "model": "Card màn hình / VGA Gigabyte GeForce RTX 3060 WINDFORCE OC 12G",
+        "chipset_vendor": "NVIDIA",
+        "chipset": "NVIDIA GeForce RTX 3060",
+        "vram": "12GB GDDR6",
+        "memory_type": "GDDR6",
+        "memory_bus": "192-bit",
+        "pcie_version": "PCIe 4.0 x8",
+        "power_consumption": "170W",
+        "recommended_psu": "060 W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-gigabyte-geforce-rtx-4070-super-gaming-oc-12g--s260801004",
+    "name": "Card màn hình / VGA Gigabyte GeForce RTX 4070 Super GAMING OC 12G",
+    "clean_name": "VGA Gigabyte GeForce RTX 4070 Super GAMING OC 12G",
+    "price": "18990000",
+    "original_price": "20490000",
+    "discount": "-7",
+    "brand": "Gigabyte",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "Gigabyte",
+      "VGA Gigabyte RTX 4070 Super GAMING OC"
+    ],
+    "description": "VGA Gigabyte RTX 4070 Super GAMING OC 12GB GDDR6X với hệ thống tản nhiệt WINDFORCE 3X, quạt xoay đảo chiều độc đáo và BIOS kép.",
+    "short_description": "VGA Gigabyte RTX 4070 Super GAMING OC 12GB, tản nhiệt WINDFORCE 3 quạt.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "Gigabyte",
+      "GPU": "NVIDIA GeForce RTX 4070 Super",
+      "VRAM": "12GB GDDR6X",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/-m9ct4x_sGdapzYmYKYad-zhrxPjBcyqJkzIIJWs2HrbusbQWH290F8TALUEenmEUPu43aN-tEEiWK6VgbRgHk6McMfw9es"
+    ],
+    "variants": [],
+    "sku": "260801004",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "Gigabyte",
+        "model": "Card màn hình / VGA Gigabyte GeForce RTX 4070 Super GAMING OC 12G",
+        "chipset_vendor": "NVIDIA",
+        "chipset": "NVIDIA GeForce RTX 4070 Super",
+        "vram": "12GB GDDR6X",
+        "memory_type": "GDDR6X",
+        "memory_bus": "192-bit",
+        "pcie_version": "PCIe 4.0 x16",
+        "power_consumption": "200W",
+        "recommended_psu": "650W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-inno3d-geforce-rtx-4060-twin-x2-8gb--s260801018",
+    "name": "Card màn hình / VGA Inno3D GeForce RTX 4060 TWIN X2 8GB",
+    "clean_name": "VGA Inno3D GeForce RTX 4060 TWIN X2 8GB",
+    "price": "7490000",
+    "original_price": "7990000",
+    "discount": "-6",
+    "brand": "Inno3D",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "Inno3D",
+      "VGA Inno3D RTX 4060 TWIN X2 8GB"
+    ],
+    "description": "VGA Inno3D RTX 4060 Twin X2 8GB giá mềm, làm mát ổn định cho phòng net và dàn máy chơi game phổ thông.",
+    "short_description": "VGA Inno3D RTX 4060 TWIN X2 8GB GDDR6 giá rẻ.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "Inno3D",
+      "GPU": "NVIDIA GeForce RTX 4060",
+      "VRAM": "8GB GDDR6",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/Silgf9qRDl2PmIp61UZsV0xcNGM-2vuaV80ZFVxKHk_vu47eZkhk5de3q6hPDu3TXmW8SBpk0pRVKpcKDqoHiRX_2HKClvo"
+    ],
+    "variants": [],
+    "sku": "260801018",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "Inno3D",
+        "model": "Card màn hình / VGA Inno3D GeForce RTX 4060 TWIN X2 8GB",
+        "chipset_vendor": "NVIDIA",
+        "chipset": "NVIDIA GeForce RTX 4060",
+        "vram": "8GB GDDR6",
+        "memory_type": "GDDR6",
+        "memory_bus": "128-bit",
+        "pcie_version": "PCIe 4.0 x8",
+        "power_consumption": "115W",
+        "recommended_psu": "550W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-msi-geforce-rtx-4060-ti-ventus-2x-black-8g-oc--s260801005",
+    "name": "Card màn hình / VGA MSI GeForce RTX 4060 Ti VENTUS 2X BLACK 8G OC",
+    "clean_name": "VGA MSI GeForce RTX 4060 Ti VENTUS 2X BLACK 8G OC",
+    "price": "10990000",
+    "original_price": "11990000",
+    "discount": "-8",
+    "brand": "MSI",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "MSI",
+      "VGA MSI RTX 4060 Ti VENTUS 2X 8G"
+    ],
+    "description": "Card màn hình MSI RTX 4060 Ti Ventus 2X Black 8GB OC nhỏ gọn, 2 quạt TORX Fan 4.0 tối ưu hiệu năng làm mát cho mọi thùng máy.",
+    "short_description": "VGA MSI RTX 4060 Ti Ventus 2X 8GB OC, quạt làm mát TORX Fan 4.0 kép.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "MSI",
+      "GPU": "NVIDIA GeForce RTX 4060 Ti",
+      "VRAM": "8GB GDDR6",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/08n6UJKs2rtOFtyX7oWCN64LvgfHe5En-8_H90PC4Say3sOwHOMEvPHC-RepGuOzB-hTMz-VOTEnjTpOndVqz8tMIcg51Iq_"
+    ],
+    "variants": [],
+    "sku": "260801005",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "MSI",
+        "model": "Card màn hình / VGA MSI GeForce RTX 4060 Ti VENTUS 2X BLACK 8G OC",
+        "chipset_vendor": "NVIDIA",
+        "chipset": "NVIDIA GeForce RTX 4060 Ti",
+        "vram": "8GB GDDR6",
+        "memory_type": "GDDR6",
+        "memory_bus": "128-bit",
+        "pcie_version": "PCIe 4.0 x8",
+        "power_consumption": "160W",
+        "recommended_psu": "550W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-msi-geforce-rtx-4070-ti-super-16g-gaming-x-sli--s260801003",
+    "name": "Card màn hình / VGA MSI GeForce RTX 4070 Ti Super 16G GAMING X SLIM",
+    "clean_name": "VGA MSI GeForce RTX 4070 Ti Super 16G GAMING X SLIM",
+    "price": "24990000",
+    "original_price": "26990000",
+    "discount": "-7",
+    "brand": "MSI",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "MSI",
+      "VGA MSI RTX 4070 Ti Super GAMING X SLIM"
+    ],
+    "description": "Card đồ họa MSI Gaming X Slim RTX 4070 Ti Super 16GB thiết kế mỏng nhẹ hơn, trang bị quạt TRI FROZR 3 làm mát êm ái.",
+    "short_description": "VGA MSI RTX 4070 Ti Super GAMING X SLIM 16GB GDDR6X, làm mát TRI FROZR 3.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "MSI",
+      "GPU": "NVIDIA GeForce RTX 4070 Ti Super",
+      "VRAM": "16GB GDDR6X",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/mAFWfOzTQzt-xiQ16Zr2t_VtbeIYlXDtAfIU-98-YC5DlS24_gljSu6so9VDiS-eHnmLUqVajh0_jpE_ltPOm_i_J1hDq28"
+    ],
+    "variants": [],
+    "sku": "260801003",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "MSI",
+        "model": "Card màn hình / VGA MSI GeForce RTX 4070 Ti Super 16G GAMING X SLIM",
+        "chipset_vendor": "NVIDIA",
+        "chipset": "NVIDIA GeForce RTX 4070 Ti Super",
+        "vram": "16GB GDDR6X",
+        "memory_type": "GDDR6X",
+        "memory_bus": "192-bit",
+        "pcie_version": "PCIe 4.0 x16",
+        "power_consumption": "285W",
+        "recommended_psu": "750W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-msi-geforce-rtx-4080-super-16g-ventus-3x-oc--s260801019",
+    "name": "Card màn hình / VGA MSI GeForce RTX 4080 SUPER 16G VENTUS 3X OC",
+    "clean_name": "VGA MSI GeForce RTX 4080 SUPER 16G VENTUS 3X OC",
+    "price": "29990000",
+    "original_price": "31990000",
+    "discount": "-6",
+    "brand": "MSI",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "MSI",
+      "VGA MSI RTX 4080 SUPER VENTUS 3X 16G"
+    ],
+    "description": "VGA MSI RTX 4080 Super Ventus 3X OC 16GB trang bị 3 quạt TORX Fan 4.0 và mặt lưng kim loại chắc chắn.",
+    "short_description": "VGA MSI RTX 4080 Super Ventus 3X OC 16GB GDDR6X.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "MSI",
+      "GPU": "NVIDIA GeForce RTX 4080 Super",
+      "VRAM": "16GB GDDR6X",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/FNWNe-sfQFRXk59ircAiu6mCRO_UccVZjLF2oc0nIxtaq7Kb81vp_kJpLVuNWTOGLCNb2r_vTe5YGFdw5iAX9h6XX6HZqhjt"
+    ],
+    "variants": [],
+    "sku": "260801019",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "MSI",
+        "model": "Card màn hình / VGA MSI GeForce RTX 4080 SUPER 16G VENTUS 3X OC",
+        "chipset_vendor": "NVIDIA",
+        "chipset": "NVIDIA GeForce RTX 4080 Super",
+        "vram": "16GB GDDR6X",
+        "memory_type": "GDDR6X",
+        "memory_bus": "256-bit",
+        "pcie_version": "PCIe 4.0 x16",
+        "power_consumption": "320W",
+        "recommended_psu": "850W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-powercolor-hellhound-amd-radeon-rx-6600-8gb--s260801010",
+    "name": "Card màn hình / VGA PowerColor Hellhound AMD Radeon RX 6600 8GB GDDR6",
+    "clean_name": "VGA PowerColor Hellhound AMD Radeon RX 6600 8GB",
+    "price": "5490000",
+    "original_price": "5990000",
+    "discount": "-8",
+    "brand": "PowerColor",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "PowerColor",
+      "VGA PowerColor Hellhound RX 6600 8GB"
+    ],
+    "description": "VGA PowerColor Hellhound RX 6600 8GB là lựa chọn card màn hình tầm trung quốc dân chiến tốt các tựa game eSports 1080p.",
+    "short_description": "VGA PowerColor Hellhound RX 6600 8GB GDDR6 ngon bổ rẻ.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "PowerColor",
+      "GPU": "AMD Radeon RX 6600",
+      "VRAM": "8GB GDDR6",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/mpudQQCx0CYQnFjuqiTOL1fese7rls35umfRhfVau0Gs4dkTr-Zo9QP3yzmREK3zM4Eqp5P23biAscg8XiHxa62JwbXB8TUN"
+    ],
+    "variants": [],
+    "sku": "260801010",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "PowerColor",
+        "model": "Card màn hình / VGA PowerColor Hellhound AMD Radeon RX 6600 8GB GDDR6",
+        "chipset_vendor": "AMD",
+        "chipset": "AMD Radeon RX 6600",
+        "vram": "8GB GDDR6",
+        "memory_type": "GDDR6",
+        "memory_bus": "128-bit",
+        "pcie_version": "PCIe 4.0 x8",
+        "power_consumption": "170W",
+        "recommended_psu": "500W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-sapphire-amd-radeon-rx-7900-xtx-nitro+-24gb--s260801016",
+    "name": "Card màn hình / VGA Sapphire AMD Radeon RX 7900 XTX NITRO+ Vapor-X 24GB",
+    "clean_name": "VGA Sapphire AMD Radeon RX 7900 XTX NITRO+ 24GB",
+    "price": "31990000",
+    "original_price": "34990000",
+    "discount": "-9",
+    "brand": "Sapphire",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "Sapphire",
+      "VGA Sapphire RX 7900 XTX NITRO+ 24GB"
+    ],
+    "description": "Siêu phẩm card màn hình Sapphire RX 7900 XTX NITRO+ 24GB Vapor-X tản nhiệt buồng hơi đỉnh cao.",
+    "short_description": "VGA Sapphire RX 7900 XTX NITRO+ 24GB GDDR6 Vapor-X.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "Sapphire",
+      "GPU": "AMD Radeon RX 7900 XTX",
+      "VRAM": "24GB GDDR6",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/3V3D4vsFby1jKIyvSPjEjdT6W0OUAixmVgsiqGlXIpU4FYtC8qDCiUOKDy2f6-2Pi50cAuioygx4Tklwrq2bkBTbpYGtODPL"
+    ],
+    "variants": [],
+    "sku": "260801016",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "Sapphire",
+        "model": "Card màn hình / VGA Sapphire AMD Radeon RX 7900 XTX NITRO+ Vapor-X 24GB",
+        "chipset_vendor": "AMD",
+        "chipset": "AMD Radeon RX 7900 XTX",
+        "vram": "24GB GDDR6",
+        "memory_type": "GDDR6",
+        "memory_bus": "128-bit",
+        "pcie_version": "PCIe 4.0 x8",
+        "power_consumption": "170W",
+        "recommended_psu": "500W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-sapphire-pulse-amd-radeon-rx-7700-xt-12gb--s260801009",
+    "name": "Card màn hình / VGA Sapphire PULSE AMD Radeon RX 7700 XT 12GB",
+    "clean_name": "VGA Sapphire PULSE AMD Radeon RX 7700 XT 12GB",
+    "price": "11990000",
+    "original_price": "12990000",
+    "discount": "-8",
+    "brand": "Sapphire",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "Sapphire",
+      "VGA Sapphire PULSE RX 7700 XT 12GB"
+    ],
+    "description": "Card đồ họa Sapphire PULSE RX 7700 XT 12GB trang bị công nghệ làm mát Tri-X, ống dẫn nhiệt đồng nguyên chất.",
+    "short_description": "VGA Sapphire PULSE RX 7700 XT 12GB GDDR6 tản nhiệt bền bỉ.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "Sapphire",
+      "GPU": "AMD Radeon RX 7700 XT",
+      "VRAM": "12GB GDDR6",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/3V3D4vsFby1jKIyvSPjEjdT6W0OUAixmVgsiqGlXIpU4FYtC8qDCiUOKDy2f6-2Pi50cAuioygx4Tklwrq2bkBTbpYGtODPL"
+    ],
+    "variants": [],
+    "sku": "260801009",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "Sapphire",
+        "model": "Card màn hình / VGA Sapphire PULSE AMD Radeon RX 7700 XT 12GB",
+        "chipset_vendor": "AMD",
+        "chipset": "AMD Radeon RX 7700 XT",
+        "vram": "12GB GDDR6",
+        "memory_type": "GDDR6",
+        "memory_bus": "128-bit",
+        "pcie_version": "PCIe 4.0 x8",
+        "power_consumption": "170W",
+        "recommended_psu": "500W"
+      }
+    }
+  },
+  {
+    "source": "phongvu.vn",
+    "url": "https://phongvu.vn/vga-zotac-gaming-geforce-rtx-4070-super-twin-edge---s260801014",
+    "name": "Card màn hình / VGA ZOTAC GAMING GeForce RTX 4070 SUPER Twin Edge OC 12GB",
+    "clean_name": "VGA ZOTAC GAMING GeForce RTX 4070 SUPER Twin Edge OC 12GB",
+    "price": "17490000",
+    "original_price": "18990000",
+    "discount": "-8",
+    "brand": "ZOTAC",
+    "category": "8. Card màn hình (VGA / GPU)",
+    "breadcrumb": [
+      "Trang chủ",
+      "Linh kiện máy tính",
+      "VGA",
+      "ZOTAC",
+      "VGA ZOTAC RTX 4070 SUPER 12GB"
+    ],
+    "description": "Card đồ họa ZOTAC RTX 4070 Super Twin Edge OC 12GB thiết kế bo tròn nhã nhặn, quạt IceStorm 2.0 hoạt động êm ái.",
+    "short_description": "VGA ZOTAC RTX 4070 Super Twin Edge 12GB GDDR6X.",
+    "specifications": {
+      "Loại sản phẩm": "VGA",
+      "Thương hiệu": "ZOTAC",
+      "GPU": "NVIDIA GeForce RTX 4070 Super",
+      "VRAM": "12GB GDDR6X",
+      "Bảo hành": "36 tháng"
+    },
+    "images": [
+      "https://lh3.googleusercontent.com/ovHYsNoJxWN_msvMcdBjTDIepe6TfIhazDo588diCRvfP47vWKddEmp20vxANIPBEwr0d3p8XKF14YP4KgxBcBKg83yzP9J_"
+    ],
+    "variants": [],
+    "sku": "260801014",
+    "stock_status": "Còn hàng",
+    "rating": "Chưa có đánh giá",
+    "review_count": "Chưa có lượt đánh giá",
+    "warranty": "36 tháng",
+    "promotions": [],
+    "metadata": {},
+    "crawl_time": "2026-08-07T09:20:00.000000",
+    "normalized_specifications": {
+      "type": "GPU",
+      "details": {
+        "brand": "ZOTAC",
+        "model": "Card màn hình / VGA ZOTAC GAMING GeForce RTX 4070 SUPER Twin Edge OC 12GB",
+        "chipset_vendor": "NVIDIA",
+        "chipset": "NVIDIA GeForce RTX 4070 Super",
+        "vram": "12GB GDDR6X",
+        "memory_type": "GDDR6X",
+        "memory_bus": "192-bit",
+        "pcie_version": "PCIe 4.0 x16",
+        "power_consumption": "200W",
+        "recommended_psu": "650W"
+      }
+    }
+  }
+]

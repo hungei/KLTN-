@@ -1,0 +1,190 @@
+"""Routing and Conditional Edge Functions."""
+from __future__ import annotations
+
+from typing import Dict, Any, Optional
+
+from src.agents.nodes.state import PCBuildState
+from src.services.store_knowledge import (
+    classify_user_intent,
+    classify_user_intent_with_llm,
+)
+
+
+def should_refine_loop(state: PCBuildState) -> str:
+    """Chỉ refine nếu có lỗi CRITICAL thực sự và chưa vượt quá 2 vòng."""
+    has_critical = not state.get("is_approved_by_critic", True)
+    refine_count = state.get("refinement_count", 0)
+    if has_critical and refine_count < 2:
+        return "refine"
+    return "finalize"
+
+
+
+def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
+    """
+    Node 1 (Triage Router): Phân loại câu hỏi của người dùng thành 9 nhóm intent:
+    - Fast Lane:
+      1. 'greeting': Chào hỏi, cảm ơn, năng lực bot
+      2. 'general_qa': Hỏi đáp kiến thức chung, Q&A theo ngữ cảnh
+      3. 'component_inquiry': Tra cứu thông số, giá bán 1 linh kiện cụ thể
+      4. 'component_comparison': So sánh trực tiếp 2 linh kiện hoặc chọn cái tốt nhất từ lượt trước
+      5. 'upgrade_consultation': Tư vấn mua lẻ / nâng cấp 1-2 linh kiện theo ngân sách
+      6. 'troubleshoot': Bắt bệnh, chẩn đoán sự cố phần cứng / phần mềm
+      7. 'basic_compatibility': Kiểm tra tương thích vật lý 2 linh kiện qua Neo4j rules
+      8. 'store_policy': Tra cứu chính sách bảo hành, đổi trả, giờ mở cửa, trả góp 0%
+    - Deep Lane:
+      9. 'deep_consultation': Tư vấn cấu hình trọn bộ 8 linh kiện (CrewAI Specialist Council)
+    """
+    query = state.get("user_query", "")
+    session_id = state.get("session_id", "default_user")
+
+    # Lấy ngữ cảnh hội thoại, danh sách linh kiện và phân vùng comparison_context từ bộ nhớ phiên
+    from src.agents.memory import agent_memory
+    conv_context = agent_memory.get_conversation_context_str(session_id=session_id, limit=4)
+    recent_comps = agent_memory.get_recent_components(session_id=session_id)
+    comp_ctx = agent_memory.get_comparison_context(session_id=session_id)
+    candidate_pool = agent_memory.get_candidate_pool(session_id=session_id)
+    active_candidates = candidate_pool if len(candidate_pool) >= 2 else recent_comps
+
+    q_lower = query.lower().strip()
+
+    # Fast-track 0: Chốt chặn Scope, Clarification & General QA Guardrails (< 5ms)
+    rule_intent = classify_user_intent(query)
+    if rule_intent in ("out_of_scope", "clarification_needed", "general_qa"):
+        agent_memory.flush_on_intent_shift(session_id, rule_intent)
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [{rule_intent.upper()}] (Fast-track < 5ms)")
+        return {"intent": rule_intent}
+
+    if rule_intent == "laptop_consultation":
+        agent_memory.flush_on_intent_shift(session_id, rule_intent)
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [LAPTOP_CONSULTATION]")
+        return {"intent": "laptop_consultation"}
+
+    if rule_intent == "email_quote":
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [EMAIL_QUOTE]")
+        return {"intent": "email_quote"}
+
+    # Fast-track 1: Nếu trong phiên đã có chuỗi so sánh / danh sách linh kiện và người dùng hỏi chốt con tốt nhất hoặc so sánh các ứng viên vừa nêu
+    pick_followup_keywords = [
+        "cái nào tốt nhất", "con nào tốt nhất", "nào tốt nhất", "tốt nhất",
+        "ngon nhất", "đáng mua nhất", "đáng tiền nhất", "tối ưu nhất", "phù hợp nhất",
+        "cái nào tốt hơn", "con nào tốt hơn", "nào tốt hơn", "cái nào hơn", "con nào hơn",
+        "trong 3 cái trên", "trong các cái trên", "trong những cái trên",
+        "trong 3 con trên", "trong các con trên", "trong số trên",
+        "nên chọn cái nào", "nên chọn con nào", "nên mua cái nào", "nên mua con nào",
+        "nên lấy cái nào", "nên lấy con nào", "chọn cái nào", "chọn con nào",
+        "lấy cái nào", "lấy con nào", "chốt con nào", "chốt cái nào", "chốt 1 con", "chọn 1 con",
+        "chốt đơn", "chốt hạ", "chọn giúp", "chốt giúp", "chốt hộ", "chọn hộ",
+        "vừa nêu", "vừa rồi", "các cái trên", "những cái trên", "các con trên", "những con trên",
+        "so sánh 3", "so sánh các", "so sánh những", "so sánh với cái vừa nêu"
+    ]
+    if active_candidates and any(kw in q_lower for kw in pick_followup_keywords):
+        current_meta = dict(state.get("metadata") or {})
+        current_meta["extracted_entities"] = {
+            "components": list(active_candidates),
+            "workload": query
+        }
+        return {
+            "intent": "component_comparison",
+            "metadata": current_meta
+        }
+
+    # Fast-track 2: Chuỗi so sánh nối tiếp ("Thế còn so với RTX 3060", "Còn RX 7600 thì sao", "so với con ban đầu", "Thế nếu so con 4060 đó với RTX 4060 Ti...")
+    seq_compare_patterns = [
+        "thế còn so với", "thế nếu so", "nếu so", "so con", "so với", "còn so với", "thế còn", "còn với", "so vs", "còn con này", "còn card này", "con ban đầu", "so với con", "so sánh với"
+    ]
+    if (comp_ctx.get("base_component") or len(active_candidates) >= 1) and any(kw in q_lower for kw in seq_compare_patterns):
+        if not any(k in q_lower for k in ["bảo hành", "đổi trả", "trả góp", "lỗi", "hỏng", "sự cố", "không lên"]):
+            import re
+            cleaned_q = re.sub(r"^(?:thế\s+)?(?:nếu\s+)?(?:còn\s+)?(?:so\s+)?(?:với|vs|con\s+[a-z0-9\s]+với)\s+", "", query, flags=re.IGNORECASE).strip()
+            cleaned_q = re.sub(r"\s*(?:thì\s+sao|thế\s+nào|hơn|nhỉ|ạ|\?)\s*$", "", cleaned_q, flags=re.IGNORECASE).strip()
+            extracted_c = [cleaned_q] if len(cleaned_q) >= 3 else []
+            base = comp_ctx.get("base_component") or (active_candidates[0] if active_candidates else None)
+            if base and base not in extracted_c:
+                extracted_c.insert(0, base)
+            current_meta = dict(state.get("metadata") or {})
+            current_meta["extracted_entities"] = {
+                "components": extracted_c,
+                "workload": query
+            }
+            return {
+                "intent": "component_comparison",
+                "metadata": current_meta
+            }
+
+    if rule_intent == "component_inquiry":
+        agent_memory.flush_on_intent_shift(session_id, rule_intent)
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [COMPONENT_INQUIRY] (Fast-track < 5ms)")
+        return {"intent": "component_inquiry"}
+
+    if rule_intent == "store_policy":
+        agent_memory.flush_on_intent_shift(session_id, rule_intent)
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [STORE_POLICY] (Fast-track < 5ms)")
+        return {"intent": "store_policy"}
+
+    if rule_intent == "greeting":
+        agent_memory.flush_on_intent_shift(session_id, rule_intent)
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [GREETING] (Fast-track < 5ms)")
+        return {"intent": "greeting"}
+
+    rebuild_repair_keywords = [
+        "tiến hành sửa", "sửa cho tôi", "sửa lại cấu hình", "sửa cấu hình",
+        "sửa lại giúp", "sửa giúp tôi", "tiến hành đi", "sửa hộ tôi",
+        "fix lại", "fix cấu hình", "chỉnh lại cấu hình", "sửa lỗi", "sửa lại dàn",
+        "nâng cấp lại", "nâng cấp cấu hình", "tối ưu lại", "tối ưu lại cấu hình",
+        "thay main", "đổi main", "sửa main", "lệch socket", "amd gắn intel",
+        "intel gắn amd", "0 đồng", "không đưa ra được giá", "tổng cộng 0", "chưa tương thích",
+        "sửa lại bảng", "sửa lại giá",
+        "giữ nguyên cấu hình", "nâng ổ ssd", "nâng ram", "báo lại tổng tiền", "cắt giảm giúp", "cắt giảm xuống"
+    ]
+    if rule_intent == "deep_consultation" or any(kw in q_lower for kw in rebuild_repair_keywords):
+        return {"intent": "deep_consultation"}
+
+    from src.agents.definition import get_default_llm
+    llm = get_default_llm()
+    router_res = classify_user_intent_with_llm(
+        query,
+        llm=llm,
+        return_details=True,
+        conversation_context=conv_context
+    )
+    if isinstance(router_res, dict):
+        final_intent = router_res.get("intent", "general_qa")
+        # Xóa sạch ngữ cảnh so sánh nếu chuyển đổi chủ đề (Intent Shift)
+        agent_memory.flush_on_intent_shift(session_id, final_intent)
+
+        current_meta = dict(state.get("metadata") or {})
+        extracted = router_res.get("extracted_entities", {})
+        # Lọc bỏ các từ vô nghĩa hoặc dummy nếu router trích xuất nhầm
+        noise = {"linh kiện", "sản phẩm", "cái nào", "con nào", "cái", "con", "none", "", "linh kien", "san pham"}
+        raw_comps = [c for c in extracted.get("components", []) if str(c).lower().strip() not in noise]
+
+        # Nếu là câu hỏi tiếp nối / so sánh / chọn lựa mà chưa đủ 2 linh kiện -> tự động kế thừa từ anchor / candidate pool
+        if len(raw_comps) < 2 and final_intent == "component_comparison":
+            anchor = comp_ctx.get("base_component")
+            if anchor and anchor not in raw_comps:
+                raw_comps.insert(0, anchor)
+            elif active_candidates:
+                for ac in active_candidates:
+                    if ac not in raw_comps:
+                        raw_comps.append(ac)
+
+        extracted["components"] = raw_comps
+        current_meta["extracted_entities"] = extracted
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [{final_intent.upper()}]")
+        return {
+            "intent": final_intent,
+            "metadata": current_meta
+        }
+
+    final_intent = router_res
+    agent_memory.flush_on_intent_shift(session_id, final_intent)
+    print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [{final_intent.upper()}]")
+    return {"intent": final_intent}
+
+
+
+def route_hybrid_intent(state: PCBuildState) -> str:
+    """Điều hướng luồng theo intent của người dùng."""
+    return state.get("intent", "deep_consultation")
+

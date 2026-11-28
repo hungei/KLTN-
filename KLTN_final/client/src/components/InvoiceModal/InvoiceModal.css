@@ -1,0 +1,449 @@
+/* ── Invoice Modal Overlay & Container ── */
+.invoice-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(4px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 24px 16px;
+  overflow-y: auto;
+  z-index: 99999;
+}
+
+.invoice-modal-container {
+  background: transparent;
+  width: 100%;
+  max-width: 860px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ── Top Action Bar ── */
+.invoice-action-bar {
+  background: white;
+  border-radius: 16px;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2);
+}
+
+.btn-print-action {
+  background: #2563eb;
+  color: white;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 8px 18px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+}
+
+.btn-print-action:hover {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+.btn-close-action {
+  background: #f1f5f9;
+  color: #64748b;
+  border: none;
+  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-close-action:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+/* ── Invoice Paper (Khổ A4 chuẩn) ── */
+.invoice-paper {
+  background: #ffffff;
+  color: #0f172a;
+  padding: 36px 40px;
+  border-radius: 12px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+
+/* Header */
+.invoice-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.invoice-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.brand-logo-text {
+  font-size: 24px;
+  font-weight: 900;
+  color: #1e3a8a;
+  letter-spacing: -0.5px;
+}
+
+.brand-sub {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  color: #64748b;
+}
+
+.company-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 4px 0;
+  text-transform: uppercase;
+}
+
+.company-text {
+  font-size: 11.5px;
+  color: #475569;
+  margin: 1px 0;
+  line-height: 1.4;
+}
+
+.invoice-meta-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  min-width: 200px;
+  text-align: left;
+}
+
+.meta-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  padding: 2px 0;
+}
+
+.meta-label {
+  color: #64748b;
+}
+
+.meta-val {
+  color: #0f172a;
+}
+
+.invoice-divider {
+  height: 2px;
+  background: #0f172a;
+  margin: 18px 0 16px 0;
+}
+
+/* Title Block */
+.invoice-title-block {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.invoice-main-title {
+  font-size: 20px;
+  font-weight: 900;
+  color: #0f172a;
+  margin: 0 0 4px 0;
+  letter-spacing: 0.5px;
+}
+
+.invoice-subtitle {
+  font-size: 11.5px;
+  color: #64748b;
+  font-style: italic;
+  margin: 0 0 4px 0;
+}
+
+.invoice-date-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  margin: 0;
+}
+
+/* Customer Info Box */
+.invoice-customer-box {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 20px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 20px;
+}
+
+.info-row {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 5px;
+  line-height: 1.4;
+}
+
+.info-label {
+  color: #64748b;
+  min-width: 125px;
+  flex-shrink: 0;
+}
+
+.info-value {
+  color: #0f172a;
+}
+
+/* Table */
+.invoice-table-wrapper {
+  margin-bottom: 16px;
+}
+
+.invoice-table-grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.invoice-table-grid th {
+  background: #f1f5f9;
+  color: #1e293b;
+  font-weight: 800;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  text-transform: uppercase;
+  font-size: 11px;
+}
+
+.invoice-table-grid td {
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  color: #1e293b;
+  vertical-align: middle;
+}
+
+.invoice-table-grid tbody tr:nth-child(even) {
+  background-color: #fafafa;
+}
+
+/* Summary Section */
+.invoice-summary-section {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 20px;
+  margin-bottom: 12px;
+}
+
+.warranty-notice-box {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.summary-right {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 3px 0;
+  color: #475569;
+}
+
+.summary-row.total-row {
+  border-top: 2px solid #0f172a;
+  margin-top: 4px;
+  padding-top: 8px;
+  color: #0f172a;
+}
+
+/* Words box */
+.invoice-words-box {
+  background: #f8fafc;
+  border-left: 3px solid #2563eb;
+  padding: 8px 14px;
+  font-size: 12px;
+  border-radius: 0 6px 6px 0;
+  margin-bottom: 24px;
+}
+
+/* Signatures */
+.invoice-signatures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+  margin-top: 10px;
+  margin-bottom: 20px;
+}
+
+.sig-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #0f172a;
+  text-transform: uppercase;
+}
+
+.sig-sub {
+  font-size: 10.5px;
+  color: #64748b;
+  font-style: italic;
+  margin-top: 2px;
+}
+
+.sig-space {
+  height: 70px;
+}
+
+.sig-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+/* Company Stamp (Con dấu mộc đỏ tròn doanh nghiệp) */
+.stamp-wrapper {
+  position: absolute;
+  top: 15px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-10deg);
+  pointer-events: none;
+  opacity: 0.88;
+}
+
+.company-stamp {
+  width: 105px;
+  height: 105px;
+  border: 3px double #dc2626;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #dc2626;
+  padding: 2px;
+  box-shadow: 0 0 2px rgba(220, 38, 38, 0.4);
+}
+
+.stamp-circle-inner {
+  width: 93px;
+  height: 93px;
+  border: 1px dashed #dc2626;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2px;
+}
+
+.stamp-top-text {
+  font-size: 6px;
+  font-weight: 900;
+  text-transform: uppercase;
+  line-height: 1.1;
+  max-width: 80px;
+}
+
+.stamp-star {
+  font-size: 10px;
+  margin: 1px 0;
+  line-height: 1;
+}
+
+.stamp-center-text {
+  font-size: 8px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: #b91c1c;
+}
+
+.stamp-bottom-text {
+  font-size: 6.5px;
+  font-weight: 800;
+  margin-top: 2px;
+}
+
+/* Footer note */
+.invoice-footer-note {
+  border-top: 1px dashed #cbd5e1;
+  padding-top: 12px;
+  text-align: center;
+  font-size: 11px;
+  color: #64748b;
+  font-style: italic;
+}
+
+/* ══════════════════════════════════════════════════════════
+   IN ẤN CHUẨN A4 (@media print)
+   Khắc phục hoàn toàn lỗi in giao diện web ở Hình 2!
+══════════════════════════════════════════════════════════ */
+@media print {
+  /* Ẩn toàn bộ thành phần giao diện web xung quanh */
+  body * {
+    visibility: hidden !important;
+  }
+
+  /* Ẩn các nút điều khiển, thanh header modal */
+  .no-print,
+  .no-print * {
+    display: none !important;
+  }
+
+  /* Chỉ hiển thị duy nhất khu vực tờ hóa đơn */
+  #invoice-print-area,
+  #invoice-print-area * {
+    visibility: visible !important;
+  }
+
+  #invoice-print-area {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 10mm 12mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  /* Ép trình duyệt in đúng màu background và border */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 8mm 10mm;
+  }
+}

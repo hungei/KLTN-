@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PC Advisor — Hybrid Multi-Agent System (LangGraph + CrewAI)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Markdown Parser for rich table, list and typography rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-accent: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-cyan: #06b6d4;
+            --accent-blue: #3b82f6;
+            --accent-green: #10b981;
+            --accent-purple: #8b5cf6;
+            --border-color: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        header {
+            background: linear-gradient(90deg, #1e293b 0%, #0f172a 100%);
+            border-bottom: 1px solid var(--border-color);
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .brand svg {
+            width: 32px;
+            height: 32px;
+            fill: var(--accent-cyan);
+        }
+
+        .brand h1 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .badge-hybrid {
+            background: rgba(6, 182, 212, 0.15);
+            color: var(--accent-cyan);
+            border: 1px solid rgba(6, 182, 212, 0.3);
+            padding: 0.35rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        /* Slim modern Dark Mode scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(6, 182, 212, 0.7);
+        }
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(100, 116, 139, 0.4) rgba(15, 23, 42, 0.4);
+        }
+
+        main {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+            padding: 1.25rem 2rem;
+            gap: 1.5rem;
+            max-width: 1650px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 1rem;
+            overflow: hidden;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+            min-width: 0; /* Cho phép flex item co giãn chuẩn */
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 1.1rem 1.4rem;
+            border-radius: 1rem;
+            line-height: 1.65;
+            font-size: 0.95rem;
+            word-break: break-word;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: #ffffff;
+            border-bottom-right-radius: 0.25rem;
+            max-width: 80%;
+        }
+
+        .message.bot {
+            align-self: flex-start;
+            background: #1e293b;
+            color: var(--text-primary);
+            border-bottom-left-radius: 0.25rem;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+            max-width: 96%;
+            width: 96%;
+        }
+
+        .message.bot p {
+            margin-bottom: 0.75rem;
+        }
+        .message.bot p:last-child {
+            margin-bottom: 0;
+        }
+
+        .message.bot h1, .message.bot h2, .message.bot h3, .message.bot h4 {
+            color: #f1f5f9;
+            margin-top: 1rem;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+        .message.bot h3 {
+            font-size: 1.1rem;
+            color: var(--accent-cyan);
+            border-bottom: 1px solid rgba(6, 182, 212, 0.2);
+            padding-bottom: 0.35rem;
+        }
+        .message.bot h4 {
+            font-size: 1rem;
+            color: #93c5fd;
+        }
+
+        .message.bot ul, .message.bot ol {
+            padding-left: 1.4rem;
+            margin: 0.5rem 0 0.75rem;
+        }
+        .message.bot li {
+            margin-bottom: 0.35rem;
+        }
+
+        /* Container cho bảng cuộn mượt mà độc lập, không ép khung chat */
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+            margin: 1rem 0;
+            border: 1px solid var(--border-color);
+            border-radius: 0.6rem;
+            background: #0b1120;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        }
+
+        .table-responsive table {
+            width: 100%;
+            min-width: 600px;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 0;
+            font-size: 0.88rem;
+        }
+
+        .table-responsive th, .table-responsive td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            border-right: 1px solid rgba(255, 255, 255, 0.04);
+            white-space: normal;
+            word-break: normal;
+        }
+        .table-responsive th:first-child, .table-responsive td:first-child {
+            width: 18%;
+            min-width: 130px;
+            font-weight: 600;
+            background: rgba(15, 23, 42, 0.5);
+        }
+        .table-responsive th:last-child, .table-responsive td:last-child {
+            border-right: none;
+        }
+        .table-responsive th {
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(59, 130, 246, 0.2));
+            color: #38bdf8;
+            font-weight: 600;
+        }
+        .table-responsive tr:last-child td {
+            border-bottom: none;
+        }
+        .table-responsive tr:nth-child(even) td {
+            background: rgba(255, 255, 255, 0.015);
+        }
+        .table-responsive tr:hover td {
+            background: rgba(6, 182, 212, 0.05);
+        }
+
+        .message.bot blockquote {
+            border-left: 3px solid var(--accent-cyan);
+            background: rgba(6, 182, 212, 0.08);
+            padding: 0.5rem 0.85rem;
+            border-radius: 0 0.375rem 0.375rem 0;
+            margin: 0.75rem 0;
+            color: #cbd5e1;
+            font-size: 0.9rem;
+        }
+
+        .message.bot code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            background: rgba(0, 0, 0, 0.35);
+            color: #38bdf8;
+            padding: 0.15rem 0.35rem;
+            border-radius: 0.25rem;
+            font-size: 0.85em;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .message.bot hr {
+            border: none;
+            border-top: 1px solid var(--border-color);
+            margin: 1rem 0;
+        }
+
+        .message .meta {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 0.5rem;
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+        }
+
+        .meta-tag {
+            padding: 0.15rem 0.5rem;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 4px;
+        }
+
+        .input-area {
+            padding: 1rem 1.5rem;
+            background: #151f32;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 0.85rem 1.25rem;
+            border-radius: 0.75rem;
+            outline: none;
+            font-size: 0.95rem;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--accent-cyan);
+        }
+
+        button.send-btn {
+            background: linear-gradient(135deg, #06b6d4, #3b82f6);
+            color: white;
+            border: none;
+            padding: 0.85rem 1.75rem;
+            border-radius: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+        }
+
+        button.send-btn:hover {
+            opacity: 0.9;
+        }
+
+        button.send-btn:active {
+            transform: scale(0.98);
+        }
+
+        .sidebar {
+            width: 310px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 1rem;
+            padding: 1.25rem;
+        }
+
+        .card h3 {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--accent-cyan);
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .scenario-btn {
+            width: 100%;
+            text-align: left;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 0.65rem 0.85rem;
+            border-radius: 0.5rem;
+            margin-bottom: 0.5rem;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .scenario-btn:hover {
+            background: rgba(6, 182, 212, 0.1);
+            color: var(--text-primary);
+            border-color: var(--accent-cyan);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand">
+            <svg viewBox="0 0 100 100">
+                <rect width="100" height="100" rx="20" fill="#06B6D4"/>
+                <path d="M55 15 L25 55 L48 55 L42 85 L75 45 L52 45 Z" fill="#FFFFFF"/>
+            </svg>
+            <div>
+                <h1>PC Advisor Multi-Agent</h1>
+                <small style="color: var(--text-secondary); font-size: 0.75rem;">GraphRAG + Hybrid Orchestrator</small>
+            </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <button id="clearChatBtn" onclick="resetChatSession()" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #FCA5A5; padding: 0.4rem 0.75rem; border-radius: 0.5rem; font-size: 0.8rem; cursor: pointer; transition: all 0.2s;">
+                🔄 Tạo phiên chat mới
+            </button>
+            <div class="badge-hybrid">LangGraph Master + CrewAI Specialist</div>
+        </div>
+    </header>
+
+    <main>
+        <div class="chat-container">
+            <div class="chat-messages" id="chatBox">
+                <div class="message bot">
+                    Xin chào! Tôi là <strong>PC Advisor Assistant</strong> kết hợp mô hình Hybrid Multi-Agent:
+                    <br><br>
+                    ⚡ <strong>LangGraph xử lý tức thì:</strong> Bắt bệnh sự cố, tra cứu chính sách bảo hành, đổi trả, giờ mở cửa, và kiểm tra tương thích linh kiện trên Neo4j.
+                    <br>
+                    🧠 <strong>CrewAI xử lý sâu:</strong> Tư vấn cấu hình chi tiết, tối ưu tỷ lệ P/P và các lộ trình nâng cấp phức tạp.
+                    <br><br>
+                    Bạn có thể chọn các câu hỏi mẫu bên phải hoặc nhập câu hỏi trực tiếp!
+                </div>
+            </div>
+
+            <form class="input-area" id="chatForm">
+                <input type="text" id="userInput" placeholder="Nhập câu hỏi sự cố, chính sách bảo hành hoặc yêu cầu build PC..." required autocomplete="off">
+                <button type="submit" class="send-btn" id="sendBtn">Gửi câu hỏi</button>
+            </form>
+        </div>
+
+        <div class="sidebar">
+            <div class="card">
+                <h3>🛠️ Thử nghiệm nhanh các Use Case</h3>
+                <button class="scenario-btn" onclick="sendPrompt('Chào shop, bạn có thể hỗ trợ những gì?')">
+                    👋 Chào hỏi & Giới thiệu tính năng
+                </button>
+                <button class="scenario-btn" onclick="sendPrompt('So sánh RTX 4060 và RTX 3060')">
+                    ⚖️ So sánh: RTX 4060 vs RTX 3060
+                </button>
+                <button class="scenario-btn" onclick="sendPrompt('RTX 4060 giá bao nhiêu và có những thông số gì?')">
+                    🔍 Tra cứu: Thông số & Giá RTX 4060
+                </button>
+                <button class="scenario-btn" onclick="sendPrompt('Tôi đang dùng GTX 1660, muốn nâng cấp GPU tầm 8 triệu')">
+                    🚀 Nâng cấp: Thay VGA tầm 8 triệu
+                </button>
+                <button class="scenario-btn" onclick="sendPrompt('Máy mình bật quạt quay nhưng màn hình đen không lên hình báo No Signal')">
+                    🔴 Sự cố: Màn hình đen không lên
+                </button>
+                <button class="scenario-btn" onclick="sendPrompt('Chơi game nặng bị sập nguồn, máy tự tắt quạt rú to')">
+                    🔴 Sự cố: Sập nguồn quá nhiệt
+                </button>
+                <button class="scenario-btn" onclick="sendPrompt('Cửa hàng mở cửa mấy giờ, chính sách bảo hành 1 đổi 1 thế nào?')">
+                    🏢 Chính sách: Giờ mở cửa & Bảo hành
+                </button>
+                <button class="scenario-btn" onclick="sendPrompt('CPU Ryzen 5 7600 có lắp được với Mainboard B650 và RAM DDR5 không?')">
+                    ⚙️ Tương thích: Ryzen 5 7600 + B650
+                </button>
+                <button class="scenario-btn" onclick="sendPrompt('Tư vấn build dàn PC 25 triệu chơi game 2K mượt mà')">
+                    🧠 CrewAI: Tư vấn dàn PC 25 triệu
+                </button>
+            </div>
+
+            <div class="card" style="font-size: 0.85rem; color: var(--text-secondary);">
+                <h3 style="color: #a855f7;">ℹ️ Kiến trúc điều phối</h3>
+                <p style="margin-bottom: 0.5rem;">• <strong>Triage Router:</strong> LangGraph phân loại Intent trong < 50ms.</p>
+                <p style="margin-bottom: 0.5rem;">• <strong>Knowledge Graph:</strong> Neo4j kiểm tra tương thích Socket, RAMType, TDP.</p>
+                <p>• <strong>CrewAI Council:</strong> 4 Agent tranh luận khi cần tối ưu cấu hình lớn.</p>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const chatBox = document.getElementById('chatBox');
+        const chatForm = document.getElementById('chatForm');
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+
+        function appendMessage(text, role, metadata = null) {
+            const div = document.createElement('div');
+            div.className = `message ${role}`;
+
+            if (role === 'bot') {
+                if (typeof marked !== 'undefined') {
+                    marked.setOptions({
+                        breaks: true,
+                        gfm: true
+                    });
+                    div.innerHTML = marked.parse(text);
+
+                    // Tự động bọc mọi thẻ <table> vào div.table-responsive để cuộn độc lập, thoáng đãng
+                    div.querySelectorAll('table').forEach(table => {
+                        const wrapper = document.createElement('div');
+                        wrapper.className = 'table-responsive';
+                        table.parentNode.insertBefore(wrapper, table);
+                        wrapper.appendChild(table);
+                    });
+                } else {
+                    div.innerText = text;
+                }
+            } else {
+                div.innerText = text;
+            }
+
+            if (metadata) {
+                const metaDiv = document.createElement('div');
+                metaDiv.className = 'meta';
+                metaDiv.innerHTML = `
+                    <span class="meta-tag">⏱️ ${metadata.execution_time_seconds || 0}s</span>
+                    <span class="meta-tag">🔀 ${metadata.execution_route || 'orchestrator'}</span>
+                    <span class="meta-tag">🎯 ${metadata.intent || 'consultation'}</span>
+                `;
+                div.appendChild(metaDiv);
+            }
+
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        // Quản lý Session ID duy trì bộ nhớ ngữ cảnh qua các lượt chat (Multi-turn Memory)
+        let currentSessionId = localStorage.getItem('pc_advisor_session_id');
+        if (!currentSessionId) {
+            currentSessionId = 'session_' + Math.random().toString(36).substring(2, 10);
+            localStorage.setItem('pc_advisor_session_id', currentSessionId);
+        }
+
+        async function resetChatSession() {
+            if (!confirm('Bạn có muốn xóa lịch sử cuộc trò chuyện và bắt đầu một phiên tư vấn mới không?')) return;
+            try {
+                await fetch(`/api/v1/session/clear?session_id=${currentSessionId}`, { method: 'POST' });
+            } catch (e) {
+                console.warn('Lỗi khi xóa session backend:', e);
+            }
+            // Sinh session_id mới
+            currentSessionId = 'session_' + Math.random().toString(36).substring(2, 10);
+            localStorage.setItem('pc_advisor_session_id', currentSessionId);
+
+            // Xóa tin nhắn trên giao diện (giữ lại lời chào mặc định)
+            chatBox.innerHTML = `
+                <div class="message bot">
+                    🔄 <em>Phiên hội thoại đã được làm mới.</em><br><br>
+                    Xin chào! Tôi là <strong>PC Advisor Assistant</strong>. Bạn cần tôi tư vấn cấu hình, tìm kiếm linh kiện hay giải đáp thắc mắc gì hôm nay?
+                </div>
+            `;
+        }
+
+        async function submitQuestion(question) {
+            if (!question.trim()) return;
+
+            appendMessage(question, 'user');
+            userInput.value = '';
+            userInput.disabled = true;
+            sendBtn.disabled = true;
+            sendBtn.innerText = 'Đang xử lý...';
+
+            try {
+                const response = await fetch('/api/v1/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user_question: question,
+                        framework: 'hybrid',
+                        user_id: currentSessionId
+                    })
+                });
+
+                const data = await response.json();
+                if (data.status === 'success') {
+                    appendMessage(data.answer, 'bot', data.metadata);
+                } else {
+                    appendMessage('Có lỗi xảy ra: ' + (data.detail || 'Không xác định'), 'bot');
+                }
+            } catch (err) {
+                appendMessage('Lỗi kết nối máy chủ: ' + err.message, 'bot');
+            } finally {
+                userInput.disabled = false;
+                sendBtn.disabled = false;
+                sendBtn.innerText = 'Gửi câu hỏi';
+                userInput.focus();
+            }
+        }
+
+        chatForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            submitQuestion(userInput.value);
+        });
+
+        function sendPrompt(text) {
+            userInput.value = text;
+            submitQuestion(text);
+        }
+    </script>
+</body>
+</html>

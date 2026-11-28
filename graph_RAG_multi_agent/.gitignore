@@ -1,0 +1,39 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Môi trường và Bảo mật
+.env
+.env.local
+.env.*.local
+
+# IDEs và Editors
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+
+# Kiểm thử và Chất lượng code
+.pytest_cache/
+.ruff_cache/
+htmlcov/
+.tox/
+.coverage
+coverage.xml
+
+# Scratch & Backups
+scratch/
+*.bak
+*.tmp
+

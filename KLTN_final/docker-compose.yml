@@ -1,0 +1,90 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: techshop
+      POSTGRES_USER: techshop
+      POSTGRES_PASSWORD: techshop
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  backend:
+    build:
+      context: ./server
+    restart: unless-stopped
+    environment:
+      - POSTGRES_URL=postgresql+asyncpg://techshop:techshop@postgres:5432/techshop
+      - MONGO_URL=mongodb://mongo:27017/techshop
+      - JWT_SECRET=change-me
+      - CORS_ORIGINS=http://localhost:5173,http://localhost:8080,http://localhost:3000
+      - REPO_ROOT=/workspace
+      - AI_ADVISOR_URL=http://ai-advisor:8000
+      - SEPAY_MODE=sandbox
+      - SEPAY_WEBHOOK_SECRET=whsec
+      - SEPAY_BANK_CODE=MBBank
+      - SEPAY_BANK_FULL_NAME=Ngân hàng TMCP Quân đội (MB Bank)
+      - SEPAY_BANK_ACCOUNT=0358893308
+      - SEPAY_ACCOUNT_NAME=VU HAI DANG
+      - SEPAY_PAYMENT_PREFIX=DH
+      - SEPAY_QR_IMAGE_URL=/sepay-bank-qr.png
+    volumes:
+      - ./database:/workspace/database
+      - ./Data:/workspace/Data:ro
+    ports:
+      - "5000:5000"
+    depends_on:
+      - postgres
+      - mongo
+      - ai-advisor
+
+  frontend:
+    build:
+      context: ./client
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+  neo4j:
+    image: neo4j:5.15-community
+    restart: unless-stopped
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      - NEO4J_AUTH=${NEO4J_AUTH:-neo4j/hung2004@}
+    volumes:
+      - neo4j_data:/data
+
+  ai-advisor:
+    build:
+      context: ../graph_RAG_multi_agent
+      dockerfile: dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - NEO4J_URI=bolt://neo4j:7687
+      - NEO4J_USER=neo4j
+      - NEO4J_PASSWORD=${NEO4J_PASSWORD:-hung2004@}
+    ports:
+      - "8000:8000"
+    depends_on:
+      - neo4j
+
+volumes:
+  postgres_data:
+  mongo_data:
+  neo4j_data:
