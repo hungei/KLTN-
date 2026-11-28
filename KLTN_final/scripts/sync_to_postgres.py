@@ -57,7 +57,7 @@ CREATE TABLE users (
 CREATE TABLE products (
     id SERIAL PRIMARY KEY,
     sku VARCHAR(100) UNIQUE NOT NULL,
-    name VARCHAR(255) NOT NULL,
+    name TEXT NOT NULL,
     category VARCHAR(100) NOT NULL,
     category_id INT REFERENCES categories(id) ON DELETE SET NULL,
     product_type VARCHAR(50) DEFAULT 'component',
@@ -101,7 +101,7 @@ CREATE TABLE order_items (
     id SERIAL PRIMARY KEY,
     order_id INT REFERENCES orders(id) ON DELETE CASCADE,
     product_id INT REFERENCES products(id) ON DELETE CASCADE,
-    product_name VARCHAR(255) DEFAULT '',
+    product_name TEXT DEFAULT '',
     qty INT DEFAULT 1,
     unit_price NUMERIC(20,2) DEFAULT 0
 );

@@ -29,6 +29,7 @@ import ManageCoupons from './pages/Admin/ManageCoupons.jsx'
 import ManagePromotions from './pages/Admin/ManagePromotions.jsx'
 import ManageReviews from './pages/Admin/ManageReviews.jsx'
 import ManageSupport from './pages/Admin/ManageSupport.jsx'
+import ManageNotifications from './pages/Admin/ManageNotifications.jsx'
 import ManageDatabase from './pages/Admin/ManageDatabase.jsx'
 import Analytics from './pages/Admin/Analytics.jsx'
 import AIObservatory from './pages/Admin/AIObservatory.jsx'
@@ -163,6 +164,7 @@ function AppRoutes() {
       <Route path="/admin/promotions" element={<AdminRoute><AnimatedPage><ManagePromotions /></AnimatedPage></AdminRoute>} />
       <Route path="/admin/reviews" element={<AdminRoute><AnimatedPage><ManageReviews /></AnimatedPage></AdminRoute>} />
       <Route path="/admin/support" element={<AdminRoute><AnimatedPage><ManageSupport /></AnimatedPage></AdminRoute>} />
+      <Route path="/admin/notifications" element={<AdminRoute><AnimatedPage><ManageNotifications /></AnimatedPage></AdminRoute>} />
       <Route path="/admin/database" element={<AdminRoute><AnimatedPage><ManageDatabase /></AnimatedPage></AdminRoute>} />
       <Route path="/database" element={<AdminRoute><AnimatedPage><ManageDatabase /></AnimatedPage></AdminRoute>} />
       <Route path="/support" element={<AnimatedPage><Support /></AnimatedPage>} />

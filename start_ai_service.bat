@@ -1,6 +1,6 @@
 @echo off
 title AI Multi-Agent Service (Port 8000)
-cd /d "D:\KLTN\graph_RAG_multi_agent"
+cd /d "%~dp0graph_RAG_multi_agent"
 echo ===================================================
 echo Starting GraphRAG Multi-Agent Advisor (Port 8000)...
 echo ===================================================

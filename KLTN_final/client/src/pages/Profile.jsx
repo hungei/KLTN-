@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
@@ -15,6 +15,16 @@ export default function Profile() {
   const { user, setUser } = useAuth()
   const { addToast } = useToast()
   const nav = useNavigate()
+
+  useEffect(() => {
+    AuthService.getMe()
+      .then((freshUser) => {
+        if (freshUser && setUser) {
+          setUser((prev) => ({ ...prev, ...freshUser }))
+        }
+      })
+      .catch(() => {})
+  }, [setUser])
 
   const userPoints = user?.points ?? user?.loyaltyPoints ?? 0
   const tier = userPoints >= 2000 ? 'Kim Cương' : userPoints >= 500 ? 'Vàng' : 'Bạc'
@@ -147,13 +157,16 @@ export default function Profile() {
                 <p className="text-xs font-semibold uppercase tracking-wide text-brand dark:text-cyan-400 mb-1">Số điểm thưởng tích lũy (Loyalty Points Balance)</p>
                 <p className="font-medium text-ink dark:text-slate-200 flex items-center gap-2">
                    <Sparkles className="h-4 w-4 text-amber-500" />
-                   <span className="text-xl font-black text-amber-600 dark:text-amber-400">{userPoints.toLocaleString('vi-VN')}</span> <span className="text-xs text-ink-muted dark:text-slate-400">điểm (~{(userPoints * 1000).toLocaleString('vi-VN')}đ)</span>
+                   <span className="text-xl font-black text-amber-600 dark:text-amber-400">{userPoints.toLocaleString('vi-VN')}</span> <span className="text-xs text-ink-muted dark:text-slate-400">điểm (~{(userPoints * 100).toLocaleString('vi-VN')}đ • 1 điểm = 100đ)</span>
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Tích lũy tự động: <strong>10.000đ = 1 điểm</strong> khi đơn hàng hoàn thành (đã thanh toán & giao hàng thành công)
                 </p>
               </div>
               <button 
                 type="button"
                 onClick={() => {
-                  addToast('Điểm thưởng được áp dụng trực tiếp tại bước Thanh toán đơn hàng (1 điểm = 1.000đ)!', 'info')
+                  addToast('Điểm thưởng được áp dụng trực tiếp tại bước Thanh toán đơn hàng (1 điểm = 100đ)!', 'info')
                   nav('/products')
                 }}
                 className="btn btn-outline btn-sm text-brand dark:text-cyan-400 border-brand dark:border-cyan-500 hover:bg-brand hover:text-white"
@@ -244,7 +257,7 @@ export default function Profile() {
              ) : (
                <>
                  <div className="flex items-center gap-2 text-sm text-ink dark:text-slate-200">
-                   <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" /> Tích lũy 1 điểm cho mỗi 1.000đ khi hoàn tất đơn hàng
+                   <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" /> Tích lũy 1 điểm cho mỗi 10.000đ khi hoàn tất đơn hàng (1 điểm = 100đ)
                  </div>
                  <div className="flex items-center gap-2 text-sm text-ink dark:text-slate-200">
                    <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" /> Voucher giảm 100.000đ mừng sinh nhật

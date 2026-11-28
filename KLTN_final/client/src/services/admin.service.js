@@ -39,3 +39,23 @@ export async function deleteAdminUser(userId) {
   const { data } = await api.delete(`/admin/users/${userId}`)
   return data
 }
+
+export async function getAdminNotifications() {
+  const { data } = await api.get('/admin/notifications')
+  return data
+}
+
+export async function createAdminNotification(payload) {
+  const { data } = await api.post('/admin/notifications', payload)
+  return data
+}
+
+export async function updateAdminNotification(notiId, payload) {
+  const { data } = await api.put(`/admin/notifications/${notiId}`, payload)
+  return data
+}
+
+export async function deleteAdminNotification(notiId) {
+  const { data } = await api.delete(`/admin/notifications/${notiId}`)
+  return data
+}

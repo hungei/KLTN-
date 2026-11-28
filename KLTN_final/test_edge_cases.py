@@ -751,9 +751,18 @@ def test_hardware_socket_mismatch_compatibility():
 
 def test_order_points_redemption_and_refund():
     user_hd = USER()
-    p = next(p for p in client.get("/api/products").json() if p["stock"] >= 1)
+    admin_hd = ADMIN()
+    p = next(p for p in client.get("/api/products").json() if p["stock"] >= 2 and p["price"] >= 50000)
 
-    # Place order with points
+    me_before = client.get("/api/auth/me", headers=user_hd).json()
+    pts_before = int(me_before.get("points") or 0)
+    if pts_before < 10:
+        from app.services.data_store import store
+        u_obj = store.get_user(me_before["id"])
+        u_obj.points = 100
+        pts_before = 100
+
+    # 1. Place order with 10 points -> 1 điểm = 100 VND -> giảm 1.000 VND, pointsEarned = 0 khi còn pending
     res = client.post("/api/orders", json={
         "items": [{"productId": p["id"], "qty": 1}],
         "shippingAddress": "Points Test Road",
@@ -764,11 +773,79 @@ def test_order_points_redemption_and_refund():
     assert res.status_code == 200
     data = res.json()
     assert data["status"] == "pending"
+    assert data["pointsUsed"] == 10
+    assert data["pointsEarned"] == 0
+    assert data["totalPrice"] == int(p["price"]) - 10 * 100
 
-    # Cancel order -> points restored
+    me_after_order = client.get("/api/auth/me", headers=user_hd).json()
+    assert int(me_after_order["points"]) == pts_before - 10
+
+    # 2. Cancel order -> 10 points restored
     c_res = client.put(f"/api/orders/{data['id']}/cancel", headers=user_hd)
     assert c_res.status_code == 200
     assert c_res.json()["status"] == "cancelled"
+
+    me_after_cancel = client.get("/api/auth/me", headers=user_hd).json()
+    assert int(me_after_cancel["points"]) == pts_before
+
+    # 3. Complete order (delivered + paid) -> earns 10.000 VND = 1 point
+    res2 = client.post("/api/orders", json={
+        "items": [{"productId": p["id"], "qty": 1}],
+        "shippingAddress": "Completed Order Points Road",
+        "phone": "0918273645",
+        "paymentMethod": "cod",
+        "usePoints": 0
+    }, headers=user_hd)
+    assert res2.status_code == 200
+    ord2 = res2.json()
+    expected_earned = int(ord2["totalPrice"]) // 10000
+
+    deliv_res = client.put(f"/api/admin/orders/{ord2['id']}/status", json={"status": "delivered"}, headers=admin_hd)
+    assert deliv_res.status_code == 200
+    assert deliv_res.json()["pointsEarned"] == expected_earned
+    assert deliv_res.json()["paymentStatus"] == "paid"
+
+    me_after_delivered = client.get("/api/auth/me", headers=user_hd).json()
+    assert int(me_after_delivered["points"]) == pts_before + expected_earned
+
+
+def test_admin_notifications_crud_and_sync():
+    admin_hd = ADMIN()
+    user_hd = USER()
+
+    # 1. Create broadcast notification
+    c_res = client.post("/api/admin/notifications", json={
+        "title": "Thông báo khuyến mãi kiểm thử",
+        "message": "Giảm ngay 20% và tích điểm 10.000đ = 1 điểm khi hoàn tất đơn hàng!",
+        "type": "promo",
+        "targetType": "all",
+        "link": "/products"
+    }, headers=admin_hd)
+    assert c_res.status_code == 200
+    created = c_res.json()
+    noti_id = created["id"]
+    assert created["title"] == "Thông báo khuyến mãi kiểm thử"
+
+    # 2. List admin notifications
+    l_res = client.get("/api/admin/notifications", headers=admin_hd)
+    assert l_res.status_code == 200
+    assert any(n["id"] == noti_id for n in l_res.json()["items"])
+
+    # 3. User receives notification via /api/notifications
+    u_res = client.get("/api/notifications", headers=user_hd)
+    assert u_res.status_code == 200
+    assert any(n["id"] == noti_id for n in u_res.json())
+
+    # 4. Update notification
+    up_res = client.put(f"/api/admin/notifications/{noti_id}", json={
+        "title": "Thông báo khuyến mãi kiểm thử (Updated)"
+    }, headers=admin_hd)
+    assert up_res.status_code == 200
+    assert up_res.json()["title"] == "Thông báo khuyến mãi kiểm thử (Updated)"
+
+    # 5. Delete notification
+    del_res = client.delete(f"/api/admin/notifications/{noti_id}", headers=admin_hd)
+    assert del_res.status_code == 200
 
 
 def test_websocket_chat_communication():

@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, Package, ClipboardList, Users, Activity, ChevronRight } from 'lucide-react'
+import { LayoutDashboard, Package, ClipboardList, Users, Activity, ChevronRight, Bell } from 'lucide-react'
 
 const ADMIN_NAV = [
   { to: '/admin',                label: 'Tổng quan',           icon: LayoutDashboard, end: true },
@@ -7,6 +7,7 @@ const ADMIN_NAV = [
   { to: '/admin/products',       label: 'Sản phẩm',             icon: Package         },
   { to: '/admin/orders',         label: 'Đơn hàng',             icon: ClipboardList   },
   { to: '/admin/users',          label: 'Người dùng',           icon: Users           },
+  { to: '/admin/notifications',  label: 'Thông báo KH',         icon: Bell            },
 ]
 
 /**

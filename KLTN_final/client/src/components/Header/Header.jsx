@@ -26,7 +26,7 @@ const NAV_LINKS = [
 export default function Header() {
   const { user, logout } = useAuth()
   const { count } = useCart()
-  const { notifications, setNotifications } = useNotification()
+  const { notifications, unreadCount, markAllAsRead, markOneAsRead, refreshNotifications } = useNotification()
   const { setTheme, resolvedTheme } = useTheme()
   const reduceMotion = useReducedMotion()
   const navigate = useNavigate()
@@ -372,14 +372,20 @@ export default function Header() {
               {user && (
                 <div className="relative flex-shrink-0">
                   <button
-                    onClick={() => { setNotiOpen(v => !v); if ((notifications || []).some(n => n.unread)) setNotifications((notifications || []).map(n => ({...n, unread: false}))) }}
-                    className="nav-icon-btn"
+                    onClick={() => {
+                      const nextOpen = !notiOpen
+                      setNotiOpen(nextOpen)
+                      if (nextOpen) refreshNotifications?.()
+                    }}
+                    className="nav-icon-btn relative"
                     title="Thông báo"
                     aria-label="Thông báo"
                   >
                     <Bell className="h-4 w-4" />
-                    {(notifications || []).some(n => n.unread) && (
-                      <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white"></span>
+                    {unreadCount > 0 && (
+                      <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-rose-500 text-[9px] font-black text-white ring-2 ring-slate-900">
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                      </span>
                     )}
                   </button>
                   <AnimatePresence>
@@ -388,16 +394,80 @@ export default function Header() {
                         initial={{ opacity: 0, scale: 0.95, y: 10 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                        className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-card-hover p-3 z-50"
+                        className="absolute right-0 top-full mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-3.5 z-50"
                       >
-                        <h4 className="text-sm font-bold text-slate-900 dark:text-white mb-2">Thông báo</h4>
-                        {(notifications || []).length === 0 ? <p className="text-xs text-slate-500 dark:text-slate-400">Chưa có thông báo nào</p> : (
-                          <div className="space-y-2 max-h-[300px] overflow-y-auto">
-                            {(notifications || []).map(n => (
-                              <div key={n.id} className="p-2 bg-slate-50 dark:bg-slate-800/80 rounded-xl text-xs text-slate-700 dark:text-slate-300">
-                                {n.text || n.message}
-                              </div>
-                            ))}
+                        <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-100 dark:border-slate-800">
+                          <div className="flex items-center gap-2">
+                            <h4 className="text-sm font-black text-slate-900 dark:text-white">Thông báo của bạn</h4>
+                            {unreadCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                                {unreadCount} mới
+                              </span>
+                            )}
+                          </div>
+                          {unreadCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => markAllAsRead?.()}
+                              className="text-[11px] font-bold text-indigo-600 dark:text-cyan-400 hover:underline cursor-pointer"
+                            >
+                              Đánh dấu đã đọc
+                            </button>
+                          )}
+                        </div>
+                        {(notifications || []).length === 0 ? (
+                          <p className="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">Chưa có thông báo nào</p>
+                        ) : (
+                          <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                            {(notifications || []).map(n => {
+                              const isUnread = n.unread || !n.isRead
+                              const typeBadge = {
+                                promo: { label: 'Khuyến mãi', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300' },
+                                reward: { label: 'Điểm thưởng', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300' },
+                                order: { label: 'Đơn hàng', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' },
+                                system: { label: 'Hệ thống', cls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300' },
+                              }[n.type || 'system'] || { label: 'Thông báo', cls: 'bg-slate-100 text-slate-700' }
+
+                              return (
+                                <div
+                                  key={n.id}
+                                  onClick={() => {
+                                    if (isUnread) markOneAsRead?.(n.id)
+                                    if (n.link) {
+                                      setNotiOpen(false)
+                                      navigate(n.link)
+                                    }
+                                  }}
+                                  className={`p-2.5 rounded-xl border transition-all cursor-pointer ${
+                                    isUnread
+                                      ? 'bg-indigo-50/70 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800/70'
+                                      : 'bg-slate-50 dark:bg-slate-800/60 border-slate-100 dark:border-slate-800'
+                                  } hover:border-indigo-300 dark:hover:border-indigo-700`}
+                                >
+                                  <div className="flex items-center justify-between gap-2 mb-1">
+                                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${typeBadge.cls}`}>
+                                      {typeBadge.label}
+                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                      {n.created_at && (
+                                        <span className="text-[10px] text-slate-400 font-mono">
+                                          {new Date(n.created_at).toLocaleDateString('vi-VN')}
+                                        </span>
+                                      )}
+                                      {isUnread && <span className="h-2 w-2 rounded-full bg-rose-500 inline-block" />}
+                                    </div>
+                                  </div>
+                                  {n.title && (
+                                    <p className="text-xs font-bold text-slate-900 dark:text-white leading-snug mb-0.5">
+                                      {n.title}
+                                    </p>
+                                  )}
+                                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                    {n.text || n.message}
+                                  </p>
+                                </div>
+                              )
+                            })}
                           </div>
                         )}
                       </motion.div>

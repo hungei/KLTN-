@@ -5,7 +5,7 @@ import {
   Database, Users, Package, ShoppingBag, Tag,
   Search, RefreshCw, Download, Code,
   CheckCircle2, ChevronLeft, ChevronRight, X,
-  Star, Headphones, Layers, Server, ArrowLeft, Shield
+  Star, Headphones, Layers, Server, ArrowLeft, Shield, Bell
 } from 'lucide-react'
 import api from '../../services/api.js'
 import { getAdminUsers, getAdminOrders } from '../../services/admin.service.js'
@@ -31,6 +31,7 @@ const TABLES = [
   { key: 'knowledge_base', label: 'Bảng knowledge_base (Tri thức AI)', icon: Database, color: 'text-rose-500' },
   { key: 'reviews', label: 'Bảng reviews (Đánh giá)', icon: Star, color: 'text-yellow-500' },
   { key: 'support_tickets', label: 'Bảng support_tickets (Hỗ trợ)', icon: Headphones, color: 'text-cyan-500' },
+  { key: 'notifications', label: 'Bảng notifications (Thông báo KH)', icon: Bell, color: 'text-indigo-500' },
 ]
 
 export default function ManageDatabase() {
@@ -58,6 +59,7 @@ export default function ManageDatabase() {
   const [spinPrizes, setSpinPrizes] = useState([])
   const [userVouchers, setUserVouchers] = useState([])
   const [knowledgeBase, setKnowledgeBase] = useState([])
+  const [notifications, setNotifications] = useState([])
   const [selectedRow, setSelectedRow] = useState(null)
 
   const fetchData = async () => {
@@ -82,6 +84,7 @@ export default function ManageDatabase() {
           if (Array.isArray(res.data.spin_prizes)) setSpinPrizes(res.data.spin_prizes)
           if (Array.isArray(res.data.user_vouchers)) setUserVouchers(res.data.user_vouchers)
           if (Array.isArray(res.data.knowledge_base)) setKnowledgeBase(res.data.knowledge_base)
+          if (Array.isArray(res.data.notifications)) setNotifications(res.data.notifications)
           return
         }
       } catch (err) {
@@ -126,6 +129,7 @@ export default function ManageDatabase() {
     else if (activeTable === 'spin_prizes') list = spinPrizes
     else if (activeTable === 'user_vouchers') list = userVouchers
     else if (activeTable === 'knowledge_base') list = knowledgeBase
+    else if (activeTable === 'notifications') list = notifications
 
     if (!search.trim()) return list
     const q = search.toLowerCase().trim()
@@ -137,7 +141,7 @@ export default function ManageDatabase() {
         return String(val).toLowerCase().includes(q)
       })
     })
-  }, [activeTable, roles, categories, productImages, users, orders, orderItems, products, coupons, reviews, supportTickets, sepayTransactions, paymentAuditLogs, spinPrizes, userVouchers, knowledgeBase, search])
+  }, [activeTable, roles, categories, productImages, users, orders, orderItems, products, coupons, reviews, supportTickets, sepayTransactions, paymentAuditLogs, spinPrizes, userVouchers, knowledgeBase, notifications, search])
 
   const totalPages = Math.max(1, Math.ceil(currentData.length / pageSize))
   const paginatedData = useMemo(() => {
@@ -440,6 +444,17 @@ export default function ManageDatabase() {
                   <th className="p-3.5 text-right">Chi tiết</th>
                 </tr>
               )}
+              {activeTable === 'notifications' && (
+                <tr>
+                  <th className="p-3.5">ID (PK)</th>
+                  <th className="p-3.5">User ID (FK)</th>
+                  <th className="p-3.5">Phân loại</th>
+                  <th className="p-3.5">Tiêu đề thông báo</th>
+                  <th className="p-3.5">Nội dung chi tiết</th>
+                  <th className="p-3.5">Thời gian</th>
+                  <th className="p-3.5 text-right">Chi tiết</th>
+                </tr>
+              )}
             </thead>
 
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
@@ -706,6 +721,18 @@ export default function ManageDatabase() {
                           <td className="p-3.5 max-w-[280px] truncate text-slate-500" title={row.content}>
                             {row.content}
                           </td>
+                        </>
+                      )}
+
+                      {/* Notifications Columns */}
+                      {activeTable === 'notifications' && (
+                        <>
+                          <td className="p-3.5 font-mono font-bold text-indigo-600 dark:text-indigo-400">#{row.id}</td>
+                          <td className="p-3.5 font-mono text-xs">{row.user_id ? `User #${row.user_id}` : 'ALL (Toàn bộ KH)'}</td>
+                          <td className="p-3.5 uppercase font-bold text-[10px] text-indigo-600 dark:text-cyan-400">{row.type || 'system'}</td>
+                          <td className="p-3.5 font-bold text-slate-900 dark:text-white max-w-[200px] truncate" title={row.title}>{row.title}</td>
+                          <td className="p-3.5 max-w-[260px] truncate text-slate-500" title={row.message}>{row.message}</td>
+                          <td className="p-3.5 font-mono text-[11px] text-slate-400">{String(row.created_at || '').slice(0, 19)}</td>
                         </>
                       )}
 

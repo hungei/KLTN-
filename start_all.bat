@@ -5,12 +5,12 @@ echo DANG KHOI DONG TOAN BO HE THONG DO AN KHOA LUAN
 echo ===================================================
 
 echo [1/2] Khoi dong Microservice AI Advisor (Port 8000)...
-start "AI Multi-Agent Advisor (Port 8000)" cmd /k "cd /d D:\KLTN\graph_RAG_multi_agent && python -m uvicorn src.main:app --host 127.0.0.1 --port 8000 --reload"
+start "AI Multi-Agent Advisor (Port 8000)" cmd /k "cd /d "%~dp0graph_RAG_multi_agent" && python -m uvicorn src.main:app --host 127.0.0.1 --port 8000 --reload"
 
 timeout /t 3 /nobreak >nul
 
 echo [2/2] Khoi dong Fullstack Web (Backend 5000 + Frontend 5173)...
-start "Web Fullstack System (Port 5000 & 5173)" cmd /k "cd /d D:\KLTN\KLTN_final && npm run dev"
+start "Web Fullstack System (Port 5000 & 5173)" cmd /k "cd /d "%~dp0KLTN_final" && npm run dev"
 
 echo.
 echo ===================================================

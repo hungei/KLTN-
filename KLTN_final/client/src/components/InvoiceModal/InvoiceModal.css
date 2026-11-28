@@ -400,50 +400,159 @@
 }
 
 /* ══════════════════════════════════════════════════════════
-   IN ẤN CHUẨN A4 (@media print)
-   Khắc phục hoàn toàn lỗi in giao diện web ở Hình 2!
+   IN ẤN CHUẨN 1 TRANG A4 DUY NHẤT (@media print)
+   Khắc phục triệt để lỗi tràn 12 trang giấy do chiều cao trang nền (#root)!
 ══════════════════════════════════════════════════════════ */
 @media print {
-  /* Ẩn toàn bộ thành phần giao diện web xung quanh */
-  body * {
-    visibility: hidden !important;
+  @page {
+    size: A4 portrait;
+    margin: 6mm 8mm;
   }
 
-  /* Ẩn các nút điều khiển, thanh header modal */
+  html,
+  body {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  /* Triệt tiêu hoàn toàn chiều cao của #root và mọi phần tử ngoài modal hóa đơn */
+  body > *:not(.invoice-modal-overlay) {
+    display: none !important;
+    height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  /* Ẩn thanh công cụ nút In / Đóng */
   .no-print,
   .no-print * {
     display: none !important;
   }
 
-  /* Chỉ hiển thị duy nhất khu vực tờ hóa đơn */
-  #invoice-print-area,
-  #invoice-print-area * {
-    visibility: visible !important;
+  .invoice-modal-overlay {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    overflow: visible !important;
   }
 
-  #invoice-print-area {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
+  .invoice-modal-container {
+    display: block !important;
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
-    padding: 10mm 12mm !important;
+    padding: 0 !important;
+  }
+
+  #invoice-print-area,
+  .invoice-paper {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 4mm 6mm !important;
     box-shadow: none !important;
     border: none !important;
     border-radius: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: avoid !important;
   }
 
-  /* Ép trình duyệt in đúng màu background và border */
+  /* Thu gọn khoảng cách hợp lý để toàn bộ hóa đơn nằm trọn trong 1 tờ A4 */
+  .invoice-divider {
+    margin: 8px 0 !important;
+  }
+
+  .invoice-title-block {
+    margin-bottom: 10px !important;
+  }
+
+  .invoice-main-title {
+    font-size: 17px !important;
+  }
+
+  .invoice-customer-box {
+    padding: 8px 12px !important;
+    margin-bottom: 10px !important;
+    gap: 12px !important;
+  }
+
+  .info-row {
+    margin-bottom: 3px !important;
+    font-size: 11px !important;
+  }
+
+  .invoice-table-wrapper {
+    margin-bottom: 10px !important;
+  }
+
+  .invoice-table-grid th,
+  .invoice-table-grid td {
+    padding: 5px 8px !important;
+    font-size: 11px !important;
+  }
+
+  .invoice-summary-section {
+    margin-bottom: 8px !important;
+    gap: 12px !important;
+  }
+
+  .warranty-notice-box {
+    padding: 7px 10px !important;
+  }
+
+  .invoice-words-box {
+    padding: 6px 10px !important;
+    margin-bottom: 12px !important;
+    font-size: 11px !important;
+  }
+
+  .invoice-signatures {
+    margin-top: 4px !important;
+    margin-bottom: 8px !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .sig-space {
+    height: 48px !important;
+  }
+
+  .company-stamp {
+    width: 88px !important;
+    height: 88px !important;
+  }
+
+  .stamp-circle-inner {
+    width: 78px !important;
+    height: 78px !important;
+  }
+
+  .invoice-footer-note {
+    padding-top: 6px !important;
+    font-size: 10px !important;
+  }
+
+  /* Ép trình duyệt in đúng màu background và con dấu mộc đỏ */
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
-  }
-
-  @page {
-    size: A4 portrait;
-    margin: 8mm 10mm;
   }
 }

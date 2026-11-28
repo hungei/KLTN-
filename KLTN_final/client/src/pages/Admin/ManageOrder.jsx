@@ -77,9 +77,10 @@ function OrderRow({ order, onStatusChange }) {
   const handleStatusChange = async (newStatus) => {
     setUpdating(true)
     try {
-      await updateOrderStatus(order.id, newStatus)
+      const res = await updateOrderStatus(order.id, newStatus)
       setLocalStatus(newStatus)
-      onStatusChange(order.id, newStatus)
+      onStatusChange(order.id, newStatus, res)
+      window.dispatchEvent(new Event('notificationsUpdated'))
     } catch {
       // ignore
     } finally {
@@ -321,8 +322,18 @@ export default function ManageOrder() {
     loadSepayData()
   }, [])
 
-  const handleStatusChange = (orderId, newStatus) => {
-    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: newStatus } : o))
+  const handleStatusChange = (orderId, newStatus, apiRes) => {
+    setOrders(prev => prev.map(o => o.id === orderId ? {
+      ...o,
+      status: newStatus,
+      paymentStatus: apiRes?.paymentStatus || (newStatus === 'delivered' ? 'paid' : o.paymentStatus),
+      pointsEarned: apiRes?.pointsEarned ?? o.pointsEarned,
+    } : o))
+    if (newStatus === 'delivered' && apiRes?.pointsEarned > 0) {
+      addToast(`Đơn #${orderId} đã hoàn thành! Hệ thống đã tự động cộng +${apiRes.pointsEarned.toLocaleString('vi-VN')} điểm thưởng (10.000đ = 1đ) cho khách hàng.`, 'success')
+    } else {
+      addToast(`Đã cập nhật trạng thái đơn #${orderId} sang "${newStatus}"`, 'info')
+    }
   }
 
   const handleRunReconcile = async () => {

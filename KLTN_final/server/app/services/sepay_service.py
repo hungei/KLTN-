@@ -628,17 +628,18 @@ async def process_sepay_webhook(
         )
         store.sepay_transactions[tx.id] = tx
 
-        # Đẩy thông báo cho khách hàng khi đơn hàng được thanh toán thành công
+        # Đẩy thông báo cho khách hàng khi đơn hàng được thanh toán thành công & kiểm tra cộng điểm nếu đơn đã giao
         if verification_status == "matched_paid":
-            store.notifications.insert(
-                0,
-                {
-                    "id": len(store.notifications) + 1,
-                    "user_id": order.user_id,
-                    "message": f"Đơn hàng #{order.id} ({order_payment_code}) đã được xác nhận thanh toán thành công {int(transfer_amount):,}đ qua SePay!",
-                    "created_at": now_iso,
-                },
+            store.create_notification(
+                title=f"Thanh toán thành công đơn hàng #{order.id}",
+                message=f"Đơn hàng #{order.id} ({order_payment_code}) đã được xác nhận thanh toán thành công {int(transfer_amount):,}đ qua SePay!",
+                noti_type="order",
+                user_id=order.user_id,
+                link="/orders",
+                created_by="sepay_webhook",
+                persist_now=False,
             )
+            store.check_and_award_order_points(order)
 
         store.add_payment_audit_log(
             event_type=f"webhook_{verification_status}",
@@ -700,6 +701,7 @@ def resolve_transaction_manually(
         order.paid_at = now_iso
         if order.status == "pending":
             order.status = "processing"
+        store.check_and_award_order_points(order)
     elif action == "mark_reviewed":
         tx.verification_status = "resolved_manual"
     else:

@@ -540,7 +540,7 @@ def calculate_gpu_workload_capability(gpu: Dict[str, Any], workload_type: str) -
         elif "6600" in name:
             return 8.8
         elif "a750" in name:
-            return 8.6
+            return 9.0
         elif "3050" in name:
             return 7.5
         elif "1650" in name or "1050" in name or "rx 550" in name:

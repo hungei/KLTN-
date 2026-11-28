@@ -56,8 +56,10 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
     return acc + (it.subtotal ? Number(it.subtotal) : price * qty)
   }, 0)
   const effectiveSubtotal = itemsSubtotal > 0 ? itemsSubtotal : totalPrice
-  const discountAmount = Number(order.discountAmount || 0) || Math.max(0, effectiveSubtotal - totalPrice)
-  const pointsUsed = Number(order.pointsUsed || 0)
+  const pointsUsed = Number(order.pointsUsed || order.points_used || 0)
+  const pointsEarned = Number(order.pointsEarned || order.points_earned || 0)
+  const pointsDiscountVnd = pointsUsed * 100
+  const discountAmount = Number(order.discountAmount || order.discount_amount || 0) || Math.max(0, effectiveSubtotal - totalPrice - pointsDiscountVnd)
 
   const modalContent = (
     <div className="invoice-modal-overlay" onClick={onClose}>
@@ -265,8 +267,14 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
               )}
               {pointsUsed > 0 && (
                 <div className="summary-row text-indigo-600">
-                  <span className="sum-label">Điểm thưởng ({pointsUsed} pts):</span>
-                  <span className="sum-val font-mono font-bold">-{formatPrice(pointsUsed * 1000)}</span>
+                  <span className="sum-label">Điểm thưởng đã dùng ({pointsUsed} điểm × 100đ):</span>
+                  <span className="sum-val font-mono font-bold">-{formatPrice(pointsDiscountVnd)}</span>
+                </div>
+              )}
+              {pointsEarned > 0 && (
+                <div className="summary-row text-emerald-700">
+                  <span className="sum-label">Điểm thưởng tích lũy (+1đ/10.000đ):</span>
+                  <span className="sum-val font-mono font-bold">+{pointsEarned} điểm</span>
                 </div>
               )}
               <div className="summary-row total-row">

@@ -5,7 +5,7 @@ import {
   TrendingUp, ArrowUpRight, ArrowDownRight, CheckCircle2,
   XCircle, AlertCircle, DollarSign, BarChart3, ChevronRight,
   Database, AlertTriangle, Layers, Plus, Calendar,
-  MapPin, Tag, Star, Headphones, Sparkles, RefreshCw, Megaphone
+  MapPin, Tag, Star, Headphones, Sparkles, RefreshCw, Megaphone, Bell
 } from 'lucide-react'
 import { getAdminOrders, getAdminUsers } from '../../services/admin.service.js'
 import { getProducts } from '../../services/product.service.js'
@@ -40,8 +40,9 @@ const NAV_GROUPS = [
   {
     group: 'HỆ THỐNG & KHÁCH HÀNG',
     items: [
-      { to: '/admin/users',   label: 'Người dùng & Quyền', icon: Users },
-      { to: '/admin/support', label: 'Yêu cầu hỗ trợ',     icon: Headphones },
+      { to: '/admin/users',         label: 'Người dùng & Quyền', icon: Users },
+      { to: '/admin/notifications', label: 'Thông báo khách hàng', icon: Bell },
+      { to: '/admin/support',       label: 'Yêu cầu hỗ trợ',     icon: Headphones },
     ],
   },
 ]

@@ -87,28 +87,29 @@ def generate_order_confirmation_html(
         </tr>
         """
 
-    # Hàng điểm tích lũy
+    # Hàng điểm tích lũy (1 điểm = 100 VND)
     points_html = ""
     if points_used > 0:
         points_html = f"""
         <tr>
             <td style="padding: 6px 0; color: #e11d48; font-size: 14px;">
-                Điểm thưởng đã dùng:
+                Điểm thưởng đã dùng ({points_used:,} điểm × 100đ):
             </td>
             <td style="padding: 6px 0; text-align: right; color: #e11d48; font-weight: 600; font-size: 14px;">
-                -{format_currency_vnd(points_used)}
+                -{format_currency_vnd(points_used * 100)}
             </td>
         </tr>
         """
 
-    # Thẻ quà tặng điểm thưởng
+    # Thẻ quà tặng điểm thưởng (10.000 VND = 1 điểm khi hoàn tất đơn hàng)
+    expected_points = points_earned if points_earned > 0 else (int(round(float(total_price or 0))) // 10000)
     reward_html = ""
-    if points_earned > 0:
+    if expected_points > 0:
         reward_html = f"""
         <div style="margin-top: 24px; padding: 14px 18px; background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border-radius: 10px; border: 1px solid #bbf7d0; display: flex; align-items: center;">
             <div style="font-size: 22px; margin-right: 12px;">🎁</div>
             <div style="font-size: 13px; color: #166534; line-height: 1.5;">
-                <strong>Điểm thưởng thành viên:</strong> Bạn được tích lũy <strong>+{points_earned} điểm</strong> từ đơn hàng này. Điểm sẽ được tự động cộng vào tài khoản sau khi đơn hàng giao thành công!
+                <strong>Điểm thưởng thành viên:</strong> Đơn hàng này sẽ tích lũy <strong>+{expected_points:,} điểm</strong> (10.000đ = 1 điểm). Điểm sẽ được tự động cộng vào tài khoản ngay khi đơn hàng thanh toán và giao thành công!
             </div>
         </div>
         """

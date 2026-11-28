@@ -106,6 +106,7 @@ async def sync_store_to_postgres_on_startup():
             "spin_prizes": store.spin_prizes,
             "user_vouchers": store.user_vouchers,
             "knowledge_base": chat_engine.list_knowledge_entries(),
+            "notifications": store.notifications,
         }
         run_sync_now(snapshot, force_all=True)
         store.persist()
@@ -373,6 +374,22 @@ async def get_all_database(request: Request):
             }
             for t in store.support_tickets.values()
         ],
+        "notifications": [
+            {
+                "id": int(n.get("id") or 0),
+                "user_id": n.get("user_id"),
+                "title": n.get("title") or "Thông báo hệ thống",
+                "message": n.get("message") or n.get("text") or "",
+                "type": n.get("type") or "system",
+                "target_type": "user" if n.get("user_id") is not None else "all",
+                "link": n.get("link") or "",
+                "is_read": bool(n.get("is_read", False)),
+                "created_by": n.get("created_by") or "admin@techshop.vn",
+                "created_at": n.get("created_at") or "",
+            }
+            for n in store.notifications
+            if isinstance(n, dict)
+        ],
     }
 
 
@@ -385,8 +402,51 @@ async def subscribe(payload: SubscribeRequest):
     return {"message": "Subscribed successfully"}
 
 @app.get("/api/notifications")
-async def get_notifications():
-    return store.notifications
+@app.get("/api/v1/notifications")
+async def get_notifications(request: Request, user_id: int | None = None):
+    uid = user_id
+    if uid is None:
+        auth_header = (request.headers.get("authorization") or "").strip()
+        if auth_header.lower().startswith("bearer "):
+            token = auth_header[7:].strip()
+            try:
+                payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+                uid = int(payload.get("sub", 0))
+            except Exception:
+                uid = None
+    return store.get_user_notifications(uid)
+
+
+@app.put("/api/notifications/{noti_id}/read")
+@app.put("/api/v1/notifications/{noti_id}/read")
+async def mark_notification_as_read(noti_id: int):
+    updated = store.update_notification(noti_id, is_read=True)
+    if not updated:
+        return JSONResponse(status_code=404, content={"detail": "Không tìm thấy thông báo"})
+    return updated
+
+
+@app.put("/api/notifications/read-all")
+@app.put("/api/v1/notifications/read-all")
+async def mark_all_notifications_as_read(request: Request):
+    uid = None
+    auth_header = (request.headers.get("authorization") or "").strip()
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header[7:].strip()
+        try:
+            payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+            uid = int(payload.get("sub", 0))
+        except Exception:
+            uid = None
+    count = 0
+    for n in store.notifications:
+        if isinstance(n, dict) and (n.get("user_id") is None or (uid is not None and n.get("user_id") == uid)):
+            if not n.get("is_read"):
+                n["is_read"] = True
+                count += 1
+    if count > 0:
+        store.persist()
+    return {"status": "ok", "updated": count}
 
 
 @app.websocket("/ws/chat")

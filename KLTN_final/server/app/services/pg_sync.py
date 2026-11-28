@@ -192,6 +192,19 @@ async def _ensure_pg_schema_and_foreign_keys(conn: asyncpg.Connection) -> None:
             product_id INTEGER REFERENCES products(id) ON DELETE SET NULL
         );
         ALTER TABLE knowledge_base ADD COLUMN IF NOT EXISTS category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL;
+
+        CREATE TABLE IF NOT EXISTS notifications (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+            title VARCHAR(255) NOT NULL DEFAULT 'Thông báo hệ thống',
+            message TEXT NOT NULL,
+            type VARCHAR(50) NOT NULL DEFAULT 'system',
+            target_type VARCHAR(30) NOT NULL DEFAULT 'all',
+            link TEXT DEFAULT '',
+            is_read BOOLEAN NOT NULL DEFAULT FALSE,
+            created_by VARCHAR(150) DEFAULT 'admin@techshop.vn',
+            created_at TIMESTAMP DEFAULT NOW()
+        );
         """
     )
 
@@ -974,6 +987,55 @@ async def _async_sync_postgres(snapshot: dict, force_all: bool = False) -> None:
                         """,
                         kb_rows,
                     )
+
+            # 10. NOTIFICATIONS
+            notifications = snapshot.get("notifications", [])
+            if _changed("notifications", notifications):
+                noti_ids = [int(n["id"]) for n in notifications if isinstance(n, dict) and n.get("id") is not None]
+                if noti_ids:
+                    await conn.execute("DELETE FROM notifications WHERE NOT (id = ANY($1::int[]))", noti_ids)
+                else:
+                    await conn.execute("DELETE FROM notifications")
+                noti_rows = []
+                for n in notifications:
+                    if not isinstance(n, dict) or n.get("id") is None:
+                        continue
+                    raw_uid = n.get("user_id")
+                    fk_uid = int(raw_uid) if (raw_uid is not None and int(raw_uid) in user_id_set) else None
+                    msg_val = str(n.get("message") or n.get("text") or "")
+                    noti_rows.append(
+                        (
+                            int(n["id"]),
+                            fk_uid,
+                            str(n.get("title") or "Thông báo hệ thống")[:255],
+                            msg_val,
+                            str(n.get("type") or "system")[:50],
+                            "user" if fk_uid is not None else "all",
+                            str(n.get("link") or ""),
+                            bool(n.get("is_read", False)),
+                            str(n.get("created_by") or "admin@techshop.vn")[:150],
+                            _parse_dt(n.get("created_at")),
+                        )
+                    )
+                if noti_rows:
+                    await conn.executemany(
+                        """
+                        INSERT INTO notifications (
+                            id, user_id, title, message, type, target_type, link, is_read, created_by, created_at
+                        )
+                        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                        ON CONFLICT (id) DO UPDATE SET
+                            user_id = EXCLUDED.user_id,
+                            title = EXCLUDED.title,
+                            message = EXCLUDED.message,
+                            type = EXCLUDED.type,
+                            target_type = EXCLUDED.target_type,
+                            link = EXCLUDED.link,
+                            is_read = EXCLUDED.is_read,
+                            created_by = EXCLUDED.created_by
+                        """,
+                        noti_rows,
+                    )
     except Exception as exc:
         print(f"[PG_SYNC] Warning during PostgreSQL sync: {exc}")
     finally:
@@ -1220,6 +1282,25 @@ def _sync_mongodb(snapshot: dict, force_all: bool = False) -> None:
                 cat_id = pid_to_catid.get(raw_pid, 1) if raw_pid else 1
                 kb_docs.append({**k, "id": kid, "product_id": raw_pid, "category_id": cat_id})
             _upsert_collection("knowledge_base", kb_docs, "id")
+
+        if _m_changed("notifications", snapshot.get("notifications", [])):
+            noti_docs = [
+                {
+                    "id": int(n["id"]),
+                    "user_id": int(n["user_id"]) if n.get("user_id") is not None else None,
+                    "title": str(n.get("title") or "Thông báo hệ thống"),
+                    "message": str(n.get("message") or n.get("text") or ""),
+                    "type": str(n.get("type") or "system"),
+                    "target_type": "user" if n.get("user_id") is not None else "all",
+                    "link": str(n.get("link") or ""),
+                    "is_read": bool(n.get("is_read", False)),
+                    "created_by": str(n.get("created_by") or "admin@techshop.vn"),
+                    "created_at": str(n.get("created_at") or ""),
+                }
+                for n in snapshot.get("notifications", [])
+                if isinstance(n, dict) and n.get("id") is not None
+            ]
+            _upsert_collection("notifications", noti_docs, "id")
     except Exception as exc:
         print(f"[MONGO_SYNC] Warning during MongoDB sync: {exc}")
 
@@ -1351,6 +1432,24 @@ async def poll_external_db_changes_once(store: "InMemoryStore") -> bool:
                     o_obj.status = str(row["status"])
                     o_obj.payment_status = str(row["payment_status"])
                     o_obj.paid_amount = int(row["paid_amount"] or 0)
+                    store.check_and_award_order_points(o_obj)
+                    changed_from_pg = True
+
+        # Kiểm tra bảng notifications trong PostgreSQL
+        pg_notis = await conn.fetch("SELECT id, user_id, title, message, type, link, is_read FROM notifications ORDER BY id DESC")
+        for row in pg_notis:
+            nid = int(row["id"])
+            n_obj = next((n for n in store.notifications if int(n.get("id") or 0) == nid), None)
+            if n_obj:
+                if (
+                    str(n_obj.get("title") or "") != str(row["title"] or "")
+                    or str(n_obj.get("message") or "") != str(row["message"] or "")
+                    or bool(n_obj.get("is_read", False)) != bool(row["is_read"])
+                ):
+                    n_obj["title"] = str(row["title"] or "")
+                    n_obj["message"] = str(row["message"] or "")
+                    n_obj["text"] = str(row["message"] or "")
+                    n_obj["is_read"] = bool(row["is_read"])
                     changed_from_pg = True
 
         # Kiểm tra bảng users trong PostgreSQL (role, points, spin_used, full_name, phone)
@@ -1451,6 +1550,22 @@ async def poll_external_db_changes_once(store: "InMemoryStore") -> bool:
                         ):
                             o_obj.status = str(doc.get("status", o_obj.status))
                             o_obj.payment_status = str(doc.get("payment_status", "unpaid"))
+                            store.check_and_award_order_points(o_obj)
+                            changed_from_mongo = True
+
+                for doc in db["notifications"].find({}):
+                    nid = int(doc.get("id") or 0)
+                    n_obj = next((n for n in store.notifications if int(n.get("id") or 0) == nid), None)
+                    if n_obj:
+                        if (
+                            str(n_obj.get("title") or "") != str(doc.get("title") or "")
+                            or str(n_obj.get("message") or "") != str(doc.get("message") or "")
+                            or bool(n_obj.get("is_read", False)) != bool(doc.get("is_read", False))
+                        ):
+                            n_obj["title"] = str(doc.get("title") or "")
+                            n_obj["message"] = str(doc.get("message") or "")
+                            n_obj["text"] = str(doc.get("message") or "")
+                            n_obj["is_read"] = bool(doc.get("is_read", False))
                             changed_from_mongo = True
 
                 for doc in db["users"].find({}):

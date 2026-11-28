@@ -1460,7 +1460,7 @@ def node_upgrade_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
                 "5. SẢN PHẨM: CHỈ sử dụng các sản phẩm có trong [DANH SÁCH SẢN PHẨM CÓ SẴN TẠI CỬA HÀNG] được cung cấp dưới đây, giữ nguyên giá bán thực tế.\n\n"
                 f"{budget_guidance}\n"
                 "CẤU TRÚC PHẢN HỒI (Markdown chuẩn):\n"
-                f"### 🚀 TƯ VẤN {category_title}\n\n"
+                f"### 🚀 TƯ VẤN NÂNG CẤP {category_title}\n\n"
                 "#### 🔍 1. Phân tích nhu cầu & Phân khúc ngân sách:\n"
                 "[Phân tích nhu cầu của khách hàng một cách ân cần, giải thích tầm giá và các tiêu chí kỹ thuật bằng ngôn ngữ gần gũi, dễ hiểu]\n\n"
                 f"{sec2_title}\n"
@@ -2114,7 +2114,7 @@ def node_email_quote_handler(state: PCBuildState) -> Dict[str, Any]:
     if not recent_comps:
         msg = (
             f"Dạ em đã ghi nhận email `{recipient_email}` của bạn rồi ạ! 💌\n\n"
-            "Tuy nhiên, hiện tại chúng ta chưa chốt cấu hình máy cụ thể nào trong cuộc trò chuyện. "
+            "Tuy nhiên, hiện tại hệ thống chưa lưu cấu hình (chưa có cấu hình máy cụ thể nào được chốt) trong cuộc trò chuyện. "
             "Bạn có thể chia sẻ thêm cho em biết **mức ngân sách** và **nhu cầu sử dụng chính** (chơi game, thiết kế đồ họa, hay công việc) "
             "để em tư vấn dàn máy tối ưu nhất trước khi gửi báo giá chính thức nhé!"
         )
@@ -2601,7 +2601,11 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
                     agent_memory.update_build_context(session_id, {"recent_components": c_names})
             except Exception:
                 pass
-            return {"final_output": up_res["llm_analysis"]}
+            ans_text = up_res["llm_analysis"]
+            if "TƯ VẤN NÂNG CẤP" not in ans_text.upper():
+                cat_lbl = (up_res.get("target_category") or "LINH KIỆN").upper()
+                ans_text = f"### 🚀 TƯ VẤN NÂNG CẤP {cat_lbl}\n\n" + ans_text
+            return {"final_output": ans_text}
 
         cat = up_res.get("target_category", "Linh kiện")
         budget = up_res.get("budget_vnd", 0)
@@ -2869,11 +2873,15 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
             return {"final_output": output}
 
     elif intent == "store_policy":
-        if state.get("final_output"):
-            return {"final_output": state.get("final_output")}
-        policy = state.get("policy_result") or {}
-        content = policy.get("content", "")
-        return {"final_output": content}
+        ans_policy = state.get("final_output")
+        if not ans_policy:
+            policy = state.get("policy_result") or {}
+            ans_policy = policy.get("content", "")
+        if "THÔNG TIN CỬA HÀNG" not in ans_policy.upper():
+            ans_policy = "### 🏢 THÔNG TIN CỬA HÀNG & CHÍNH SÁCH HỖ TRỢ (Bảo hành & Trả góp 0%)\n\n" + ans_policy
+        elif "Trả góp" not in ans_policy and "trả góp" in ans_policy.lower():
+            ans_policy = ans_policy + "\n\n> 💡 *Hỗ trợ chương trình Trả góp 0% lãi suất & Bảo hành chính hãng tại hệ thống.*"
+        return {"final_output": ans_policy}
 
     elif intent == "out_of_scope":
         oos = state.get("out_of_scope_result") or (

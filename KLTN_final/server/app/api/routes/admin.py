@@ -64,6 +64,8 @@ async def list_users(_admin=Depends(require_admin)):
             "email": user.email,
             "fullName": user.full_name,
             "role": user.role,
+            "points": int(getattr(user, "points", 0) or 0),
+            "phone": getattr(user, "phone", "") or "",
             "createdAt": user.created_at,
         }
         for user in store.list_users()
@@ -163,7 +165,12 @@ async def update_order_status(order_id: int, payload: UpdateOrderStatusRequest, 
     order = store.update_order_status(order_id, payload.status)
     if not order:
         raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng")
-    return {"id": order.id, "status": order.status}
+    return {
+        "id": order.id,
+        "status": order.status,
+        "paymentStatus": getattr(order, "payment_status", "unpaid"),
+        "pointsEarned": int(getattr(order, "points_earned", 0) or 0),
+    }
 
 
 # ─────────────────── Products (Admin) ───────────────────
@@ -357,3 +364,116 @@ async def broadcast_promotions(
         "recipients_count": len(recipients),
         "target": payload.target,
     }
+
+
+# ─────────────────── Customer Notifications Management (Admin) ───────────────────
+
+class CreateNotificationRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
+    message: str = Field(min_length=1)
+    type: str = Field(default="system", description="system | promo | order | reward")
+    targetType: str = Field(default="all", description="all | user")
+    userId: Optional[int] = None
+    link: Optional[str] = ""
+
+
+class UpdateNotificationRequest(BaseModel):
+    title: Optional[str] = None
+    message: Optional[str] = None
+    type: Optional[str] = None
+    targetType: Optional[str] = None
+    userId: Optional[int] = None
+    link: Optional[str] = None
+    isRead: Optional[bool] = None
+
+
+def _serialize_admin_notification(n: dict, users_map: dict) -> dict:
+    uid = n.get("user_id")
+    u_obj = users_map.get(int(uid)) if (uid is not None and int(uid) in users_map) else None
+    return {
+        "id": int(n.get("id") or 0),
+        "userId": uid,
+        "userEmail": u_obj.email if u_obj else ("Toàn bộ khách hàng" if uid is None else f"User #{uid}"),
+        "userFullName": u_obj.full_name if u_obj else ("Tất cả thành viên" if uid is None else f"Khách #{uid}"),
+        "title": n.get("title") or "Thông báo hệ thống",
+        "message": n.get("message") or n.get("text") or "",
+        "text": n.get("message") or n.get("text") or "",
+        "type": n.get("type") or "system",
+        "targetType": "user" if uid is not None else "all",
+        "link": n.get("link") or "",
+        "isRead": bool(n.get("is_read", False)),
+        "createdBy": n.get("created_by") or "admin@techshop.vn",
+        "createdAt": n.get("created_at") or "",
+    }
+
+
+@router.get("/notifications")
+async def list_admin_notifications(_admin=Depends(require_admin)):
+    users_map = {u.id: u for u in store.list_users()}
+    items = [
+        _serialize_admin_notification(n, users_map)
+        for n in sorted(store.notifications, key=lambda x: int(x.get("id") or 0), reverse=True)
+        if isinstance(n, dict)
+    ]
+    return {
+        "items": items,
+        "total": len(items),
+        "broadcastCount": sum(1 for x in items if x["userId"] is None),
+        "personalCount": sum(1 for x in items if x["userId"] is not None),
+        "unreadCount": sum(1 for x in items if not x["isRead"]),
+    }
+
+
+@router.post("/notifications")
+async def create_admin_notification(payload: CreateNotificationRequest, admin=Depends(require_admin)):
+    target_uid = None
+    if payload.targetType == "user" and payload.userId is not None:
+        u = store.get_user(int(payload.userId))
+        if not u:
+            raise HTTPException(status_code=404, detail=f"Không tìm thấy khách hàng ID #{payload.userId}")
+        target_uid = u.id
+
+    noti = store.create_notification(
+        title=payload.title,
+        message=payload.message,
+        noti_type=payload.type,
+        user_id=target_uid,
+        link=payload.link or "",
+        created_by=getattr(admin, "email", "admin@techshop.vn"),
+        persist_now=True,
+    )
+    users_map = {u.id: u for u in store.list_users()}
+    return _serialize_admin_notification(noti, users_map)
+
+
+@router.put("/notifications/{noti_id}")
+async def update_admin_notification(noti_id: int, payload: UpdateNotificationRequest, _admin=Depends(require_admin)):
+    kwargs = {}
+    if payload.title is not None:
+        kwargs["title"] = payload.title
+    if payload.message is not None:
+        kwargs["message"] = payload.message
+    if payload.type is not None:
+        kwargs["type"] = payload.type
+    if payload.link is not None:
+        kwargs["link"] = payload.link
+    if payload.isRead is not None:
+        kwargs["is_read"] = payload.isRead
+    if payload.targetType == "all":
+        kwargs["user_id"] = None
+    elif payload.targetType == "user" and payload.userId is not None:
+        kwargs["user_id"] = int(payload.userId)
+
+    updated = store.update_notification(noti_id, **kwargs)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Không tìm thấy thông báo")
+    users_map = {u.id: u for u in store.list_users()}
+    return _serialize_admin_notification(updated, users_map)
+
+
+@router.delete("/notifications/{noti_id}")
+async def delete_admin_notification(noti_id: int, _admin=Depends(require_admin)):
+    ok = store.delete_notification(noti_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Không tìm thấy thông báo")
+    return {"message": "Đã xóa thông báo thành công"}

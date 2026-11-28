@@ -1,39 +1,94 @@
-import React, { createContext, useState, useContext } from 'react';
+import React, { createContext, useState, useContext, useEffect, useCallback } from 'react'
+import api from '../services/api.js'
+import { useAuth } from './AuthContext.jsx'
 
-const NotificationContext = createContext();
+const NotificationContext = createContext()
 
 export const useNotification = () => {
-  const ctx = useContext(NotificationContext);
+  const ctx = useContext(NotificationContext)
   if (!ctx) {
     return {
       notifications: [],
       setNotifications: () => {},
       unreadCount: 0,
       markAllAsRead: () => {},
-      pushNotification: () => {},
-    };
+      markOneAsRead: () => {},
+      refreshNotifications: () => {},
+    }
   }
-  return ctx;
-};
+  return ctx
+}
 
-export const useNotifications = useNotification;
+export const useNotifications = useNotification
 
 export const NotificationProvider = ({ children }) => {
-  const [notifications, setNotifications] = useState([
-    { id: 1, text: 'Chào mừng bạn đến với LAPTOPAI!', unread: true },
-    { id: 2, text: 'Khuyến mãi hè giảm đến 20% cho đơn từ 10tr (Mã: SUMMER20)', unread: true },
-  ]);
+  const { user } = useAuth()
+  const [notifications, setNotifications] = useState([])
 
-  const notificationsList = notifications || [];
-  const unreadCount = notificationsList.filter(n => n.unread || !n.isRead).length;
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const params = user?.id ? { user_id: user.id } : {}
+      const { data } = await api.get('/notifications', { params })
+      if (Array.isArray(data)) {
+        const mapped = data.map((n) => ({
+          ...n,
+          text: n.message || n.text || '',
+          unread: !n.is_read && !n.isRead,
+          isRead: Boolean(n.is_read || n.isRead),
+        }))
+        setNotifications(mapped)
+      }
+    } catch {
+      // ignore network error during background poll
+    }
+  }, [user?.id])
 
-  const markAllAsRead = () => {
-    setNotifications((notifications || []).map(n => ({ ...n, unread: false, isRead: true })));
-  };
+  useEffect(() => {
+    fetchNotifications()
+    const interval = setInterval(fetchNotifications, 5000)
+    const handleRefreshEvent = () => fetchNotifications()
+    window.addEventListener('notificationsUpdated', handleRefreshEvent)
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener('notificationsUpdated', handleRefreshEvent)
+    }
+  }, [fetchNotifications])
+
+  const notificationsList = notifications || []
+  const unreadCount = notificationsList.filter((n) => n.unread || !n.isRead).length
+
+  const markAllAsRead = async () => {
+    setNotifications((prev) => (prev || []).map((n) => ({ ...n, unread: false, isRead: true, is_read: true })))
+    try {
+      await api.put('/notifications/read-all')
+    } catch {
+      // ignore
+    }
+  }
+
+  const markOneAsRead = async (notiId) => {
+    setNotifications((prev) =>
+      (prev || []).map((n) => (n.id === notiId ? { ...n, unread: false, isRead: true, is_read: true } : n))
+    )
+    try {
+      await api.put(`/notifications/${notiId}/read`)
+    } catch {
+      // ignore
+    }
+  }
 
   return (
-    <NotificationContext.Provider value={{ notifications: notificationsList, setNotifications, unreadCount, markAllAsRead }}>
+    <NotificationContext.Provider
+      value={{
+        notifications: notificationsList,
+        setNotifications,
+        unreadCount,
+        markAllAsRead,
+        markOneAsRead,
+        refreshNotifications: fetchNotifications,
+      }}
+    >
       {children}
     </NotificationContext.Provider>
-  );
-};
+  )
+}

@@ -245,8 +245,11 @@ export default function Checkout() {
 
   const totalQty = items.reduce((s, x) => s + x.qty, 0)
   const discountAmount = couponData?.discountAmount || 0
-  const pointsDiscount = usePoints && user?.points ? Math.min(user.points * 1000, total - discountAmount) : 0
+  // Quy tắc chuẩn: 1 điểm = 100 VND khi áp dụng trừ tiền thanh toán
+  const pointsDiscount = usePoints && user?.points ? Math.min(user.points * 100, total - discountAmount) : 0
   const finalTotal = Math.max(0, total - discountAmount - pointsDiscount)
+  // Quy tắc tích điểm: 10.000 VND = 1 điểm (cộng khi đơn hàng hoàn thành: đã thanh toán & đã giao hàng)
+  const expectedPointsEarned = Math.floor(finalTotal / 10000)
 
   const handleApplyCoupon = async (codeOverride) => {
     const code = (codeOverride || couponCode).trim()
@@ -313,7 +316,15 @@ export default function Checkout() {
       const order = await createOrder(payload)
       clear({ skipRestore: true })
       window.dispatchEvent(new Event('productStockUpdated'))
+      window.dispatchEvent(new Event('notificationsUpdated'))
       localStorage.removeItem('laptopai_selected_gift')
+
+      if (setUser && order?.pointsUsed > 0) {
+        setUser(prev => prev ? ({
+          ...prev,
+          points: Math.max(0, Number(prev.points || 0) - Number(order.pointsUsed || 0)),
+        }) : prev)
+      }
 
       // Auto update profile in DB if user opted in
       if (rememberProfile) {
@@ -733,9 +744,18 @@ export default function Checkout() {
                       checked={usePoints}
                       onChange={e => setUsePoints(e.target.checked)}
                     />
-                    Dùng {user.points} điểm tích lũy
+                    Dùng {user.points} điểm tích lũy (1đ = 100đ)
                   </label>
                   {usePoints && <span className="font-bold">-{formatPrice(pointsDiscount)}</span>}
+                </div>
+              )}
+
+              {expectedPointsEarned > 0 && (
+                <div className="flex justify-between items-center text-amber-600 dark:text-amber-400 pt-0.5">
+                  <span className="flex items-center gap-1 font-medium">
+                    <Sparkles className="h-3.5 w-3.5" /> Điểm thưởng tích lũy khi hoàn tất đơn (10.000đ = 1đ):
+                  </span>
+                  <span className="font-bold">+{expectedPointsEarned.toLocaleString('vi-VN')} điểm</span>
                 </div>
               )}
 

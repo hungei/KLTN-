@@ -583,6 +583,86 @@ class InMemoryStore:
         if not self.promotions:
             self._seed_default_promotions()
 
+        # Chuẩn hóa cấu trúc bảng notifications để đồng bộ 100% giữa Web, PostgreSQL (DBeaver) & MongoDB Compass
+        normalized_notis: List[Dict[str, Any]] = []
+        used_noti_ids = set()
+        for idx, raw_n in enumerate(self.notifications or [], start=1):
+            if not isinstance(raw_n, dict):
+                continue
+            nid = int(raw_n.get("id") or idx)
+            while nid in used_noti_ids:
+                nid += 1
+            used_noti_ids.add(nid)
+            uid_val = raw_n.get("user_id")
+            uid_int = int(uid_val) if (uid_val is not None and str(uid_val).isdigit() and int(uid_val) in self.users) else None
+            msg_str = str(raw_n.get("message") or raw_n.get("text") or "").strip()
+            if not msg_str:
+                continue
+            title_str = str(raw_n.get("title") or "").strip()
+            if not title_str:
+                if "thanh toán" in msg_str.lower() or "đơn hàng" in msg_str.lower():
+                    title_str = "Cập nhật đơn hàng & Thanh toán"
+                elif "điểm" in msg_str.lower():
+                    title_str = "Điểm thưởng tích lũy thành viên"
+                elif "khuyến mãi" in msg_str.lower() or "voucher" in msg_str.lower() or "giảm" in msg_str.lower():
+                    title_str = "Chương trình Khuyến mãi & Ưu đãi"
+                else:
+                    title_str = "Thông báo từ hệ thống TechShop"
+            ntype = str(raw_n.get("type") or "").strip().lower()
+            if ntype not in ("system", "promo", "order", "reward"):
+                if "điểm" in msg_str.lower():
+                    ntype = "reward"
+                elif "đơn hàng" in msg_str.lower() or "thanh toán" in msg_str.lower():
+                    ntype = "order"
+                elif "voucher" in msg_str.lower() or "giảm" in msg_str.lower() or "khuyến mãi" in msg_str.lower():
+                    ntype = "promo"
+                else:
+                    ntype = "system"
+            normalized_notis.append({
+                "id": nid,
+                "user_id": uid_int,
+                "title": title_str,
+                "message": msg_str,
+                "text": msg_str,
+                "type": ntype,
+                "target_type": "user" if uid_int is not None else "all",
+                "link": str(raw_n.get("link") or ""),
+                "is_read": bool(raw_n.get("is_read", False)),
+                "created_by": str(raw_n.get("created_by") or "admin@techshop.vn"),
+                "created_at": str(raw_n.get("created_at") or datetime.now().isoformat()),
+            })
+        if not normalized_notis:
+            now_iso = datetime.now().isoformat()
+            normalized_notis = [
+                {
+                    "id": 1,
+                    "user_id": None,
+                    "title": "Chào mừng bạn đến với TechShop / LaptopAI!",
+                    "message": "Trải nghiệm ngay Phòng dựng PC 3D tương tác và Trợ lý AI Multi-Agent tư vấn cấu hình tối ưu.",
+                    "text": "Trải nghiệm ngay Phòng dựng PC 3D tương tác và Trợ lý AI Multi-Agent tư vấn cấu hình tối ưu.",
+                    "type": "system",
+                    "target_type": "all",
+                    "link": "/builder",
+                    "is_read": False,
+                    "created_by": "admin@techshop.vn",
+                    "created_at": now_iso,
+                },
+                {
+                    "id": 2,
+                    "user_id": None,
+                    "title": "Siêu Voucher SUMMER20 - Giảm 20%",
+                    "message": "Nhập mã SUMMER20 giảm ngay 20% cho đơn hàng từ 10.000.000đ và tích điểm thưởng 10.000đ = 1 điểm khi hoàn tất đơn!",
+                    "text": "Nhập mã SUMMER20 giảm ngay 20% cho đơn hàng từ 10.000.000đ và tích điểm thưởng 10.000đ = 1 điểm khi hoàn tất đơn!",
+                    "type": "promo",
+                    "target_type": "all",
+                    "link": "/products",
+                    "is_read": False,
+                    "created_by": "admin@techshop.vn",
+                    "created_at": now_iso,
+                },
+            ]
+        self.notifications = sorted(normalized_notis, key=lambda x: int(x["id"]), reverse=True)
+
     @property
     def _storage_file(self) -> Path:
         override = os.environ.get("LAPTOPAI_STORE_FILE")
@@ -1604,16 +1684,16 @@ class InMemoryStore:
         user = self.get_user(user_id)
         points_used = 0
         if user and use_points > 0:
-            # 1 điểm = 1.000đ; chỉ trừ số điểm thực sự cần dùng, không đốt điểm dư
-            points_used = min(int(use_points), int(user.points), int(-(-total // 1000)))
+            # Quy tắc chuẩn: 1 điểm = 100 VND khi áp dụng trừ tiền thanh toán; chỉ trừ số điểm thực sự cần dùng
+            points_used = min(int(use_points), int(user.points), int(-(-total // 100)))
             points_used = max(points_used, 0)
             user.points -= points_used
-            total = max(0, int(round(total - points_used * 1000)))
+            total = max(0, int(round(total - points_used * 100)))
 
         total = int(round(max(0, total)))
-        points_earned = int(total * 0.01 / 1000)
+        # Điểm thưởng tích lũy (10.000 VND = 1 điểm) CHỈ được cộng khi đơn hàng hoàn thành (đã thanh toán & đã giao hàng 'delivered')
+        points_earned = 0
         if user:
-            user.points += points_earned
             if phone and phone.strip():
                 user.phone = phone.strip()
             if shipping_address and shipping_address.strip():
@@ -1716,19 +1796,69 @@ class InMemoryStore:
     def get_order(self, order_id: int) -> Order | None:
         return self.orders.get(order_id)
 
+    def check_and_award_order_points(self, order: Order) -> int:
+        """
+        Cộng điểm thưởng tích lũy với tỷ lệ 10.000 VND = 1 điểm CHỈ KHI đơn hàng đã hoàn thành:
+        - Trạng thái đơn hàng đã giao thành công (order.status == 'delivered')
+        - Và trạng thái thanh toán đã hoàn tất (order.payment_status == 'paid').
+          Lưu ý: Nếu là đơn COD hoặc đơn thường khi Admin xác nhận 'delivered' (đã giao & thu tiền)
+          thì hệ thống tự động cập nhật payment_status = 'paid' và cộng điểm thưởng ngay.
+        """
+        if not order:
+            return 0
+        if order.status == "delivered":
+            if getattr(order, "payment_status", "unpaid") != "paid":
+                order.payment_status = "paid"
+                order.paid_amount = int(round(float(order.total_price or 0)))
+                if not getattr(order, "paid_at", ""):
+                    order.paid_at = datetime.now().isoformat()
+
+        is_completed = (order.status == "delivered" and getattr(order, "payment_status", "unpaid") == "paid")
+        if not is_completed:
+            return 0
+
+        if int(getattr(order, "points_earned", 0) or 0) > 0:
+            return 0
+
+        earned = int(round(float(order.total_price or 0))) // 10000
+        if earned <= 0:
+            return 0
+
+        order.points_earned = earned
+        user = self.get_user(order.user_id)
+        if user:
+            user.points = int(getattr(user, "points", 0) or 0) + earned
+            pcode = getattr(order, "payment_code", "") or f"DH{int(order.id):06d}"
+            self.create_notification(
+                title=f"Tích lũy +{earned:,} điểm thưởng từ đơn hàng #{order.id}",
+                message=(
+                    f"Đơn hàng #{order.id} ({pcode}) đã hoàn thành (đã thanh toán & giao hàng thành công). "
+                    f"Bạn được cộng +{earned:,} điểm thưởng (10.000đ = 1 điểm) vào tài khoản! "
+                    f"Sử dụng điểm ở lần mua tiếp theo với quy đổi 1 điểm = 100đ."
+                ),
+                noti_type="reward",
+                user_id=order.user_id,
+                link="/profile",
+                created_by="system",
+                persist_now=False,
+            )
+        return earned
+
     def update_order_status(self, order_id: int, status: str) -> Order | None:
         order = self.orders.get(order_id)
         if not order:
             return None
+        prev_status = order.status
         # Restore stock + refund/revoke points + restore coupon & user_voucher when cancelling
-        if status == 'cancelled' and order.status != 'cancelled':
+        if status == 'cancelled' and prev_status != 'cancelled':
             for item in order.items:
                 product = self.products.get(item.product_id)
                 if product:
                     product.stock += item.qty
             user = self.get_user(order.user_id)
             if user:
-                user.points = max(0, user.points + order.points_used - order.points_earned)
+                user.points = max(0, int(user.points or 0) + int(order.points_used or 0) - int(order.points_earned or 0))
+            order.points_earned = 0
             cc = str(getattr(order, 'coupon_code', '') or '').strip().upper()
             if cc:
                 c_obj = self.get_coupon(cc)
@@ -1746,6 +1876,25 @@ class InMemoryStore:
                         uv['quantity'] = max(1, int(uv.get('quantity', 0) or 0) + 1)
                         break
         order.status = status
+        # Kiểm tra và cộng điểm thưởng (10.000đ = 1 điểm) nếu đơn đã hoàn thành (paid + delivered)
+        earned_now = self.check_and_award_order_points(order)
+        if prev_status != status and status in ("processing", "shipped", "delivered", "cancelled") and earned_now == 0:
+            status_vn = {
+                "processing": "đã được xác nhận và đang đóng gói xuất kho",
+                "shipped": "đang được bàn giao cho đơn vị vận chuyển đến địa chỉ của bạn",
+                "delivered": "đã giao hàng thành công",
+                "cancelled": "đã được hủy theo yêu cầu",
+            }.get(status, status)
+            pcode = getattr(order, "payment_code", "") or f"DH{int(order.id):06d}"
+            self.create_notification(
+                title=f"Cập nhật trạng thái đơn hàng #{order.id}",
+                message=f"Đơn hàng #{order.id} ({pcode}) của bạn {status_vn}.",
+                noti_type="order",
+                user_id=order.user_id,
+                link="/orders",
+                created_by="system",
+                persist_now=False,
+            )
         self.persist()
         return order
 
@@ -1867,8 +2016,79 @@ class InMemoryStore:
             self.subscribers.append(email)
             self.persist()
 
-    def get_user_notifications(self, user_id: int) -> List[Dict[str, Any]]:
-        return [n for n in self.notifications if n.get("user_id") is None or n.get("user_id") == user_id]
+    def get_user_notifications(self, user_id: int | None = None) -> List[Dict[str, Any]]:
+        items = [
+            n for n in self.notifications
+            if n.get("user_id") is None or (user_id is not None and int(n.get("user_id")) == int(user_id))
+        ]
+        return sorted(items, key=lambda x: int(x.get("id") or 0), reverse=True)
+
+    def create_notification(
+        self,
+        title: str,
+        message: str,
+        noti_type: str = "system",
+        user_id: int | None = None,
+        link: str = "",
+        created_by: str = "admin@techshop.vn",
+        persist_now: bool = True,
+    ) -> Dict[str, Any]:
+        next_id = max([int(n.get("id") or 0) for n in self.notifications if isinstance(n, dict)] or [0]) + 1
+        uid_int = int(user_id) if (user_id is not None and str(user_id).isdigit() and int(user_id) in self.users) else None
+        clean_title = (title or "Thông báo từ hệ thống TechShop").strip()
+        clean_msg = (message or "").strip()
+        clean_type = (noti_type or "system").strip().lower()
+        if clean_type not in ("system", "promo", "order", "reward"):
+            clean_type = "system"
+        noti = {
+            "id": next_id,
+            "user_id": uid_int,
+            "title": clean_title,
+            "message": clean_msg,
+            "text": clean_msg,
+            "type": clean_type,
+            "target_type": "user" if uid_int is not None else "all",
+            "link": (link or "").strip(),
+            "is_read": False,
+            "created_by": (created_by or "admin@techshop.vn").strip(),
+            "created_at": datetime.now().isoformat(),
+        }
+        self.notifications.insert(0, noti)
+        if persist_now:
+            self.persist()
+        return noti
+
+    def update_notification(self, noti_id: int, **kwargs) -> Dict[str, Any] | None:
+        target = next((n for n in self.notifications if int(n.get("id") or 0) == int(noti_id)), None)
+        if not target:
+            return None
+        if "title" in kwargs and kwargs["title"] is not None:
+            target["title"] = str(kwargs["title"]).strip()
+        if "message" in kwargs and kwargs["message"] is not None:
+            msg_s = str(kwargs["message"]).strip()
+            target["message"] = msg_s
+            target["text"] = msg_s
+        if "type" in kwargs and kwargs["type"] is not None:
+            target["type"] = str(kwargs["type"]).strip().lower()
+        if "link" in kwargs and kwargs["link"] is not None:
+            target["link"] = str(kwargs["link"]).strip()
+        if "is_read" in kwargs and kwargs["is_read"] is not None:
+            target["is_read"] = bool(kwargs["is_read"])
+        if "user_id" in kwargs:
+            uid_v = kwargs["user_id"]
+            uid_int = int(uid_v) if (uid_v is not None and str(uid_v).isdigit() and int(uid_v) in self.users) else None
+            target["user_id"] = uid_int
+            target["target_type"] = "user" if uid_int is not None else "all"
+        self.persist()
+        return target
+
+    def delete_notification(self, noti_id: int) -> bool:
+        before = len(self.notifications)
+        self.notifications = [n for n in self.notifications if int(n.get("id") or 0) != int(noti_id)]
+        if len(self.notifications) < before:
+            self.persist()
+            return True
+        return False
 
     def add_user_address(self, user_id: int, address: str) -> bool:
         user = self.get_user(user_id)
