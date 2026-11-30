@@ -13,13 +13,58 @@ import re
 from pathlib import Path
 from typing import Any
 from app.core.paths import get_repo_root
-from app.services.data_store import store
+from app.services.data_store import Product, store
 
 
 # ── Paths ───────────────────────────────────────────────────────────────────
 _ROOT = get_repo_root()
 _NORM_DIR = _ROOT / "Data" / "spec_data" / "normalized_output"
 _SPEC_DIR = _ROOT / "Data" / "specifications_by_category"
+_CATALOG_3D_PATH = Path(__file__).resolve().parents[3] / "database" / "products_3d_catalog.json"
+
+
+def _ensure_3d_catalog_in_store() -> dict[str, list[dict]]:
+    """
+    Đọc file dữ liệu riêng `database/products_3d_catalog.json` chứa danh sách chuẩn 47 sản phẩm
+    gắn 1-1 với 47 tệp mô hình 3D (.glb) đã tải về và đồng bộ vào `store.products` để khách hàng
+    có thể tự do chọn xem 3D, lắp ráp, đổi linh kiện và đặt mua.
+    """
+    if not _CATALOG_3D_PATH.exists():
+        return {}
+    try:
+        payload = json.loads(_CATALOG_3D_PATH.read_text(encoding="utf-8"))
+        by_cat = payload.get("productsByCategory") or {}
+        for comp_type, items in by_cat.items():
+            for item in items:
+                pid = int(item["id"])
+                if pid not in store.products:
+                    store.products[pid] = Product(
+                        id=pid,
+                        name=item["name"],
+                        sku=item["sku"],
+                        price=float(item["price"]),
+                        category="linhkien",
+                        stock=int(item.get("stock", 20)),
+                        description=f"Linh kiện gắn mô hình 3D thực tế ({item.get('model3d', {}).get('glbUrl', '')})",
+                        product_type="component",
+                        component_type="cooler" if comp_type == "cpu_cooler" else comp_type,
+                        technical_attributes={
+                            "brand": item.get("brand", "LaptopAI"),
+                            **(item.get("specs") or {}),
+                            "model3d": item.get("model3d"),
+                        },
+                        estimated_wattage=int(item.get("estimatedWattage", 0)),
+                        image_urls=item.get("imageUrls") or ["/images/pc/1_pc_gaming.jpg"],
+                    )
+                else:
+                    # Đồng bộ giá và tồn kho trực tiếp từ store.products nếu Admin vừa chỉnh sửa
+                    live_p = store.products[pid]
+                    item["price"] = live_p.price
+                    item["stock"] = live_p.stock
+                    item["name"] = live_p.name
+        return by_cat
+    except Exception:
+        return {}
 
 # Category → (normalized filename, specs filename, component_type key)
 _CATEGORY_MAP = {
@@ -77,9 +122,14 @@ def _build_price_map(spec_items: list[dict]) -> dict[str, dict]:
 
 def load_all_builder_specs() -> dict[str, list[dict]]:
     """
-    Load all 8 categories of normalized spec data and merge prices + live Admin products.
-    Returns dict keyed by component_type with list of enriched product dicts.
+    Ưu tiên trả về danh sách sản phẩm chuẩn đã được gắn 1-1 với mô hình 3D (.glb)
+    từ file dữ liệu riêng `database/products_3d_catalog.json` để người dùng có thể
+    chọn xem, xoay 360° và thay đổi/lắp ráp tùy ý từng mô hình 3D trong Build PC 3D.
     """
+    curated_3d = _ensure_3d_catalog_in_store()
+    if curated_3d and sum(len(v) for v in curated_3d.values()) > 0:
+        return curated_3d
+
     result: dict[str, list[dict]] = {}
 
     for cat_key, (norm_file, spec_file, comp_type) in _CATEGORY_MAP.items():

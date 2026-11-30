@@ -51,7 +51,9 @@ function RealNZXTCase({
 
     clone.traverse((child) => {
       if (child.isMesh) {
-        child.castShadow = true
+        if (child.geometry && !child.geometry.boundingSphere) child.geometry.computeBoundingSphere()
+        const r = child.geometry?.boundingSphere?.radius ?? 1
+        child.castShadow = r > 0.15
         child.receiveShadow = true
         const mat = child.material
         const matName = (mat?.name || '').toLowerCase()

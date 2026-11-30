@@ -14,7 +14,8 @@ import { getBuilderSpecs, checkBuilderCompatibility } from '../services/builder.
 import { useCart } from '../context/CartContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import PC3DViewer from '../components/PC3DBuilder/PC3DViewer.jsx'
-import { preloadRealModels } from '../components/PC3DBuilder/FitGLB.jsx'
+import { streamPreloadModelsSequentially } from '../utils/modelStreamLoader.js'
+import { products3dCatalog } from '../data/realModels.js'
 import PerformanceTelemetry from '../components/PC3DBuilder/PerformanceTelemetry.jsx'
 import './PCBuilder.css'
 import { fadeSlideUp, slideFromRight } from '../utils/motion.js'
@@ -202,6 +203,11 @@ export default function PCBuilder() {
       .finally(() => setLoadingProducts(false))
 
     function fallbackLoad() {
+      if (products3dCatalog?.productsByCategory) {
+        setGroupedProducts(products3dCatalog.productsByCategory)
+        applyPreset('flagship', products3dCatalog.productsByCategory)
+        return
+      }
       getProducts().then(items => {
         const list = Array.isArray(items) ? items : (items?.items || items?.data || [])
         const grp = STEP_CONFIG.reduce((acc, step) => {
@@ -229,18 +235,18 @@ export default function PCBuilder() {
   }
 
   useEffect(() => {
-    // Tải song song các mô hình 3D cốt lõi của cấu hình mặc định ngay khi vào trang /builder
-    // để không phải chờ API /builder/specs trả về xong mới bắt đầu tải GLB
-    preloadRealModels([
+    loadAllSpecs()
+    // Nạp tuần tự từng bộ phận 3D (1 model / lát cắt thời gian 65ms) thay vì nạp ồ ạt
+    // để tối ưu hóa lưu lượng và chống giật lag trên mọi thiết bị
+    streamPreloadModelsSequentially([
       '/models/real/nzxt_type_pc_case_fully_functional_and__free.glb',
       '/models/real/x570_prime_motherboard_hq_pbr.glb',
-      '/models/real/asus_rog_geforce_rtx_4090_v2.0.glb',
-      '/models/real/corsair_dominator_rgb_ram.glb',
       '/models/real/intel_core_i9_12900k.glb',
+      '/models/real/corsair_dominator_rgb_ram.glb',
+      '/models/real/asus_rog_geforce_rtx_4090_v2.0.glb',
       '/models/real/ssd_kit_-_samsung.glb',
       '/models/real/m1000_inspired_by_corsair_hx1000_free.glb',
     ])
-    loadAllSpecs()
   }, [])
 
   const selectedMap = useMemo(() => {
@@ -552,39 +558,8 @@ export default function PCBuilder() {
             </div>
           )}
 
-          {/* Case Color Swatches & 3 Telemetry Gauges Below 3D Stage */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#0c101a] p-4 shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-extrabold text-slate-900 dark:text-white">
-                  Màu sơn Vỏ Case 3D:
-                </span>
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  {COLOR_PALETTE.find(c => c.id === selectedColor)?.name}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {COLOR_PALETTE.map((color) => {
-                  const isCur = selectedColor === color.id
-                  return (
-                    <button
-                      key={color.id}
-                      type="button"
-                      onClick={() => setSelectedColor(color.id)}
-                      title={color.name}
-                      className={`h-6 w-6 rounded-full border transition-all cursor-pointer ${
-                        isCur
-                          ? 'ring-2 ring-cyan-500 ring-offset-2 dark:ring-offset-slate-950 scale-110'
-                          : 'border-slate-300 dark:border-slate-700 opacity-80 hover:opacity-100'
-                      }`}
-                      style={{ backgroundColor: color.hex }}
-                    />
-                  )
-                })}
-              </div>
-            </div>
-
+          {/* 3 Telemetry Gauges Below 3D Stage (Đã bỏ Bảng màu Vỏ Case theo yêu cầu) */}
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#0c101a] p-4 shadow-xs">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div className="rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 p-3 flex items-center justify-between">
                 <div>
@@ -1070,6 +1045,16 @@ export default function PCBuilder() {
                           </span>
                         )}
                         <div>
+                          <div className="flex items-center gap-1.5 mb-1">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-cyan-300 border border-indigo-500/30 text-[9.5px] font-extrabold font-mono">
+                              cube 3D .GLB
+                            </span>
+                            {prod.model3d?.fileSizeKb ? (
+                              <span className="text-[9.5px] font-mono text-slate-400">
+                                ({prod.model3d.fileSizeKb} KB)
+                              </span>
+                            ) : null}
+                          </div>
                           <p className="text-xs font-bold text-slate-900 dark:text-white line-clamp-2 pr-6">
                             {prod.name}
                           </p>

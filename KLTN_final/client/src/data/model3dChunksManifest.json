@@ -1,0 +1,676 @@
+{
+  "version": "2.0-chunked-stream",
+  "strategy": "Sequential Single-Part Chunked Streaming (1 part per time-slice with idle yield)",
+  "maxConcurrentPartLoads": 1,
+  "frameYieldMs": 65,
+  "partsPriorityOrder": [
+    {
+      "slot": "case",
+      "priority": 1,
+      "label": "Khung Vỏ Case 3D"
+    },
+    {
+      "slot": "motherboard",
+      "priority": 2,
+      "label": "Bo Mạch Chủ Mainboard"
+    },
+    {
+      "slot": "cpu",
+      "priority": 3,
+      "label": "Vi Xử Lý CPU"
+    },
+    {
+      "slot": "ram",
+      "priority": 4,
+      "label": "Bộ Nhớ RAM"
+    },
+    {
+      "slot": "cpu_cooler",
+      "priority": 5,
+      "label": "Tản Nhiệt CPU / AIO (Chia 2 cụm: Block Bơm & Két 360mm)"
+    },
+    {
+      "slot": "gpu",
+      "priority": 6,
+      "label": "Card Đồ Họa VGA"
+    },
+    {
+      "slot": "storage",
+      "priority": 7,
+      "label": "Ổ Cứng SSD / M.2"
+    },
+    {
+      "slot": "psu",
+      "priority": 8,
+      "label": "Nguồn Máy Tính PSU"
+    }
+  ],
+  "splitSubAssemblies": {
+    "corsair_h150i_elitie_cpu_liquid_cooler.glb": {
+      "subParts": [
+        {
+          "subPartId": "aio_pump_block",
+          "mountTarget": "cpu_socket",
+          "nodes": [
+            "Cube.011_35",
+            "Cube.012_38",
+            "Cylinder.002_39",
+            "Cube.015_40",
+            "Cylinder.004_41",
+            "Cylinder.006_42",
+            "Cube.018_43",
+            "Cylinder.005_44",
+            "Cylinder.007_45",
+            "Cube.019_46",
+            "Curve.001_61"
+          ]
+        },
+        {
+          "subPartId": "aio_radiator_360_and_fans",
+          "mountTarget": "case_top_ceiling",
+          "excludeNodes": [
+            "BezierCurve.002_18",
+            "BezierCurve.003_19"
+          ]
+        }
+      ]
+    }
+  },
+  "models": {
+    "/models/real/am4_cpu__free.glb": {
+      "fileName": "am4_cpu__free.glb",
+      "url": "/models/real/am4_cpu__free.glb",
+      "originalSizeBytes": 4040912,
+      "optimizedSizeBytes": 3643356,
+      "sizeKb": 3558.0,
+      "nodesCount": 5,
+      "meshesCount": 1,
+      "texturesCount": 3
+    },
+    "/models/real/amd_9600x_cpu_-_low_poly.glb": {
+      "fileName": "amd_9600x_cpu_-_low_poly.glb",
+      "url": "/models/real/amd_9600x_cpu_-_low_poly.glb",
+      "originalSizeBytes": 1573460,
+      "optimizedSizeBytes": 108168,
+      "sizeKb": 105.6,
+      "nodesCount": 9,
+      "meshesCount": 3,
+      "texturesCount": 1
+    },
+    "/models/real/amd_ryzen_7_5700x3d.glb": {
+      "fileName": "amd_ryzen_7_5700x3d.glb",
+      "url": "/models/real/amd_ryzen_7_5700x3d.glb",
+      "originalSizeBytes": 2089676,
+      "optimizedSizeBytes": 1974168,
+      "sizeKb": 1927.9,
+      "nodesCount": 8,
+      "meshesCount": 4,
+      "texturesCount": 1
+    },
+    "/models/real/amd_ryzen_7_7800x3d.glb": {
+      "fileName": "amd_ryzen_7_7800x3d.glb",
+      "url": "/models/real/amd_ryzen_7_7800x3d.glb",
+      "originalSizeBytes": 4249196,
+      "optimizedSizeBytes": 4249196,
+      "sizeKb": 4149.6,
+      "nodesCount": 11,
+      "meshesCount": 7,
+      "texturesCount": 0
+    },
+    "/models/real/asus_rog_geforce_rtx_4090_v2.0.glb": {
+      "fileName": "asus_rog_geforce_rtx_4090_v2.0.glb",
+      "url": "/models/real/asus_rog_geforce_rtx_4090_v2.0.glb",
+      "originalSizeBytes": 9353084,
+      "optimizedSizeBytes": 6785756,
+      "sizeKb": 6626.7,
+      "nodesCount": 101,
+      "meshesCount": 59,
+      "texturesCount": 3
+    },
+    "/models/real/asus_rog_rtx_5070_oc__pbr.glb": {
+      "fileName": "asus_rog_rtx_5070_oc__pbr.glb",
+      "url": "/models/real/asus_rog_rtx_5070_oc__pbr.glb",
+      "originalSizeBytes": 1460684,
+      "optimizedSizeBytes": 259620,
+      "sizeKb": 253.5,
+      "nodesCount": 5,
+      "meshesCount": 1,
+      "texturesCount": 3
+    },
+    "/models/real/computer_cooler_pc_fan.glb": {
+      "fileName": "computer_cooler_pc_fan.glb",
+      "url": "/models/real/computer_cooler_pc_fan.glb",
+      "originalSizeBytes": 7624732,
+      "optimizedSizeBytes": 633496,
+      "sizeKb": 618.6,
+      "nodesCount": 5,
+      "meshesCount": 1,
+      "texturesCount": 2
+    },
+    "/models/real/cooler_master_cpu_cooler.glb": {
+      "fileName": "cooler_master_cpu_cooler.glb",
+      "url": "/models/real/cooler_master_cpu_cooler.glb",
+      "originalSizeBytes": 5517144,
+      "optimizedSizeBytes": 3090192,
+      "sizeKb": 3017.8,
+      "nodesCount": 7,
+      "meshesCount": 5,
+      "texturesCount": 1
+    },
+    "/models/real/cooler_rbg.glb": {
+      "fileName": "cooler_rbg.glb",
+      "url": "/models/real/cooler_rbg.glb",
+      "originalSizeBytes": 1894444,
+      "optimizedSizeBytes": 1864632,
+      "sizeKb": 1820.9,
+      "nodesCount": 13,
+      "meshesCount": 5,
+      "texturesCount": 1
+    },
+    "/models/real/corsair_dominator_rgb_ram.glb": {
+      "fileName": "corsair_dominator_rgb_ram.glb",
+      "url": "/models/real/corsair_dominator_rgb_ram.glb",
+      "originalSizeBytes": 4704884,
+      "optimizedSizeBytes": 4567012,
+      "sizeKb": 4460.0,
+      "nodesCount": 217,
+      "meshesCount": 109,
+      "texturesCount": 2
+    },
+    "/models/real/corsair_h150i_elitie_cpu_liquid_cooler.glb": {
+      "fileName": "corsair_h150i_elitie_cpu_liquid_cooler.glb",
+      "url": "/models/real/corsair_h150i_elitie_cpu_liquid_cooler.glb",
+      "originalSizeBytes": 19714268,
+      "optimizedSizeBytes": 19714268,
+      "sizeKb": 19252.2,
+      "nodesCount": 104,
+      "meshesCount": 58,
+      "texturesCount": 1
+    },
+    "/models/real/cpu.glb": {
+      "fileName": "cpu.glb",
+      "url": "/models/real/cpu.glb",
+      "originalSizeBytes": 4040864,
+      "optimizedSizeBytes": 3643308,
+      "sizeKb": 3557.9,
+      "nodesCount": 5,
+      "meshesCount": 1,
+      "texturesCount": 3
+    },
+    "/models/real/cpu_cooler.glb": {
+      "fileName": "cpu_cooler.glb",
+      "url": "/models/real/cpu_cooler.glb",
+      "originalSizeBytes": 4581116,
+      "optimizedSizeBytes": 1040272,
+      "sizeKb": 1015.9,
+      "nodesCount": 6,
+      "meshesCount": 2,
+      "texturesCount": 6
+    },
+    "/models/real/custom_gaming_pc_fbx_file.glb": {
+      "fileName": "custom_gaming_pc_fbx_file.glb",
+      "url": "/models/real/custom_gaming_pc_fbx_file.glb",
+      "originalSizeBytes": 70242396,
+      "optimizedSizeBytes": 64624432,
+      "sizeKb": 63109.8,
+      "nodesCount": 807,
+      "meshesCount": 427,
+      "texturesCount": 16
+    },
+    "/models/real/dc_fan_12x12cm_-_quat_tan_nhiet_12x12cm.glb": {
+      "fileName": "dc_fan_12x12cm_-_quat_tan_nhiet_12x12cm.glb",
+      "url": "/models/real/dc_fan_12x12cm_-_quat_tan_nhiet_12x12cm.glb",
+      "originalSizeBytes": 1256712,
+      "optimizedSizeBytes": 1256712,
+      "sizeKb": 1227.3,
+      "nodesCount": 3,
+      "meshesCount": 1,
+      "texturesCount": 0
+    },
+    "/models/real/dream_computer_setup.glb": {
+      "fileName": "dream_computer_setup.glb",
+      "url": "/models/real/dream_computer_setup.glb",
+      "originalSizeBytes": 23779408,
+      "optimizedSizeBytes": 12696800,
+      "sizeKb": 12399.2,
+      "nodesCount": 2249,
+      "meshesCount": 1110,
+      "texturesCount": 24
+    },
+    "/models/real/fractal_design._meshify_c__-__pc_case.glb": {
+      "fileName": "fractal_design._meshify_c__-__pc_case.glb",
+      "url": "/models/real/fractal_design._meshify_c__-__pc_case.glb",
+      "originalSizeBytes": 12259856,
+      "optimizedSizeBytes": 12259856,
+      "sizeKb": 11972.5,
+      "nodesCount": 136,
+      "meshesCount": 67,
+      "texturesCount": 0
+    },
+    "/models/real/gaming_desktop_pc.glb": {
+      "fileName": "gaming_desktop_pc.glb",
+      "url": "/models/real/gaming_desktop_pc.glb",
+      "originalSizeBytes": 13111576,
+      "optimizedSizeBytes": 7112280,
+      "sizeKb": 6945.6,
+      "nodesCount": 1514,
+      "meshesCount": 685,
+      "texturesCount": 51
+    },
+    "/models/real/gold_graphics_card.glb": {
+      "fileName": "gold_graphics_card.glb",
+      "url": "/models/real/gold_graphics_card.glb",
+      "originalSizeBytes": 32186200,
+      "optimizedSizeBytes": 3357576,
+      "sizeKb": 3278.9,
+      "nodesCount": 38,
+      "meshesCount": 23,
+      "texturesCount": 17
+    },
+    "/models/real/hyper_212_spectrum.glb": {
+      "fileName": "hyper_212_spectrum.glb",
+      "url": "/models/real/hyper_212_spectrum.glb",
+      "originalSizeBytes": 5697484,
+      "optimizedSizeBytes": 2626524,
+      "sizeKb": 2565.0,
+      "nodesCount": 7,
+      "meshesCount": 5,
+      "texturesCount": 15
+    },
+    "/models/real/intel_core_i9_12900k.glb": {
+      "fileName": "intel_core_i9_12900k.glb",
+      "url": "/models/real/intel_core_i9_12900k.glb",
+      "originalSizeBytes": 19848752,
+      "optimizedSizeBytes": 969396,
+      "sizeKb": 946.7,
+      "nodesCount": 9,
+      "meshesCount": 3,
+      "texturesCount": 6
+    },
+    "/models/real/intel_processor_core_i5-661.glb": {
+      "fileName": "intel_processor_core_i5-661.glb",
+      "url": "/models/real/intel_processor_core_i5-661.glb",
+      "originalSizeBytes": 3629324,
+      "optimizedSizeBytes": 3629324,
+      "sizeKb": 3544.3,
+      "nodesCount": 20,
+      "meshesCount": 18,
+      "texturesCount": 3
+    },
+    "/models/real/lain_li_pc_case.glb": {
+      "fileName": "lain_li_pc_case.glb",
+      "url": "/models/real/lain_li_pc_case.glb",
+      "originalSizeBytes": 35413288,
+      "optimizedSizeBytes": 1980756,
+      "sizeKb": 1934.3,
+      "nodesCount": 120,
+      "meshesCount": 57,
+      "texturesCount": 18
+    },
+    "/models/real/liquid-cooler.glb": {
+      "fileName": "liquid-cooler.glb",
+      "url": "/models/real/liquid-cooler.glb",
+      "originalSizeBytes": 404600,
+      "optimizedSizeBytes": 391516,
+      "sizeKb": 382.3,
+      "nodesCount": 11,
+      "meshesCount": 5,
+      "texturesCount": 1
+    },
+    "/models/real/m1000_inspired_by_corsair_hx1000_free.glb": {
+      "fileName": "m1000_inspired_by_corsair_hx1000_free.glb",
+      "url": "/models/real/m1000_inspired_by_corsair_hx1000_free.glb",
+      "originalSizeBytes": 6686588,
+      "optimizedSizeBytes": 1735224,
+      "sizeKb": 1694.6,
+      "nodesCount": 4,
+      "meshesCount": 2,
+      "texturesCount": 6
+    },
+    "/models/real/motherboard__components.glb": {
+      "fileName": "motherboard__components.glb",
+      "url": "/models/real/motherboard__components.glb",
+      "originalSizeBytes": 15884960,
+      "optimizedSizeBytes": 5805084,
+      "sizeKb": 5669.0,
+      "nodesCount": 1443,
+      "meshesCount": 720,
+      "texturesCount": 18
+    },
+    "/models/real/msi_b450_tomahawk_max.glb": {
+      "fileName": "msi_b450_tomahawk_max.glb",
+      "url": "/models/real/msi_b450_tomahawk_max.glb",
+      "originalSizeBytes": 10319912,
+      "optimizedSizeBytes": 1415364,
+      "sizeKb": 1382.2,
+      "nodesCount": 16,
+      "meshesCount": 12,
+      "texturesCount": 2
+    },
+    "/models/real/msi_b550_gaming_plus.glb": {
+      "fileName": "msi_b550_gaming_plus.glb",
+      "url": "/models/real/msi_b550_gaming_plus.glb",
+      "originalSizeBytes": 2006104,
+      "optimizedSizeBytes": 1445328,
+      "sizeKb": 1411.5,
+      "nodesCount": 208,
+      "meshesCount": 118,
+      "texturesCount": 3
+    },
+    "/models/real/msi_geforce_rtx_5070_ventus_3x_oc.glb": {
+      "fileName": "msi_geforce_rtx_5070_ventus_3x_oc.glb",
+      "url": "/models/real/msi_geforce_rtx_5070_ventus_3x_oc.glb",
+      "originalSizeBytes": 1327060,
+      "optimizedSizeBytes": 241736,
+      "sizeKb": 236.1,
+      "nodesCount": 5,
+      "meshesCount": 1,
+      "texturesCount": 3
+    },
+    "/models/real/nzxt_type_pc_case_fully_functional_and__free.glb": {
+      "fileName": "nzxt_type_pc_case_fully_functional_and__free.glb",
+      "url": "/models/real/nzxt_type_pc_case_fully_functional_and__free.glb",
+      "originalSizeBytes": 9340740,
+      "optimizedSizeBytes": 749736,
+      "sizeKb": 732.2,
+      "nodesCount": 6,
+      "meshesCount": 4,
+      "texturesCount": 13
+    },
+    "/models/real/old_intel_core_i7-4820k_lga2011.glb": {
+      "fileName": "old_intel_core_i7-4820k_lga2011.glb",
+      "url": "/models/real/old_intel_core_i7-4820k_lga2011.glb",
+      "originalSizeBytes": 13968968,
+      "optimizedSizeBytes": 13968968,
+      "sizeKb": 13641.6,
+      "nodesCount": 13,
+      "meshesCount": 11,
+      "texturesCount": 1
+    },
+    "/models/real/old_intel_core_i7-860_lga1156.glb": {
+      "fileName": "old_intel_core_i7-860_lga1156.glb",
+      "url": "/models/real/old_intel_core_i7-860_lga1156.glb",
+      "originalSizeBytes": 9805220,
+      "optimizedSizeBytes": 9805220,
+      "sizeKb": 9575.4,
+      "nodesCount": 11,
+      "meshesCount": 9,
+      "texturesCount": 1
+    },
+    "/models/real/old_intel_pentium_4_pga478.glb": {
+      "fileName": "old_intel_pentium_4_pga478.glb",
+      "url": "/models/real/old_intel_pentium_4_pga478.glb",
+      "originalSizeBytes": 1319272,
+      "optimizedSizeBytes": 1319272,
+      "sizeKb": 1288.4,
+      "nodesCount": 7,
+      "meshesCount": 5,
+      "texturesCount": 1
+    },
+    "/models/real/old_intel_xeon_e7-4870_lga1567.glb": {
+      "fileName": "old_intel_xeon_e7-4870_lga1567.glb",
+      "url": "/models/real/old_intel_xeon_e7-4870_lga1567.glb",
+      "originalSizeBytes": 11515168,
+      "optimizedSizeBytes": 11515168,
+      "sizeKb": 11245.3,
+      "nodesCount": 9,
+      "meshesCount": 5,
+      "texturesCount": 1
+    },
+    "/models/real/old_intel_xeon_silver_4114_lga3647.glb": {
+      "fileName": "old_intel_xeon_silver_4114_lga3647.glb",
+      "url": "/models/real/old_intel_xeon_silver_4114_lga3647.glb",
+      "originalSizeBytes": 22381896,
+      "optimizedSizeBytes": 22381896,
+      "sizeKb": 21857.3,
+      "nodesCount": 21,
+      "meshesCount": 13,
+      "texturesCount": 1
+    },
+    "/models/real/pc_cooler.glb": {
+      "fileName": "pc_cooler.glb",
+      "url": "/models/real/pc_cooler.glb",
+      "originalSizeBytes": 146288,
+      "optimizedSizeBytes": 146288,
+      "sizeKb": 142.9,
+      "nodesCount": 14,
+      "meshesCount": 6,
+      "texturesCount": 1
+    },
+    "/models/real/pc_cooler_2.glb": {
+      "fileName": "pc_cooler_2.glb",
+      "url": "/models/real/pc_cooler_2.glb",
+      "originalSizeBytes": 19569840,
+      "optimizedSizeBytes": 6964048,
+      "sizeKb": 6800.8,
+      "nodesCount": 13,
+      "meshesCount": 6,
+      "texturesCount": 12
+    },
+    "/models/real/radeon_xvii_-_non_existing_fanmade_gpu_model.glb": {
+      "fileName": "radeon_xvii_-_non_existing_fanmade_gpu_model.glb",
+      "url": "/models/real/radeon_xvii_-_non_existing_fanmade_gpu_model.glb",
+      "originalSizeBytes": 27937092,
+      "optimizedSizeBytes": 9065864,
+      "sizeKb": 8853.4,
+      "nodesCount": 74,
+      "meshesCount": 35,
+      "texturesCount": 30
+    },
+    "/models/real/ram_crucial_ddr4_16gb.glb": {
+      "fileName": "ram_crucial_ddr4_16gb.glb",
+      "url": "/models/real/ram_crucial_ddr4_16gb.glb",
+      "originalSizeBytes": 3930992,
+      "optimizedSizeBytes": 279112,
+      "sizeKb": 272.6,
+      "nodesCount": 5,
+      "meshesCount": 1,
+      "texturesCount": 3
+    },
+    "/models/real/ram_g-radient_totally_not_tridentz.glb": {
+      "fileName": "ram_g-radient_totally_not_tridentz.glb",
+      "url": "/models/real/ram_g-radient_totally_not_tridentz.glb",
+      "originalSizeBytes": 3828340,
+      "optimizedSizeBytes": 376352,
+      "sizeKb": 367.5,
+      "nodesCount": 5,
+      "meshesCount": 1,
+      "texturesCount": 4
+    },
+    "/models/real/rx_480_gpu.glb": {
+      "fileName": "rx_480_gpu.glb",
+      "url": "/models/real/rx_480_gpu.glb",
+      "originalSizeBytes": 28802332,
+      "optimizedSizeBytes": 3108020,
+      "sizeKb": 3035.2,
+      "nodesCount": 9,
+      "meshesCount": 7,
+      "texturesCount": 21
+    },
+    "/models/real/ssd_kit_-_samsung.glb": {
+      "fileName": "ssd_kit_-_samsung.glb",
+      "url": "/models/real/ssd_kit_-_samsung.glb",
+      "originalSizeBytes": 407576,
+      "optimizedSizeBytes": 122036,
+      "sizeKb": 119.2,
+      "nodesCount": 9,
+      "meshesCount": 4,
+      "texturesCount": 4
+    },
+    "/models/real/storage_ssd_hdd_m.2.glb": {
+      "fileName": "storage_ssd_hdd_m.2.glb",
+      "url": "/models/real/storage_ssd_hdd_m.2.glb",
+      "originalSizeBytes": 6991836,
+      "optimizedSizeBytes": 6049456,
+      "sizeKb": 5907.7,
+      "nodesCount": 24,
+      "meshesCount": 17,
+      "texturesCount": 7
+    },
+    "/models/real/wd_green_1tb_hard_disk_hdd.glb": {
+      "fileName": "wd_green_1tb_hard_disk_hdd.glb",
+      "url": "/models/real/wd_green_1tb_hard_disk_hdd.glb",
+      "originalSizeBytes": 7477944,
+      "optimizedSizeBytes": 7429992,
+      "sizeKb": 7255.9,
+      "nodesCount": 71,
+      "meshesCount": 39,
+      "texturesCount": 2
+    },
+    "/models/real/x570_prime_motherboard_hq_pbr.glb": {
+      "fileName": "x570_prime_motherboard_hq_pbr.glb",
+      "url": "/models/real/x570_prime_motherboard_hq_pbr.glb",
+      "originalSizeBytes": 10183796,
+      "optimizedSizeBytes": 3124216,
+      "sizeKb": 3051.0,
+      "nodesCount": 9,
+      "meshesCount": 3,
+      "texturesCount": 10
+    },
+    "/models/real/xpg_d41_dual_kit_ram.glb": {
+      "fileName": "xpg_d41_dual_kit_ram.glb",
+      "url": "/models/real/xpg_d41_dual_kit_ram.glb",
+      "originalSizeBytes": 2394752,
+      "optimizedSizeBytes": 277964,
+      "sizeKb": 271.4,
+      "nodesCount": 13,
+      "meshesCount": 8,
+      "texturesCount": 2
+    },
+    "/models/real/buildcores/atx_ghost_mobo.glb": {
+      "fileName": "atx_ghost_mobo.glb",
+      "url": "/models/real/buildcores/atx_ghost_mobo.glb",
+      "originalSizeBytes": 3876888,
+      "optimizedSizeBytes": 3876888,
+      "sizeKb": 3786.0,
+      "nodesCount": 25,
+      "meshesCount": 12,
+      "texturesCount": 0
+    },
+    "/models/real/buildcores/atx_ghost_psu.glb": {
+      "fileName": "atx_ghost_psu.glb",
+      "url": "/models/real/buildcores/atx_ghost_psu.glb",
+      "originalSizeBytes": 181728,
+      "optimizedSizeBytes": 181728,
+      "sizeKb": 177.5,
+      "nodesCount": 21,
+      "meshesCount": 10,
+      "texturesCount": 0
+    },
+    "/models/real/buildcores/ghost_120_fan.glb": {
+      "fileName": "ghost_120_fan.glb",
+      "url": "/models/real/buildcores/ghost_120_fan.glb",
+      "originalSizeBytes": 32748,
+      "optimizedSizeBytes": 32748,
+      "sizeKb": 32.0,
+      "nodesCount": 5,
+      "meshesCount": 2,
+      "texturesCount": 0
+    },
+    "/models/real/buildcores/ghost_140_fan.glb": {
+      "fileName": "ghost_140_fan.glb",
+      "url": "/models/real/buildcores/ghost_140_fan.glb",
+      "originalSizeBytes": 31596,
+      "optimizedSizeBytes": 31596,
+      "sizeKb": 30.9,
+      "nodesCount": 4,
+      "meshesCount": 1,
+      "texturesCount": 0
+    },
+    "/models/real/buildcores/ghost_cpu_block.glb": {
+      "fileName": "ghost_cpu_block.glb",
+      "url": "/models/real/buildcores/ghost_cpu_block.glb",
+      "originalSizeBytes": 3064196,
+      "optimizedSizeBytes": 1821700,
+      "sizeKb": 1779.0,
+      "nodesCount": 10,
+      "meshesCount": 7,
+      "texturesCount": 1
+    },
+    "/models/real/buildcores/ghost_ddr5.glb": {
+      "fileName": "ghost_ddr5.glb",
+      "url": "/models/real/buildcores/ghost_ddr5.glb",
+      "originalSizeBytes": 97248,
+      "optimizedSizeBytes": 97248,
+      "sizeKb": 95.0,
+      "nodesCount": 5,
+      "meshesCount": 2,
+      "texturesCount": 0
+    },
+    "/models/real/buildcores/ghost_radiator_120.glb": {
+      "fileName": "ghost_radiator_120.glb",
+      "url": "/models/real/buildcores/ghost_radiator_120.glb",
+      "originalSizeBytes": 2954436,
+      "optimizedSizeBytes": 1756128,
+      "sizeKb": 1715.0,
+      "nodesCount": 12,
+      "meshesCount": 7,
+      "texturesCount": 1
+    },
+    "/models/real/buildcores/ghost_radiator_140.glb": {
+      "fileName": "ghost_radiator_140.glb",
+      "url": "/models/real/buildcores/ghost_radiator_140.glb",
+      "originalSizeBytes": 2954492,
+      "optimizedSizeBytes": 1756184,
+      "sizeKb": 1715.0,
+      "nodesCount": 12,
+      "meshesCount": 7,
+      "texturesCount": 1
+    },
+    "/models/real/buildcores/ghost_radiator_240.glb": {
+      "fileName": "ghost_radiator_240.glb",
+      "url": "/models/real/buildcores/ghost_radiator_240.glb",
+      "originalSizeBytes": 2954440,
+      "optimizedSizeBytes": 1756132,
+      "sizeKb": 1715.0,
+      "nodesCount": 12,
+      "meshesCount": 7,
+      "texturesCount": 1
+    },
+    "/models/real/buildcores/ghost_radiator_280.glb": {
+      "fileName": "ghost_radiator_280.glb",
+      "url": "/models/real/buildcores/ghost_radiator_280.glb",
+      "originalSizeBytes": 2954488,
+      "optimizedSizeBytes": 1756180,
+      "sizeKb": 1715.0,
+      "nodesCount": 12,
+      "meshesCount": 7,
+      "texturesCount": 1
+    },
+    "/models/real/buildcores/ghost_radiator_360.glb": {
+      "fileName": "ghost_radiator_360.glb",
+      "url": "/models/real/buildcores/ghost_radiator_360.glb",
+      "originalSizeBytes": 2954364,
+      "optimizedSizeBytes": 1756056,
+      "sizeKb": 1714.9,
+      "nodesCount": 12,
+      "meshesCount": 7,
+      "texturesCount": 1
+    },
+    "/models/real/buildcores/ghost_radiator_420.glb": {
+      "fileName": "ghost_radiator_420.glb",
+      "url": "/models/real/buildcores/ghost_radiator_420.glb",
+      "originalSizeBytes": 2954492,
+      "optimizedSizeBytes": 1756184,
+      "sizeKb": 1715.0,
+      "nodesCount": 12,
+      "meshesCount": 7,
+      "texturesCount": 1
+    },
+    "/models/real/buildcores/two_slot_ghost_gpu.glb": {
+      "fileName": "two_slot_ghost_gpu.glb",
+      "url": "/models/real/buildcores/two_slot_ghost_gpu.glb",
+      "originalSizeBytes": 525904,
+      "optimizedSizeBytes": 525904,
+      "sizeKb": 513.6,
+      "nodesCount": 15,
+      "meshesCount": 6,
+      "texturesCount": 0
+    }
+  },
+  "summary": {
+    "totalOriginalMb": 505.86,
+    "totalOptimizedMb": 273.62,
+    "totalSavedMb": 232.25
+  }
+}

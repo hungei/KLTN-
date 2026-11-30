@@ -24,6 +24,8 @@ import {
 } from 'lucide-react'
 
 import HotspotPins from './HotspotPins.jsx'
+import DreamGamingSetup3D from './DreamGamingSetup3D.jsx'
+import { useProgressivePartStreamer } from '../../utils/modelStreamLoader.js'
 
 
 import CaseModel from './CaseModel.jsx'
@@ -191,6 +193,41 @@ const CAMERA_PRESETS = [
     target: [-0.4, 0, 0],
     desc: 'Mặt sau case: cổng I/O, khe PCIe & nguồn'
   }
+]
+
+const DREAM_SETUP_CAMERA_PRESETS = [
+  {
+    id: 'dream_overview',
+    name: 'Góc Gaming Toàn Cảnh',
+    icon: Camera,
+    pos: [-0.25, 0.72, 5.35],
+    target: [-0.15, -0.32, -0.15],
+    desc: 'Bao quát trọn bộ bàn Gaming, 2 màn hình, ghế, phím chuột và dàn PC'
+  },
+  {
+    id: 'dream_pov',
+    name: 'Góc Ngồi Chiến Game',
+    icon: Cpu,
+    pos: [-0.45, 0.22, 2.15],
+    target: [-0.45, -0.18, -0.58],
+    desc: 'Góc nhìn trực diện từ vị trí người ngồi trước 2 màn hình OLED & phím cơ'
+  },
+  {
+    id: 'dream_pc_closeup',
+    name: 'Cận Cảnh Dàn PC Trên Bàn',
+    icon: Zap,
+    pos: [1.55, 0.15, 2.45],
+    target: [1.95, -0.35, -0.12],
+    desc: 'Ngắm trọn thùng máy PC 3D với đầy đủ 8 linh kiện đặt trên mặt bàn'
+  },
+  {
+    id: 'dream_gear',
+    name: 'Cận Cảnh Phím Cơ & Gear',
+    icon: MemoryStick,
+    pos: [-0.35, -0.25, 1.55],
+    target: [-0.45, -1.15, 0.25],
+    desc: 'Cận cảnh bàn phím cơ Custom 75%, chuột Superlight, loa và tai nghe'
+  },
 ]
 
 export const INSPECTABLE_PARTS = [
@@ -475,7 +512,8 @@ function Scene({
   showGlass,
   verticalGpu,
   rgbThemeKey,
-  showAirflow,
+  readyParts,
+  isDreamSetup = false,
   selectedType,
   hiddenParts,
   explode,
@@ -493,6 +531,7 @@ function Scene({
   const coolerData = selections?.cpu_cooler
   const psuData = selections?.psu
   const storageData = selections?.storage
+  const isPartReady = (k) => !readyParts || readyParts.has(k)
 
   const board = getRealBoardSlots(mbData || {})
   const at = (x, y, z) => [MB_POSITION[0] + x, MB_POSITION[1] + y, MB_POSITION[2] + z]
@@ -523,17 +562,17 @@ function Scene({
   const ramSticks = [board.ram[1], board.ram[3]]
   const ramMid = [(ramSticks[0][0] + ramSticks[1][0]) / 2, ramSticks[0][1]]
 
-  const caseSpec = pickRealSpec('case', caseData)
-  const isFullBuildCase = caseSpec?.id === 'dream_setup_pc' || caseSpec?.id === 'custom_gaming_showcase' || caseSpec?.id === 'gaming_desktop_master'
+  // Trong chế độ Góc Gaming Dream Setup 3D, luôn dựng thùng máy lắp ghép 8 món thực tế đặt trên mặt bàn
+  const effectiveCaseData = isDreamSetup ? { name: 'Vỏ Case Gaming NZXT Flow Mid-Tower' } : caseData
+  const caseSpec = pickRealSpec('case', effectiveCaseData)
+  const isFullBuildCase = !isDreamSetup && (caseSpec?.id === 'dream_setup_pc' || caseSpec?.id === 'custom_gaming_showcase' || caseSpec?.id === 'gaming_desktop_master')
 
   return (
     <group>
-      {showAirflow && <AirflowVectors />}
-
       {/* ── Case shell (renders complete PC build when isFullBuildCase is true, or modular chassis) ── */}
       <PartShell {...shellProps('case')} dropVec={[0, 0, 0]} explode={0}>
         <CaseModel
-          data={caseData}
+          data={effectiveCaseData}
           caseColor={caseColor}
           showGlass={showGlass}
           rgbThemeKey={rgbThemeKey}
@@ -542,11 +581,11 @@ function Scene({
         />
       </PartShell>
 
-      {/* When a complete showcase PC (e.g. Dream Setup) is loaded, internal parts are already modeled */}
+      {/* When a complete showcase PC is loaded outside Dream Room, internal parts are already modeled */}
       {!isFullBuildCase && (
         <>
           {/* ── PSU ────────────────────────────────────────────── */}
-      {psuData ? (
+      {psuData && isPartReady('psu') ? (
         <PartShell {...shellProps('psu')} position={PSU_POS} dropVec={[0, 0.9, 0]}>
           <PsuModel data={psuData} onClick={pick('psu')} />
         </PartShell>
@@ -555,7 +594,7 @@ function Scene({
       )}
 
       {/* ── Motherboard ────────────────────────────────────── */}
-      {mbData ? (
+      {mbData && isPartReady('motherboard') ? (
         <PartShell {...shellProps('motherboard')} position={MB_POSITION}>
           <MainboardModel data={mbData} rgbThemeKey={rgbThemeKey} onClick={pick('motherboard')} />
         </PartShell>
@@ -570,7 +609,7 @@ function Scene({
       )}
 
       {/* ── CPU ────────────────────────────────────────────── */}
-      {cpuData ? (
+      {cpuData && isPartReady('cpu') ? (
         <PartShell {...shellProps('cpu')} position={at(board.cpu[0], board.cpu[1], 0.05)}>
           <CpuModel data={cpuData} onClick={pick('cpu')} />
         </PartShell>
@@ -579,7 +618,7 @@ function Scene({
       )}
 
       {/* ── CPU cooler ─────────────────────────────────────── */}
-      {coolerData ? (
+      {coolerData && isPartReady('cpu_cooler') ? (
         <PartShell {...shellProps('cpu_cooler')} position={at(board.cpu[0], board.cpu[1], 0.07)}>
           <CoolerModel data={coolerData} rgbThemeKey={rgbThemeKey} explode={explode} onClick={pick('cpu_cooler')} />
         </PartShell>
@@ -588,7 +627,7 @@ function Scene({
       )}
 
       {/* ── RAM ────────────────────────────────────────────── */}
-      {ramData ? (
+      {ramData && isPartReady('ram') ? (
         <PartShell {...shellProps('ram')} position={at(0, 0, 0.025)}>
           <RamModel data={ramData} slots={board.ram} rgbThemeKey={rgbThemeKey} onClick={pick('ram')} />
         </PartShell>
@@ -611,7 +650,7 @@ function Scene({
           ? [0.25, 0, 0.45]
           : [0, 0.35, 0.35]
 
-        return storageData ? (
+        return storageData && isPartReady('storage') ? (
           <PartShell
             {...shellProps('storage')}
             position={storagePos}
@@ -625,7 +664,7 @@ function Scene({
       })()}
 
       {/* ── GPU ────────────────────────────────────────────── */}
-      {gpuData ? (
+      {gpuData && isPartReady('gpu') ? (
         <PartShell {...shellProps('gpu')} position={gpuPos}>
           <GpuModel data={gpuData} isVertical={verticalGpu} rgbThemeKey={rgbThemeKey} onClick={pick('gpu')} />
         </PartShell>
@@ -721,9 +760,8 @@ export default function PC3DViewer({
   const [showGlass, setShowGlass] = useState(debugInit?.glass ?? true)
   const [verticalGpu, setVerticalGpu] = useState(debugInit?.vertical ?? false)
   const [autoRotate, setAutoRotate] = useState(false)
-  const [showAirflow, setShowAirflow] = useState(false)
-  const [rgbThemeKey, setRgbThemeKey] = useState('buildcores_neon')
-  const [showThemePicker, setShowThemePicker] = useState(false)
+  const [rgbThemeKey] = useState('cyberpunk')
+  const [isDreamSetup, setIsDreamSetup] = useState(activeBuildPreset === 'dream_pc')
   const [activePreset, setActivePreset] = useState(initPresetId)
   const [cameraTarget, setCameraTarget] = useState(
     debugInit?.camera
@@ -732,16 +770,8 @@ export default function PC3DViewer({
   )
   const [envKey, setEnvKey] = useState('buildcores')
   const [showHotspots, setShowHotspots] = useState(initHotspots)
-  const [showEnvPicker, setShowEnvPicker] = useState(false)
   const [showCameraMenu, setShowCameraMenu] = useState(false)
-  const [internalCaseColor, setInternalCaseColor] = useState('white')
-  const effectiveCaseColor = caseColorProp !== undefined ? caseColorProp : internalCaseColor
-
-  const handleCaseColorToggle = () => {
-    const next = effectiveCaseColor === 'white' ? 'black' : 'white'
-    if (caseColorProp === undefined) setInternalCaseColor(next)
-    onCaseColorChange?.(next)
-  }
+  const effectiveCaseColor = caseColorProp !== undefined ? caseColorProp : 'white'
 
   const [internalInspected, setInternalInspected] = useState(null)
   const inspectedPart = inspectedProp !== undefined ? inspectedProp : internalInspected
@@ -770,21 +800,22 @@ export default function PC3DViewer({
     onInspectedTypeChange?.(p)
   }, [inspectedProp, onInspectedTypeChange])
 
-  const currentTheme = RGB_THEMES[rgbThemeKey] || RGB_THEMES.solar_flare
+  const currentTheme = RGB_THEMES[rgbThemeKey] || RGB_THEMES.cyberpunk
   const currentEnv = ENV_PRESETS[envKey] || ENV_PRESETS.showroom
   const isLight = currentEnv.isLight ?? (envKey === 'showroom')
 
-  const currentPresetIndex = CAMERA_PRESETS.findIndex((p) => p.id === activePreset)
+  const activeCameraList = isDreamSetup ? DREAM_SETUP_CAMERA_PRESETS : CAMERA_PRESETS
+  const currentPresetIndex = activeCameraList.findIndex((p) => p.id === activePreset)
   const safePresetIndex = currentPresetIndex >= 0 ? currentPresetIndex : 0
 
   const handlePrevPreset = () => {
-    const nextIdx = (safePresetIndex - 1 + CAMERA_PRESETS.length) % CAMERA_PRESETS.length
-    handleSelectPreset(CAMERA_PRESETS[nextIdx])
+    const nextIdx = (safePresetIndex - 1 + activeCameraList.length) % activeCameraList.length
+    handleSelectPreset(activeCameraList[nextIdx])
   }
 
   const handleNextPreset = () => {
-    const nextIdx = (safePresetIndex + 1) % CAMERA_PRESETS.length
-    handleSelectPreset(CAMERA_PRESETS[nextIdx])
+    const nextIdx = (safePresetIndex + 1) % activeCameraList.length
+    handleSelectPreset(activeCameraList[nextIdx])
   }
 
   const visualSelections = {
@@ -795,13 +826,38 @@ export default function PC3DViewer({
     },
   }
   const hasCase = Boolean(selections?.case)
+  const { readyParts, progress: streamProgress } = useProgressivePartStreamer(visualSelections, true)
 
   const handleSelectPreset = useCallback((preset) => {
     setActivePreset(preset.id)
     setCameraTarget({ ...preset })
   }, [])
 
-  const resetCamera = () => handleSelectPreset(CAMERA_PRESETS[0])
+  const resetCamera = () => handleSelectPreset(activeCameraList[0])
+
+  useEffect(() => {
+    if (activeBuildPreset === 'dream_pc' && !isDreamSetup) {
+      setIsDreamSetup(true)
+      setInspectedPart(null)
+      handleSelectPreset(DREAM_SETUP_CAMERA_PRESETS[0])
+    } else if (activeBuildPreset && activeBuildPreset !== 'dream_pc' && isDreamSetup) {
+      setIsDreamSetup(false)
+      handleSelectPreset(CAMERA_PRESETS[0])
+    }
+  }, [activeBuildPreset])
+
+  const handleToggleDreamSetup = () => {
+    const next = !isDreamSetup
+    setIsDreamSetup(next)
+    setInspectedPart(null)
+    if (next) {
+      onApplyPreset?.('dream_pc')
+      handleSelectPreset(DREAM_SETUP_CAMERA_PRESETS[0])
+    } else {
+      onApplyPreset?.('flagship')
+      handleSelectPreset(CAMERA_PRESETS[0])
+    }
+  }
 
   const focusPart = useCallback((type) => {
     const ref = registry.current[type]
@@ -969,7 +1025,7 @@ export default function PC3DViewer({
       {/* ── Top HUD: Balanced & Symmetrical (Hidden during 360 Inspect) ──── */}
       {!inspectedPart && (
         <div className="pc3d-hud-top flex items-center justify-between pointer-events-none">
-          {/* Left: Studio Environment & Case Paint Toggle & Dream Setup */}
+          {/* Left: Studio Environment & Dream Gaming Setup 3D Transition */}
           <div className="flex items-center gap-1.5 pointer-events-auto">
             {/* Showroom Sáng vs Dark Studio Toggle */}
             <button
@@ -985,43 +1041,19 @@ export default function PC3DViewer({
               <span>{isLight ? 'Showroom Sáng' : 'Dark Studio'}</span>
             </button>
 
-            {/* Quick Case Color Swatch Toggle */}
+            {/* Dream Setup 3D Full Gaming Room Switcher */}
             <button
               type="button"
-              onClick={handleCaseColorToggle}
-              title="Đổi màu vỏ case Trắng tuyết / Đen"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all shadow-md ${
-                isLight
-                  ? 'bg-white/95 text-slate-800 border border-slate-200/80 hover:bg-slate-50'
-                  : 'bg-slate-950/85 text-slate-200 border border-white/10 hover:bg-slate-900'
-              }`}
-            >
-              <span
-                className="h-2.5 w-2.5 rounded-full border border-white/40"
-                style={{
-                  backgroundColor:
-                    effectiveCaseColor === 'white' ? '#ffffff' :
-                    effectiveCaseColor === 'titanium' ? '#475569' :
-                    effectiveCaseColor === 'blue' ? '#0284c7' :
-                    effectiveCaseColor === 'red' ? '#dc2626' : '#0f172a'
-                }}
-              />
-              <span>Case: {effectiveCaseColor === 'white' ? 'Trắng' : effectiveCaseColor === 'black' ? 'Đen' : effectiveCaseColor}</span>
-            </button>
-
-            {/* Dream Setup 3D Quick-Action Button */}
-            <button
-              type="button"
-              onClick={() => onApplyPreset?.('dream_pc')}
-              title="Kích hoạt ngay Siêu PC Dream Setup Custom Watercooling 3D"
+              onClick={handleToggleDreamSetup}
+              title="Chuyển cảnh sang Góc Gaming Dream Setup 3D hoàn chỉnh (Bàn ghế, 2 Màn hình, Phím Chuột, Loa, Tai nghe & Dàn PC)"
               className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black transition-all shadow-lg select-none cursor-pointer ${
-                activeBuildPreset === 'dream_pc'
+                isDreamSetup
                   ? 'bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 text-white ring-2 ring-purple-300 shadow-purple-500/50 scale-105'
                   : 'bg-gradient-to-r from-purple-950/90 to-indigo-950/90 text-purple-200 border border-purple-500/50 hover:border-purple-400 hover:scale-102 hover:shadow-purple-500/30'
               }`}
             >
               <Sparkles className="h-3.5 w-3.5 text-purple-300 animate-pulse" />
-              <span>Dream Setup 3D</span>
+              <span>{isDreamSetup ? 'Thoát Góc Gaming 3D' : 'Dream Setup 3D (Góc Gaming)'}</span>
             </button>
           </div>
 
@@ -1033,23 +1065,21 @@ export default function PC3DViewer({
               onClick={(e) => {
                 e.stopPropagation()
                 setShowCameraMenu((m) => !m)
-                setShowEnvPicker(false)
-                setShowThemePicker(false)
               }}
               title="Nhấn để đổi góc nhìn camera 3D"
               className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-white/15 backdrop-blur-xl shadow-lg transition-all text-xs font-bold text-white select-none cursor-pointer"
             >
               <Camera className="h-3 w-3 text-cyan-400" />
-              <span>{CAMERA_PRESETS[safePresetIndex]?.name}</span>
+              <span>{activeCameraList[safePresetIndex]?.name}</span>
               <ChevronDown className="h-3 w-3 text-slate-400" />
             </button>
 
             {showCameraMenu && (
               <div
                 onPointerDown={(e) => e.stopPropagation()}
-                className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-48 bg-slate-950/95 border border-white/15 rounded-2xl p-1.5 shadow-2xl backdrop-blur-2xl z-50 flex flex-col gap-0.5"
+                className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-52 bg-slate-950/95 border border-white/15 rounded-2xl p-1.5 shadow-2xl backdrop-blur-2xl z-50 flex flex-col gap-0.5"
               >
-                {CAMERA_PRESETS.map((p, idx) => (
+                {activeCameraList.map((p, idx) => (
                   <button
                     key={p.id}
                     type="button"
@@ -1154,7 +1184,7 @@ export default function PC3DViewer({
 
       {/* ── Bottom HUD: Symmetrical VinFast Carousel & Controls ── */}
       <div className="pc3d-hud-bottom flex items-center justify-between gap-1 sm:gap-2 pointer-events-none">
-        {/* Left: Hotspot & RGB Theme Toggles */}
+        {/* Left: Hotspot Toggle & Chunked Streaming Progress Indicator */}
         <div className="flex items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0">
           {/* Hotspots Toggle */}
           <button
@@ -1172,39 +1202,13 @@ export default function PC3DViewer({
             <span className="2xl:hidden">Điểm 3D</span>
           </button>
 
-          {/* RGB Palette Button */}
-          <div className="relative shrink-0">
-            <button
-              type="button"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => { e.stopPropagation(); setShowThemePicker((p) => !p); setShowInspectPicker(false) }}
-              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-full text-xs font-bold bg-slate-950/80 text-slate-200 border border-white/15 hover:bg-slate-900 transition-all shadow-lg whitespace-nowrap select-none"
-            >
-              <Palette className="h-3.5 w-3.5 text-cyan-400" />
-              <span className="hidden sm:inline">ARGB</span>
-              <span className="h-2.5 w-2.5 rounded-full border border-white/30 shrink-0" style={{ backgroundColor: currentTheme.primary }} />
-            </button>
-            {showThemePicker && (
-              <div
-                onPointerDown={(e) => e.stopPropagation()}
-                className="absolute bottom-full left-0 mb-2 w-48 bg-slate-950/95 border border-white/15 rounded-2xl p-2 shadow-2xl backdrop-blur-2xl z-50 flex flex-col gap-1"
-              >
-                {Object.entries(RGB_THEMES).map(([k, th]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); setRgbThemeKey(k); setShowThemePicker(false) }}
-                    className={`flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all ${
-                      rgbThemeKey === k ? 'bg-cyan-600 text-white font-bold' : 'text-slate-300 hover:bg-white/10'
-                    }`}
-                  >
-                    <span>{th.name}</span>
-                    <span className="h-3 w-3 rounded-full border border-white/20" style={{ backgroundColor: th.primary }} />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          {/* Progressive Part-by-Part Streaming Status Badge */}
+          {!streamProgress.isComplete && (
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/85 border border-cyan-500/40 text-[10px] font-bold text-cyan-300 shadow-lg whitespace-nowrap">
+              <span className="h-2 w-2 rounded-full bg-cyan-400 animate-ping" />
+              <span>Nạp từng bộ phận: {streamProgress.loadedCount}/{streamProgress.totalCount} ({streamProgress.currentPartLabel})</span>
+            </div>
+          )}
         </div>
 
         {/* Center: VinFast Carousel Angle Switcher (< • • • • • • >) */}
@@ -1218,12 +1222,12 @@ export default function PC3DViewer({
             <ChevronLeft className="h-3.5 w-3.5" />
           </button>
 
-          <span className="text-[10px] sm:text-xs font-bold text-slate-200 px-1 truncate max-w-[70px] sm:max-w-none">
-            {CAMERA_PRESETS[safePresetIndex]?.name}
+          <span className="text-[10px] sm:text-xs font-bold text-slate-200 px-1 truncate max-w-[110px] sm:max-w-none">
+            {activeCameraList[safePresetIndex]?.name}
           </span>
 
           <div className="hidden lg:flex items-center gap-1 px-0.5">
-            {CAMERA_PRESETS.map((p, idx) => (
+            {activeCameraList.map((p, idx) => (
               <span
                 key={p.id}
                 onClick={() => handleSelectPreset(p)}
@@ -1245,9 +1249,8 @@ export default function PC3DViewer({
           </button>
         </div>
 
-        {/* Right: Explode Slider & Airflow Toggle */}
+        {/* Right: Explode Slider (Đã bỏ Bảng màu & Luồng khí) */}
         <div className="flex items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0">
-          {/* Explode Slider */}
           <div className="flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 rounded-full text-xs font-bold bg-slate-950/80 text-slate-200 border border-white/15 shadow-lg shrink-0 whitespace-nowrap select-none">
             <Move3d className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
             <span className="hidden 2xl:inline text-[11px]">Bóc tách:</span>
@@ -1265,21 +1268,6 @@ export default function PC3DViewer({
               {Math.round(explode * 100)}%
             </span>
           </div>
-
-          {/* Airflow Simulation Toggle */}
-          <button
-            type="button"
-            onClick={() => setShowAirflow((a) => !a)}
-            title="Mô phỏng luồng gió tản nhiệt khí động học"
-            className={`flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-full text-xs font-bold transition-all shadow-lg shrink-0 whitespace-nowrap select-none ${
-              showAirflow
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 ring-1 ring-amber-400/30'
-                : 'bg-slate-950/80 text-slate-300 border border-white/15 hover:bg-slate-900'
-            }`}
-          >
-            <Wind className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-            <span className="text-[10px] sm:text-xs">Luồng Khí</span>
-          </button>
         </div>
       </div>
 
@@ -1346,6 +1334,27 @@ export default function PC3DViewer({
 
           {inspectedPart ? (
             <InspectStudio partKey={inspectedPart} selections={visualSelections} rgbThemeKey={rgbThemeKey} />
+          ) : isDreamSetup ? (
+            <DreamGamingSetup3D>
+              <Scene
+                selections={visualSelections}
+                caseColor={effectiveCaseColor}
+                hasCase={hasCase}
+                showGlass={showGlass}
+                verticalGpu={verticalGpu}
+                rgbThemeKey={rgbThemeKey}
+                readyParts={readyParts}
+                isDreamSetup={true}
+                selectedType={selectedType}
+                hiddenParts={hiddenParts}
+                explode={explode}
+                xray={xray}
+                registry={registry}
+                onSelect={onSelectPart}
+                onChangePart={onPartClick}
+                onFocus={focusPart}
+              />
+            </DreamGamingSetup3D>
           ) : (
             <>
               <Scene
@@ -1355,7 +1364,8 @@ export default function PC3DViewer({
                 showGlass={showGlass}
                 verticalGpu={verticalGpu}
                 rgbThemeKey={rgbThemeKey}
-                showAirflow={showAirflow}
+                readyParts={readyParts}
+                isDreamSetup={false}
                 selectedType={selectedType}
                 hiddenParts={hiddenParts}
                 explode={explode}

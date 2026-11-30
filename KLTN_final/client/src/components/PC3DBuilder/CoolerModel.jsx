@@ -147,7 +147,9 @@ function RealCorsairH150iAIO({
     }
     radClone.traverse((o) => {
       if (!o.isMesh || !o.material) return
-      o.castShadow = true
+      if (o.geometry && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere()
+      const r = o.geometry?.boundingSphere?.radius ?? 1
+      o.castShadow = r > 0.12
       o.receiveShadow = true
       const m = o.material.clone()
       // Allow dark or white colorway while preserving Corsair hub logo decals (CRSR.D-e6f23eef)

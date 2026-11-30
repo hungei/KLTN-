@@ -8,6 +8,9 @@
  *   1 world unit ≈ 203 mm (an ATX board 305 mm tall = 1.48 units)
  */
 import { MB_DIMS } from './pc3dConfig.js'
+import products3dCatalog from './products3dCatalog.json'
+
+export { products3dCatalog }
 
 const BASE = '/models/real/'
 const BC_BASE = '/models/real/buildcores/'
@@ -444,6 +447,34 @@ export function pickRealSpec(type, product, opts = {}) {
   if (!product) return null
   const custom = customSpec(type, product)
   if (custom) return custom
+
+  // 1. Tra cứu trực tiếp 1-1 từ file dữ liệu sản phẩm 3D riêng (products3dCatalog.json)
+  const mapped3d =
+    product?.model3d ||
+    products3dCatalog?.productIdTo3dModelMap?.[String(product?.id)] ||
+    products3dCatalog?.skuTo3dModelMap?.[String(product?.sku)]
+  const mk = mapped3d?.modelKey
+
+  if (mk) {
+    if (type === 'case' && CASES[mk]) return CASES[mk]
+    if (type === 'motherboard' && MOTHERBOARDS[mk]) {
+      const mb = MOTHERBOARDS[mk]
+      return { ...mb, label: product?.name || mb.label }
+    }
+    if (type === 'cpu' && CPUS[mk]) return CPUS[mk]
+    if (type === 'cpu_cooler') {
+      if (mk === 'corsairH150i') return null // Để CoolerModel.jsx dựng cụm Bơm + Két 360mm tách rời từ corsair_h150i_elitie_cpu_liquid_cooler.glb
+      if (COOLERS[mk]) return COOLERS[mk]
+    }
+    if (type === 'ram' && RAMS[mk]) return RAMS[mk]
+    if (type === 'gpu' && GPUS[mk]) return GPUS[mk]
+    if (type === 'psu' && PSUS[mk]) return PSUS[mk]
+    if (type === 'storage') {
+      if (SSDS[mk]) return SSDS[mk]
+      if (HDDS[mk]) return HDDS[mk]
+    }
+  }
+
   const h = haystack(product)
 
   switch (type) {
@@ -463,6 +494,10 @@ export function pickRealSpec(type, product, opts = {}) {
       }
       if (/b450|tomahawk/.test(h)) {
         const mb = MOTHERBOARDS.msi_b450
+        return { ...mb, label: product?.name || mb.label }
+      }
+      if (/maximus|pro ultra|components/.test(h)) {
+        const mb = MOTHERBOARDS.pro_components
         return { ...mb, label: product?.name || mb.label }
       }
       if (/buildcores|cad|ghost/.test(h)) {
