@@ -19,16 +19,19 @@ function SelectionBox({ target, color = '#22d3ee' }) {
 
   useEffect(() => {
     if (!target?.current) return
-    const timer = setTimeout(() => {
+    const measure = () => {
       if (!target.current) return
-      const targetObj = target.current.children[0]
-      if (!targetObj) return
-      const box = new THREE.Box3().setFromObject(targetObj)
+      const box = new THREE.Box3().setFromObject(target.current)
       if (!box.isEmpty()) {
         const size = new THREE.Vector3()
         const center = new THREE.Vector3()
+        const worldScale = new THREE.Vector3(1, 1, 1)
         box.getSize(size)
         box.getCenter(center)
+        target.current.getWorldScale(worldScale)
+        if (worldScale.x > 0 && worldScale.y > 0 && worldScale.z > 0) {
+          size.divide(worldScale)
+        }
         target.current.worldToLocal(center)
         boxRef.current = { size, center }
         if (lines.current) {
@@ -37,8 +40,13 @@ function SelectionBox({ target, color = '#22d3ee' }) {
           lines.current.scale.set(size.x + 0.03, size.y + 0.03, size.z + 0.03)
         }
       }
-    }, 40)
-    return () => clearTimeout(timer)
+    }
+    const t1 = setTimeout(measure, 40)
+    const t2 = setTimeout(measure, 240)
+    return () => {
+      clearTimeout(t1)
+      clearTimeout(t2)
+    }
   }, [target])
 
   useFrame(({ clock }) => {
@@ -69,6 +77,7 @@ export default function PartShell({
 }) {
   const outer = useRef()
   const inner = useRef()
+  const contentRef = useRef()
   const drop = useRef(1)
   const exp = useRef(0)
 
@@ -86,15 +95,18 @@ export default function PartShell({
 
   useFrame((_, dt) => {
     if (!inner.current) return
-    const k = 1 - Math.exp(-8 * Math.min(dt, 0.05))
-    drop.current += (0 - drop.current) * k
-    exp.current += (explode - exp.current) * k
+    const dropDiff = Math.abs(drop.current)
+    const expDiff = Math.abs(explode - exp.current)
+    if (dropDiff < 0.001 && expDiff < 0.001) return
 
-    const d = Math.abs(drop.current) < 0.002 ? 0 : drop.current
+    const k = 1 - Math.exp(-8 * Math.min(dt, 0.05))
+    drop.current = dropDiff < 0.0015 ? 0 : drop.current + (0 - drop.current) * k
+    exp.current = expDiff < 0.0015 ? explode : exp.current + (explode - exp.current) * k
+
     inner.current.position.set(
-      explodeVec[0] * exp.current + dropVec[0] * d,
-      explodeVec[1] * exp.current + dropVec[1] * d,
-      explodeVec[2] * exp.current + dropVec[2] * d
+      explodeVec[0] * exp.current + dropVec[0] * drop.current,
+      explodeVec[1] * exp.current + dropVec[1] * drop.current,
+      explodeVec[2] * exp.current + dropVec[2] * drop.current
     )
   })
 
@@ -110,11 +122,13 @@ export default function PartShell({
       }}
     >
       <group ref={inner}>
-        <PartStateContext.Provider value={{ selected, xray }}>
-          {children}
-        </PartStateContext.Provider>
+        <group ref={contentRef}>
+          <PartStateContext.Provider value={{ selected, xray }}>
+            {children}
+          </PartStateContext.Provider>
+        </group>
+        {selected && type !== 'case' && <SelectionBox target={contentRef} />}
       </group>
-      {selected && type !== 'case' && <SelectionBox target={outer} />}
     </group>
   )
 }

@@ -1,233 +1,145 @@
 /**
  * DreamGamingSetup3D.jsx
  * ----------------------
- * Không gian Góc Gaming 3D Hoàn Chỉnh (Dream Setup 3D Battlestation)
+ * Không gian Phòng Gaming 3D Hoàn Thiện Chân Thực (PC Building Simulator 2 & My Dream Setup Edition)
  *
- * Khi người dùng bấm nút "Dream Setup 3D", toàn bộ khung cảnh chuyển sang
- * một góc Gaming 3D đầy đủ gồm:
- * 1. Bàn Gaming Carbon Fiber chữ Z có viền LED RGB, khay đi dây và thảm sàn góc Gaming.
- * 2. Trọn bộ Thùng máy PC 3D (chứa đúng 8 linh kiện 3D khách đang chọn!) đặt bên phải mặt bàn,
- *    xoay góc 18° hướng về người ngồi để khoe trọn nội thất linh kiện bên trong.
- * 3. Cụm Màn hình Gaming 3D Kép:
- *    - Màn hình chính 34-inch Ultrawide Curved OLED (hiển thị Dashboard Cyberpunk 3D sống động + Ambilight)
- *    - Màn hình phụ 27-inch xoay dọc 90° bên trái (hiển thị System Telemetry, Discord & FPS Graph)
- *    - Tay nâng màn hình đôi (Dual Monitor Arm) & Đèn treo màn hình (Monitor Lightbar).
- * 4. Bàn phím cơ Custom 75% Aluminum 3D (có keycaps phân màu & núm xoay CNC) +
- *    Chuột Gaming Wireless Superlight 3D + Lót chuột XXL viền LED RGB.
- * 5. Cặp Loa Studio Bookshelf 3D hai bên + Tai nghe Gaming treo trên Giá đỡ RGB + Micro thu âm Boom Arm.
- * 6. Ghế Gaming Công thái học 3D (Ergonomic Gaming Chair) đặt phía trước bàn.
- * 7. Vách tường Acoustic Slat Wall phía sau + Đèn lục giác Nanoleaf 3D + Bảng Pegboard treo Tay cầm Gamepad.
+ * Kết hợp trực tiếp:
+ * 1. Trọn bộ Thùng máy PC 3D chuẩn của hệ thống ({children} — chứa đầy đủ 8 linh kiện 3D
+ *    khách hàng đang chọn và lắp ráp) đặt bên phải mặt bàn Gaming, xoay góc nghiêng -20°
+ *    khoe trọn mặt kính cường lực và nội thất phần cứng bên trong theo đúng tỉ lệ thực tế (45cm).
+ * 2. Bộ 6 mô hình 3D (.GLB PBR) thiết bị Phòng Gaming thật từ thư mục `showroom`
+ *    (`/models/showroom/*.glb` đã nén tối ưu & nạp tuần tự từng bộ phận chống giật lag):
+ *    - Màn hình Gaming Cong & Webcam 3D: `/models/showroom/screen.glb`
+ *    - Bàn phím cơ Gaming 3D: `/models/showroom/gaming_keyboard.glb`
+ *    - Chuột Gaming Ice Claw 3D: `/models/showroom/ice_claw_mouse.glb` (đầu chuột hướng vào màn hình -Z)
+ *    - Thảm Lót chuột & Bàn phím XXL 3D: `/models/showroom/mouse_pad_keyboard_pad.glb`
+ *    - Tai nghe Gaming 3D: `/models/showroom/gaming_headphone.glb` (treo trên Giá Đỡ T-Bar RGB)
+ *    - Ghế Gaming Công thái học 3D: `/models/showroom/ghe_gaming.glb` (tỉ lệ công thái học chuẩn:
+ *      kê tay cao 68cm vừa khít gầm bàn 74cm, tựa đầu vươn cao trước màn hình)
+ * 3. Kiến trúc Phòng Gaming Studio chuẩn PC Building Simulator 2:
+ *    - Bàn nâng hạ Secretlab Magnus Pro Carbon (Mặt bàn vát cạnh, bảng điều khiển LED 74.0cm, khay đi dây)
+ *    - Cặp Loa Kiểm Âm Bookshelf Studio Monitors + Loa Soundbar RGB dưới màn hình
+ *    - Vách tường Lam Gỗ Óc Chó tiêu âm (Walnut Acoustic Slat Wall) + Phào trần LED Cove + Len chân tường LED
+ *    - Vách cửa sổ Cyberpunk Neon bên trái với rèm sáo ngang (Venetian Blinds) & mút tiêu âm Studio 3D
+ *    - Kệ nổi gỗ Óc Chó trưng bày hộp VGA Collector, Đồng hồ LED kỹ thuật số & Khung tranh Blueprint phát sáng
  */
 
-import { useMemo } from 'react'
-import * as THREE from 'three'
+import { Suspense, useEffect, useMemo, useState } from 'react'
+import FitGLB from './FitGLB.jsx'
+import { streamPreloadModelsSequentially } from '../../utils/modelStreamLoader.js'
 
-function createMainScreenTexture() {
-  if (typeof document === 'undefined') return null
-  const canvas = document.createElement('canvas')
-  canvas.width = 1024
-  canvas.height = 440
-  const ctx = canvas.getContext('2d')
-
-  // Background Cyberpunk Gradient
-  const grad = ctx.createLinearGradient(0, 0, 1024, 440)
-  grad.addColorStop(0, '#040814')
-  grad.addColorStop(0.45, '#0f172a')
-  grad.addColorStop(0.8, '#1e1b4b')
-  grad.addColorStop(1, '#061224')
-  ctx.fillStyle = grad
-  ctx.fillRect(0, 0, 1024, 440)
-
-  // Glowing Neon Grid Horizon
-  ctx.strokeStyle = 'rgba(34, 211, 238, 0.22)'
-  ctx.lineWidth = 1.5
-  for (let x = 0; x <= 1024; x += 64) {
-    ctx.beginPath()
-    ctx.moveTo(x, 240)
-    ctx.lineTo((x - 512) * 1.8 + 512, 440)
-    ctx.stroke()
-  }
-  for (let y = 240; y <= 440; y += 28) {
-    ctx.beginPath()
-    ctx.moveTo(0, y)
-    ctx.lineTo(1024, y)
-    ctx.stroke()
-  }
-
-  // Center Neon Sun / Cyber Core
-  const sunGrad = ctx.createRadialGradient(512, 185, 10, 512, 185, 135)
-  sunGrad.addColorStop(0, '#38bdf8')
-  sunGrad.addColorStop(0.45, '#a855f7')
-  sunGrad.addColorStop(1, 'rgba(168, 85, 247, 0)')
-  ctx.fillStyle = sunGrad
-  ctx.beginPath()
-  ctx.arc(512, 185, 135, 0, Math.PI * 2)
-  ctx.fill()
-
-  // HUD Top Header Bar
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'
-  ctx.fillRect(28, 22, 968, 46)
-  ctx.strokeStyle = '#22d3ee'
-  ctx.lineWidth = 2
-  ctx.strokeRect(28, 22, 968, 46)
-
-  ctx.fillStyle = '#38bdf8'
-  ctx.font = 'bold 20px sans-serif'
-  ctx.fillText('LAPTOPAI DREAM BATTLESTATION 3D • 4K 240HZ OLED', 48, 52)
-
-  ctx.fillStyle = '#4ade80'
-  ctx.font = 'bold 18px monospace'
-  ctx.fillText('RTX 4090 • 198 FPS • GPU 56°C • CPU 44°C', 610, 51)
-
-  // Left & Right Glass HUD Widgets
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)'
-  ctx.fillRect(36, 95, 250, 210)
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)'
-  ctx.strokeRect(36, 95, 250, 210)
-
-  ctx.fillStyle = '#e2e8f0'
-  ctx.font = 'bold 16px sans-serif'
-  ctx.fillText('HIỆU NĂNG THỜI GIAN THỰC', 52, 125)
-  ctx.fillStyle = '#38bdf8'
-  ctx.font = 'bold 28px monospace'
-  ctx.fillText('34,850 PTS', 52, 165)
-  ctx.fillStyle = '#94a3b8'
-  ctx.font = '14px monospace'
-  ctx.fillText('3DMark Time Spy Extreme', 52, 190)
-  ctx.fillStyle = '#22c55e'
-  ctx.fillText('• Ray Tracing Ultra: ON', 52, 225)
-  ctx.fillText('• DLSS 3.5 Frame Gen: ON', 52, 250)
-  ctx.fillText('• G-SYNC Ultimate: 240Hz', 52, 275)
-
-  // Right Widget
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)'
-  ctx.fillRect(738, 95, 250, 210)
-  ctx.strokeStyle = 'rgba(168, 85, 247, 0.5)'
-  ctx.strokeRect(738, 95, 250, 210)
-  ctx.fillStyle = '#f8fafc'
-  ctx.font = 'bold 16px sans-serif'
-  ctx.fillText('CẤU HÌNH ĐANG CHẠY', 754, 125)
-  ctx.fillStyle = '#c084fc'
-  ctx.font = '14px monospace'
-  ctx.fillText('CPU: Core i9 / Ryzen 7 X3D', 754, 160)
-  ctx.fillText('GPU: ROG Strix GeForce RTX', 754, 188)
-  ctx.fillText('RAM: 32GB DDR5 6400MHz', 754, 216)
-  ctx.fillText('AIO: 360mm Liquid Cooler', 754, 244)
-  ctx.fillText('SSD: 2TB PCIe 4.0 NVMe', 754, 272)
-
-  // Bottom Dock Bar
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.9)'
-  ctx.fillRect(280, 382, 464, 40)
-  ctx.strokeStyle = '#38bdf8'
-  ctx.strokeRect(280, 382, 464, 40)
-  const icons = ['#38bdf8', '#a855f7', '#22c55e', '#f59e0b', '#ec4899', '#60a5fa', '#34d399']
-  icons.forEach((col, i) => {
-    ctx.fillStyle = col
-    ctx.fillRect(306 + i * 62, 391, 24, 22)
-  })
-
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.needsUpdate = true
-  return tex
+// Cấu hình chuẩn hóa kích thước & hướng xoay 3D thực tế của 6 mô hình từ thư mục showroom
+export const SHOWROOM_3D_SPECS = {
+  screen: {
+    id: 'showroom_gaming_screen',
+    label: 'Màn hình Gaming Ultrawide & Webcam 3D (screen.glb)',
+    url: '/models/showroom/screen.glb',
+    orient: [],
+    fitAxis: 'x',
+    fitSize: 2.38,
+    anchor: 'bottomCenter',
+  },
+  deskpad: {
+    id: 'showroom_mouse_keyboard_pad',
+    label: 'Thảm Lót Chuột & Bàn Phím Gaming XXL 3D (mouse_pad_keyboard_pad.glb)',
+    url: '/models/showroom/mouse_pad_keyboard_pad.glb',
+    orient: [],
+    fitAxis: 'x',
+    fitSize: 2.18,
+    anchor: 'bottomCenter',
+  },
+  keyboard: {
+    id: 'showroom_gaming_keyboard',
+    label: 'Bàn Phím Cơ Gaming RGB 3D (gaming_keyboard.glb)',
+    url: '/models/showroom/gaming_keyboard.glb',
+    orient: [],
+    fitAxis: 'x',
+    fitSize: 0.88,
+    anchor: 'bottomCenter',
+  },
+  mouse: {
+    id: 'showroom_ice_claw_mouse',
+    label: 'Chuột Gaming Ice Claw RGB 3D (ice_claw_mouse.glb)',
+    url: '/models/showroom/ice_claw_mouse.glb',
+    // Xoay -90 độ quanh trục Y để đầu chuột (con lăn & nút bấm ở -X) hướng thẳng vào màn hình (-Z)
+    orient: [['y', -90]],
+    fitAxis: 'z',
+    fitSize: 0.22,
+    anchor: 'bottomCenter',
+  },
+  headphone: {
+    id: 'showroom_gaming_headphone',
+    label: 'Tai Nghe Gaming Pro Surround 3D (gaming_headphone.glb)',
+    url: '/models/showroom/gaming_headphone.glb',
+    orient: [['y', 22]],
+    fitAxis: 'y',
+    fitSize: 0.46,
+    anchor: 'bottomCenter',
+  },
+  chair: {
+    id: 'showroom_ghe_gaming',
+    label: 'Ghế Gaming Công Thái Học Ergonomic 3D (ghe_gaming.glb)',
+    url: '/models/showroom/ghe_gaming.glb',
+    // Xoay 166 độ để mặt ghế hướng vào bàn (-Z) với góc xoay tự nhiên 14 độ chuẩn game Simulator
+    orient: [['y', 166]],
+    fitAxis: 'y',
+    fitSize: 2.36,
+    anchor: 'bottomCenter',
+  },
 }
 
-function createVerticalScreenTexture() {
-  if (typeof document === 'undefined') return null
-  const canvas = document.createElement('canvas')
-  canvas.width = 360
-  canvas.height = 640
-  const ctx = canvas.getContext('2d')
-
-  ctx.fillStyle = '#090d16'
-  ctx.fillRect(0, 0, 360, 640)
-
-  // Top Telemetry Header
-  ctx.fillStyle = '#1e293b'
-  ctx.fillRect(16, 18, 328, 52)
-  ctx.fillStyle = '#38bdf8'
-  ctx.font = 'bold 18px monospace'
-  ctx.fillText('SYSTEM TELEMETRY & CHAT', 32, 50)
-
-  // CPU & GPU Gauges
-  const cards = [
-    { y: 90, label: 'CPU LOAD & TEMP', val: '38%  |  45°C', col: '#38bdf8' },
-    { y: 185, label: 'GPU CORE & VRAM', val: '96%  |  58°C', col: '#a855f7' },
-    { y: 280, label: 'DDR5 MEMORY', val: '14.2 / 32.0 GB', col: '#22c55e' },
-    { y: 375, label: 'FAN & PUMP RPM', val: '1,650 / 2,800 RPM', col: '#f59e0b' },
-  ]
-  cards.forEach((c) => {
-    ctx.fillStyle = '#111827'
-    ctx.fillRect(20, c.y, 320, 78)
-    ctx.strokeStyle = c.col
-    ctx.lineWidth = 2
-    ctx.strokeRect(20, c.y, 320, 78)
-    ctx.fillStyle = '#94a3b8'
-    ctx.font = 'bold 13px sans-serif'
-    ctx.fillText(c.label, 34, c.y + 26)
-    ctx.fillStyle = c.col
-    ctx.font = 'bold 22px monospace'
-    ctx.fillText(c.val, 34, c.y + 58)
-  })
-
-  // Equalizer Bars at bottom
-  ctx.fillStyle = '#111827'
-  ctx.fillRect(20, 480, 320, 135)
-  for (let i = 0; i < 16; i++) {
-    const h = 25 + ((i * 37) % 80)
-    ctx.fillStyle = i % 2 === 0 ? '#22d3ee' : '#a855f7'
-    ctx.fillRect(34 + i * 18, 595 - h, 11, h)
-  }
-
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.needsUpdate = true
-  return tex
-}
+const SHOWROOM_LOAD_ORDER = [
+  'screen',
+  'deskpad',
+  'keyboard',
+  'mouse',
+  'headphone',
+  'chair',
+]
 
 export default function DreamGamingSetup3D({ children }) {
-  const mainScreenTex = useMemo(() => createMainScreenTexture(), [])
-  const vertScreenTex = useMemo(() => createVerticalScreenTexture(), [])
+  // Cao độ Công thái học chuẩn thực tế (1 đơn vị ≈ 54 cm):
+  // - Sàn phòng Gaming: FLOOR_Y = -2.30
+  // - Mặt trên bàn Gaming: DESK_TOP_Y = -0.95 (Chiều cao bàn = 1.35 đơn vị ≈ 73.5 cm)
+  // - Ghế Gaming cao 2.36 đơn vị (≈ 127 cm): đệm ngồi ở Y = -1.42, tay vịn ở Y = -1.03 (sát mép dưới bàn -0.95),
+  //   đỉnh tựa đầu vươn lên Y = +0.06 ngang tầm màn hình!
+  const DESK_TOP_Y = -0.95
+  const FLOOR_Y = -2.30
 
-  // Mặt bàn Gaming nằm ở cao độ Y = -1.25
-  const DESK_Y = -1.25
-  const FLOOR_Y = -3.15
+  // Nạp tuần tự từng mô hình 3D trong phòng Gaming (1 bộ phận / lát cắt thời gian) để chống giật lag
+  const [readyGear, setReadyGear] = useState(() => new Set(['screen', 'deskpad']))
 
-  // Tạo lưới phím cơ 75% (5 hàng x 14 cột)
-  const keycaps = useMemo(() => {
-    const arr = []
-    for (let r = 0; r < 5; r++) {
-      for (let c = 0; c < 14; c++) {
-        const isEsc = r === 0 && c === 0
-        const isEnter = r === 2 && c === 13
-        const isSpace = r === 4 && c >= 4 && c <= 8
-        if (r === 4 && c > 4 && c <= 8) continue
-        const w = isSpace ? 0.36 : 0.068
-        const x = -0.52 + c * 0.078 + (isSpace ? 0.14 : 0)
-        const z = -0.14 + r * 0.072
-        const color = isEsc
-          ? '#ef4444'
-          : isEnter || isSpace
-          ? '#0284c7'
-          : r === 0 || c === 0 || c === 13
-          ? '#1e293b'
-          : '#334155'
-        arr.push({ key: `${r}-${c}`, x, z, w, color })
-      }
+  useEffect(() => {
+    let cancelled = false
+    const urls = SHOWROOM_LOAD_ORDER.map((k) => SHOWROOM_3D_SPECS[k].url)
+
+    streamPreloadModelsSequentially(urls, (_url, idx) => {
+      if (cancelled) return
+      setReadyGear((prev) => {
+        const next = new Set(prev)
+        for (let i = 0; i < idx && i < SHOWROOM_LOAD_ORDER.length; i++) {
+          next.add(SHOWROOM_LOAD_ORDER[i])
+        }
+        return next
+      })
+    })
+
+    return () => {
+      cancelled = true
     }
-    return arr
   }, [])
 
-  // Cụm đèn lục giác Nanoleaf trên bức tường sau màn hình
+  // Tổ ong Đèn Lục Giác Nanoleaf RGB liền khối trên vách tường phía trên màn hình
   const nanoleafPanels = useMemo(
     () => [
-      { pos: [-1.45, 1.35, -1.62], col: '#06b6d4' },
-      { pos: [-1.02, 1.58, -1.62], col: '#3b82f6' },
-      { pos: [-0.58, 1.35, -1.62], col: '#8b5cf6' },
-      { pos: [-0.14, 1.58, -1.62], col: '#ec4899' },
-      { pos: [0.30, 1.35, -1.62], col: '#06b6d4' },
-      { pos: [0.74, 1.58, -1.62], col: '#a855f7' },
-      { pos: [-0.58, 1.82, -1.62], col: '#22d3ee' },
+      { pos: [-1.18, 1.46, 0.11], col: '#06b6d4' },
+      { pos: [-0.82, 1.66, 0.11], col: '#3b82f6' },
+      { pos: [-0.46, 1.46, 0.11], col: '#8b5cf6' },
+      { pos: [-0.10, 1.66, 0.11], col: '#ec4899' },
+      { pos: [0.26, 1.46, 0.11], col: '#06b6d4' },
+      { pos: [0.62, 1.66, 0.11], col: '#a855f7' },
+      { pos: [-0.46, 1.86, 0.11], col: '#22d3ee' },
+      { pos: [0.26, 1.86, 0.11], col: '#f43f5e' },
     ],
     []
   )
@@ -235,390 +147,253 @@ export default function DreamGamingSetup3D({ children }) {
   return (
     <group>
       {/* ══════════════════════════════════════════════════════════════════
-          1. THÙNG MÁY PC 3D ĐANG LẮP RÁP (Đặt bên phải mặt bàn Gaming, xoay nghiêng 18°)
+          1. THÙNG MÁY PC 3D CHUẨN CỦA HỆ THỐNG (Đặt bên phải mặt bàn Gaming)
+          - CaseModel có đáy chân đế ở local Y = -1.275. Với scale = 0.46 (tương đương
+            chiều cao thực tế 46cm đặt cạnh màn hình cong 34 inch), đáy thùng máy
+            ở local Y = -1.275 * 0.46 = -0.5865.
+          - Đặt group tại Y = DESK_TOP_Y + 0.5865 = -0.3635 giúp 4 chân đế cao su của
+            thùng máy PC 3D tiếp xúc vừa khít 100% lên mặt bàn Gaming!
       ══════════════════════════════════════════════════════════════════ */}
-      <group position={[1.95, -0.35, -0.12]} rotation={[0, -0.34, 0]} scale={[0.72, 0.72, 0.72]}>
+      <group
+        position={[1.56, DESK_TOP_Y + 0.5865, -0.14]}
+        rotation={[0, -0.35, 0]}
+        scale={[0.46, 0.46, 0.46]}
+      >
         {children}
       </group>
 
       {/* ══════════════════════════════════════════════════════════════════
-          2. BÀN GAMING CARBON ERGONOMIC CHỮ Z & THẢM SÀN GÓC GAMING
+          2. BỘ 6 MÔ HÌNH 3D (.GLB) THIẾT BỊ PHÒNG GAMING THẬT TỪ THƯ MỤC SHOWROOM
       ══════════════════════════════════════════════════════════════════ */}
-      <group position={[0, DESK_Y, 0]}>
-        {/* Mặt bàn chính Carbon Fiber (Rộng 6.2m x Sâu 2.4m x Dày 0.11m) */}
-        <mesh position={[0, -0.055, -0.1]} receiveShadow castShadow>
-          <boxGeometry args={[6.2, 0.11, 2.45]} />
-          <meshStandardMaterial color="#0f141f" metalness={0.65} roughness={0.28} />
+
+      {/* 2.1. Màn hình Gaming Cong Ultrawide 3D thật (screen.glb) + Loa Soundbar dưới màn hình */}
+      <group position={[-0.38, DESK_TOP_Y, -0.42]}>
+        <Suspense fallback={null}>
+          <FitGLB spec={SHOWROOM_3D_SPECS.screen} rgbThemeKey="cyberpunk" />
+        </Suspense>
+        {/* Loa Soundbar RGB đặt dưới gầm màn hình cong */}
+        <group position={[0, 0.042, 0.06]}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[0.92, 0.068, 0.085]} />
+            <meshStandardMaterial color="#0f172a" metalness={0.85} roughness={0.22} />
+          </mesh>
+          <mesh position={[0, -0.028, 0.044]}>
+            <boxGeometry args={[0.88, 0.008, 0.004]} />
+            <meshStandardMaterial color="#22d3ee" emissive="#06b6d4" emissiveIntensity={2.6} toneMapped={false} />
+          </mesh>
+        </group>
+        {/* Đèn Ambilight Dual-Zone hắt sáng từ lưng màn hình lên vách gỗ tiêu âm */}
+        <pointLight position={[-0.55, 0.58, -0.32]} intensity={1.6} color="#06b6d4" distance={2.8} />
+        <pointLight position={[0.55, 0.58, -0.32]} intensity={1.4} color="#ec4899" distance={2.8} />
+      </group>
+
+      {/* 2.2. Cặp Loa Kiểm Âm Studio Bookshelf Speakers hai bên màn hình (Chuẩn PC Building Simulator 2) */}
+      {[
+        { pos: [-1.64, DESK_TOP_Y, -0.38], rotY: 0.24 },
+        { pos: [0.84, DESK_TOP_Y, -0.38], rotY: -0.24 },
+      ].map((sp, idx) => (
+        <group key={`speaker-${idx}`} position={sp.pos} rotation={[0, sp.rotY, 0]}>
+          {/* Thùng loa gỗ đen nhám */}
+          <mesh position={[0, 0.19, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.22, 0.38, 0.24]} />
+            <meshStandardMaterial color="#111827" metalness={0.55} roughness={0.32} />
+          </mesh>
+          {/* Màng loa Treble phía trên */}
+          <mesh position={[0, 0.28, 0.121]}>
+            <circleGeometry args={[0.038, 24]} />
+            <meshStandardMaterial color="#334155" metalness={0.9} roughness={0.18} />
+          </mesh>
+          {/* Màng loa Woofer Bass phía dưới + Viền LED Cyan */}
+          <mesh position={[0, 0.13, 0.121]}>
+            <circleGeometry args={[0.072, 32]} />
+            <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.22} />
+          </mesh>
+          <mesh position={[0, 0.13, 0.123]}>
+            <ringGeometry args={[0.068, 0.076, 32]} />
+            <meshStandardMaterial color="#22d3ee" emissive="#06b6d4" emissiveIntensity={2.2} toneMapped={false} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* 2.3. Thảm Lót Chuột & Bàn Phím Gaming XXL 3D thật (mouse_pad_keyboard_pad.glb) */}
+      <group position={[-0.38, DESK_TOP_Y + 0.003, 0.32]}>
+        <Suspense fallback={null}>
+          <FitGLB spec={SHOWROOM_3D_SPECS.deskpad} rgbThemeKey="cyberpunk" />
+        </Suspense>
+      </group>
+
+      {/* 2.4. Bàn Phím Cơ Gaming 3D thật (gaming_keyboard.glb) đặt trên thảm lót */}
+      {readyGear.has('keyboard') && (
+        <group position={[-0.58, DESK_TOP_Y + 0.018, 0.34]}>
+          <Suspense fallback={null}>
+            <FitGLB spec={SHOWROOM_3D_SPECS.keyboard} rgbThemeKey="cyberpunk" />
+          </Suspense>
+        </group>
+      )}
+
+      {/* 2.5. Chuột Gaming Ice Claw 3D thật (ice_claw_mouse.glb) đặt bên phải bàn phím, hướng vào màn hình */}
+      {readyGear.has('mouse') && (
+        <group position={[0.26, DESK_TOP_Y + 0.018, 0.34]}>
+          <Suspense fallback={null}>
+            <FitGLB spec={SHOWROOM_3D_SPECS.mouse} rgbThemeKey="cyberpunk" />
+          </Suspense>
+        </group>
+      )}
+
+      {/* 2.6. Tai Nghe Gaming 3D thật (gaming_headphone.glb) TREO TRÊN GIÁ ĐỠ T-BAR RGB BÊN TRÁI BÀN */}
+      {readyGear.has('headphone') && (
+        <group position={[-1.98, DESK_TOP_Y, 0.18]}>
+          {/* Đế giá đỡ tai nghe RGB */}
+          <mesh position={[0, 0.015, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.16, 0.185, 0.03, 32]} />
+            <meshStandardMaterial color="#0f172a" metalness={0.88} roughness={0.2} />
+          </mesh>
+          <mesh position={[0, 0.031, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.165, 0.006, 12, 36]} />
+            <meshStandardMaterial color="#22d3ee" emissive="#06b6d4" emissiveIntensity={2.5} toneMapped={false} />
+          </mesh>
+          {/* Trụ đứng hợp kim nhôm & Thanh ngang T-Bar đỡ quai tai nghe ở đỉnh Y = 0.51 */}
+          <mesh position={[0, 0.27, -0.035]} castShadow>
+            <cylinderGeometry args={[0.014, 0.018, 0.50, 16]} />
+            <meshStandardMaterial color="#334155" metalness={0.92} roughness={0.18} />
+          </mesh>
+          <mesh position={[0, 0.515, 0.01]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <cylinderGeometry args={[0.022, 0.022, 0.16, 16]} />
+            <meshStandardMaterial color="#1e293b" metalness={0.75} roughness={0.3} />
+          </mesh>
+          {/* Mô hình Tai nghe 3D thật treo lơ lửng trên thanh ngang T-Bar (quai trên khớp tại Y = 0.52) */}
+          <group position={[0, 0.075, 0.01]}>
+            <Suspense fallback={null}>
+              <FitGLB spec={SHOWROOM_3D_SPECS.headphone} rgbThemeKey="cyberpunk" />
+            </Suspense>
+          </group>
+        </group>
+      )}
+
+      {/* 2.7. Ghế Gaming Công Thái Học 3D thật (ghe_gaming.glb) đặt trước bàn, tay vịn vừa khít mép bàn */}
+      {readyGear.has('chair') && (
+        <group position={[-0.42, FLOOR_Y + 0.012, 1.12]}>
+          <Suspense fallback={null}>
+            <FitGLB spec={SHOWROOM_3D_SPECS.chair} rgbThemeKey="cyberpunk" />
+          </Suspense>
+        </group>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════════
+          3. BÀN GAMING SECRETLAB MAGNUS PRO & KIẾN TRÚC CĂN PHÒNG SIMULATOR 3D
+      ══════════════════════════════════════════════════════════════════ */}
+      <group position={[0, DESK_TOP_Y, 0]}>
+        {/* Mặt bàn chính Carbon Fiber Matte (Rộng 4.85m x Sâu 1.95m x Dày 0.085m) */}
+        <mesh position={[-0.1, -0.042, -0.05]} receiveShadow castShadow>
+          <boxGeometry args={[4.85, 0.085, 1.95]} />
+          <meshStandardMaterial color="#0e131f" metalness={0.62} roughness={0.28} />
         </mesh>
 
-        {/* Dải LED ARGB viền cạnh trước và cạnh sau mặt bàn */}
-        <mesh position={[0, -0.055, 1.13]}>
-          <boxGeometry args={[6.18, 0.025, 0.02]} />
-          <meshStandardMaterial color="#22d3ee" emissive="#06b6d4" emissiveIntensity={2.8} toneMapped={false} />
+        {/* Bảng điều khiển độ cao bàn LED kỹ thuật số bên mép phải (74.0 cm) */}
+        <group position={[1.15, -0.042, 0.928]}>
+          <mesh>
+            <boxGeometry args={[0.26, 0.042, 0.012]} />
+            <meshStandardMaterial color="#020617" metalness={0.9} roughness={0.15} />
+          </mesh>
+          <mesh position={[0, 0, 0.007]}>
+            <planeGeometry args={[0.12, 0.022]} />
+            <meshStandardMaterial color="#22d3ee" emissive="#06b6d4" emissiveIntensity={2.4} toneMapped={false} />
+          </mesh>
+        </group>
+
+        {/* Dải LED ARGB chạy dọc mép trước và khe hắt sáng Ambilight mép sau mặt bàn */}
+        <mesh position={[-0.1, -0.042, 0.928]}>
+          <boxGeometry args={[4.82, 0.018, 0.014]} />
+          <meshStandardMaterial color="#22d3ee" emissive="#06b6d4" emissiveIntensity={2.6} toneMapped={false} />
         </mesh>
-        <mesh position={[0, -0.055, -1.33]}>
-          <boxGeometry args={[6.18, 0.035, 0.025]} />
-          <meshStandardMaterial color="#a855f7" emissive="#a855f7" emissiveIntensity={3.2} toneMapped={false} />
+        <mesh position={[-0.1, -0.035, -1.02]}>
+          <boxGeometry args={[4.82, 0.028, 0.022]} />
+          <meshStandardMaterial color="#a855f7" emissive="#a855f7" emissiveIntensity={3.0} toneMapped={false} />
         </mesh>
 
-        {/* Chân bàn khung thép chữ Z bên trái & bên phải */}
-        {[-2.65, 2.65].map((lx, idx) => (
-          <group key={`leg-${idx}`} position={[lx, -0.95, -0.1]}>
+        {/* Hệ khung chân bàn nâng hạ thép hộp đôi (Cao 1.31m chạm đúng sàn FLOOR_Y = -2.30) */}
+        {[-2.15, 1.95].map((lx, idx) => (
+          <group key={`leg-${idx}`} position={[lx, -0.675, -0.05]}>
             {/* Trụ đứng chính */}
             <mesh castShadow receiveShadow>
-              <boxGeometry args={[0.16, 1.8, 0.22]} />
-              <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.25} />
+              <boxGeometry args={[0.14, 1.26, 0.20]} />
+              <meshStandardMaterial color="#1e293b" metalness={0.88} roughness={0.24} />
             </mesh>
-            {/* Thanh đế chân bàn */}
-            <mesh position={[0, -0.88, 0]} castShadow receiveShadow>
-              <boxGeometry args={[0.24, 0.08, 1.85]} />
-              <meshStandardMaterial color="#0f172a" metalness={0.9} roughness={0.2} />
+            {/* Thanh giằng ngang chạm sàn */}
+            <mesh position={[0, -0.635, 0]} castShadow receiveShadow>
+              <boxGeometry args={[0.20, 0.07, 1.62]} />
+              <meshStandardMaterial color="#0f172a" metalness={0.92} roughness={0.2} />
             </mesh>
-            {/* Đế cao su chống trượt */}
-            {[-0.78, 0.78].map((fz, fi) => (
-              <mesh key={fi} position={[0, -0.93, fz]}>
-                <cylinderGeometry args={[0.1, 0.12, 0.04, 24]} />
-                <meshStandardMaterial color="#06b6d4" emissive="#06b6d4" emissiveIntensity={1.5} />
+            {/* Đế chân cao su viền LED Cyan */}
+            {[-0.68, 0.68].map((fz, fi) => (
+              <mesh key={fi} position={[0, -0.67, fz]}>
+                <cylinderGeometry args={[0.08, 0.095, 0.03, 20]} />
+                <meshStandardMaterial color="#06b6d4" emissive="#06b6d4" emissiveIntensity={1.4} />
               </mesh>
             ))}
           </group>
         ))}
 
-        {/* Khay giấu dây điện dưới gầm bàn (Cable Management Tray) & Ổ cắm */}
-        <mesh position={[0, -0.24, -0.95]} castShadow>
-          <boxGeometry args={[4.4, 0.14, 0.32]} />
-          <meshStandardMaterial color="#0b0f19" metalness={0.8} roughness={0.35} />
-        </mesh>
-
-        {/* Lót chuột Gaming XXL (Desk Mat) kèm viền LED Cyan */}
-        <group position={[-0.45, 0.006, 0.35]}>
-          <mesh receiveShadow>
-            <boxGeometry args={[2.75, 0.014, 1.15]} />
-            <meshStandardMaterial color="#111827" roughness={0.85} metalness={0.08} />
-          </mesh>
-          <mesh position={[0, 0.002, 0.575]}>
-            <boxGeometry args={[2.76, 0.016, 0.015]} />
-            <meshStandardMaterial color="#06b6d4" emissive="#06b6d4" emissiveIntensity={2.2} toneMapped={false} />
-          </mesh>
-          <mesh position={[0, 0.002, -0.575]}>
-            <boxGeometry args={[2.76, 0.016, 0.015]} />
-            <meshStandardMaterial color="#06b6d4" emissive="#06b6d4" emissiveIntensity={2.2} toneMapped={false} />
-          </mesh>
-        </group>
-      </group>
-
-      {/* ══════════════════════════════════════════════════════════════════
-          3. HỆ THỐNG MÀN HÌNH GAMING KÉP (34" ULTRAWIDE + 27" VERTICAL) & ARM
-      ══════════════════════════════════════════════════════════════════ */}
-      <group position={[-0.45, DESK_Y, -0.58]}>
-        {/* Chân kẹp bàn & Tay nâng màn hình thủy lực đôi (Dual Monitor Arm) */}
-        <mesh position={[0, 0.18, -0.35]} castShadow>
-          <cylinderGeometry args={[0.07, 0.09, 0.36, 32]} />
-          <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.2} />
-        </mesh>
-        <mesh position={[0, 0.55, -0.35]} castShadow>
-          <cylinderGeometry args={[0.045, 0.045, 0.85, 24]} />
-          <meshStandardMaterial color="#334155" metalness={0.9} roughness={0.18} />
-        </mesh>
-        {/* Cánh tay đỡ màn hình chính & màn hình dọc */}
-        <mesh position={[0, 0.92, -0.18]} rotation={[0.25, 0, 0]} castShadow>
-          <boxGeometry args={[0.08, 0.08, 0.42]} />
-          <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.22} />
-        </mesh>
-        <mesh position={[-0.85, 0.95, -0.22]} rotation={[0, 0.35, 0]} castShadow>
-          <boxGeometry args={[1.65, 0.07, 0.07]} />
-          <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.22} />
-        </mesh>
-
-        {/* ── MÀN HÌNH CHÍNH 34-INCH ULTRAWIDE OLED (Chính giữa) ── */}
-        <group position={[0, 1.06, 0]}>
-          {/* Vỏ khung lưng màn hình Ultrawide */}
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[2.52, 1.12, 0.065]} />
-            <meshStandardMaterial color="#0b0f17" metalness={0.82} roughness={0.22} />
-          </mesh>
-          {/* Vòng LED Ambilight RGB sau lưng màn hình */}
-          <mesh position={[0, 0, -0.036]}>
-            <boxGeometry args={[2.15, 0.82, 0.01]} />
-            <meshStandardMaterial color="#06b6d4" emissive="#06b6d4" emissiveIntensity={2.5} toneMapped={false} />
-          </mesh>
-          {/* Tấm nền hiển thị OLED 21:9 phát sáng */}
-          <mesh position={[0, 0.01, 0.035]}>
-            <planeGeometry args={[2.44, 1.04]} />
-            <meshStandardMaterial
-              map={mainScreenTex}
-              emissive="#ffffff"
-              emissiveMap={mainScreenTex}
-              emissiveIntensity={1.05}
-              roughness={0.12}
-              metalness={0.05}
-              toneMapped={false}
-            />
-          </mesh>
-          {/* Cạnh dưới màn hình + đèn báo nguồn */}
-          <mesh position={[0, -0.54, 0.036]}>
-            <boxGeometry args={[2.52, 0.035, 0.015]} />
-            <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.2} />
-          </mesh>
-          {/* Đèn treo màn hình (Monitor Lightbar) gắn trên đỉnh màn hình */}
-          <group position={[0, 0.60, 0.06]}>
-            <mesh rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.018, 0.018, 1.35, 24]} />
-              <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.2} />
-            </mesh>
-            <mesh position={[0, -0.018, 0.01]}>
-              <boxGeometry args={[1.28, 0.01, 0.02]} />
-              <meshStandardMaterial color="#fef08a" emissive="#fef08a" emissiveIntensity={3.0} toneMapped={false} />
-            </mesh>
-          </group>
-        </group>
-
-        {/* ── MÀN HÌNH PHỤ 27-INCH XOAY DỌC 90° (Bên trái, nghiêng góc 22° hướng vào người ngồi) ── */}
-        <group position={[-1.74, 1.06, 0.24]} rotation={[0, 0.38, 0]}>
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[0.84, 1.48, 0.055]} />
-            <meshStandardMaterial color="#0b0f17" metalness={0.82} roughness={0.22} />
-          </mesh>
-          <mesh position={[0, 0, 0.03]}>
-            <planeGeometry args={[0.78, 1.40]} />
-            <meshStandardMaterial
-              map={vertScreenTex}
-              emissive="#ffffff"
-              emissiveMap={vertScreenTex}
-              emissiveIntensity={0.95}
-              roughness={0.15}
-              metalness={0.05}
-              toneMapped={false}
-            />
-          </mesh>
-        </group>
-      </group>
-
-      {/* ══════════════════════════════════════════════════════════════════
-          4. BÀN PHÍM CƠ CUSTOM 75% 3D + CHUỘT GAMING SUPERLIGHT 3D
-      ══════════════════════════════════════════════════════════════════ */}
-      {/* Bàn phím cơ Custom 75% Aluminum */}
-      <group position={[-0.62, DESK_Y + 0.035, 0.38]} rotation={[0.06, 0, 0]}>
-        {/* Khung nhôm CNC (Case bàn phím) */}
-        <mesh castShadow receiveShadow>
-          <boxGeometry args={[1.18, 0.048, 0.46]} />
-          <meshStandardMaterial color="#0f172a" metalness={0.88} roughness={0.2} />
-        </mesh>
-        {/* Viền Underglow RGB quanh bàn phím */}
-        <mesh position={[0, -0.018, 0]}>
-          <boxGeometry args={[1.20, 0.012, 0.48]} />
-          <meshStandardMaterial color="#22d3ee" emissive="#06b6d4" emissiveIntensity={2.4} toneMapped={false} />
-        </mesh>
-        {/* Các hàng phím Keycaps 3D */}
-        {keycaps.map((k) => (
-          <mesh key={k.key} position={[k.x, 0.032, k.z]} castShadow>
-            <boxGeometry args={[k.w, 0.026, 0.062]} />
-            <meshStandardMaterial color={k.color} roughness={0.35} metalness={0.15} />
-          </mesh>
-        ))}
-        {/* Núm xoay âm lượng kim loại CNC góc trên phải */}
-        <mesh position={[0.50, 0.038, -0.15]} castShadow>
-          <cylinderGeometry args={[0.032, 0.032, 0.032, 24]} />
-          <meshStandardMaterial color="#38bdf8" metalness={0.95} roughness={0.12} />
-        </mesh>
-        {/* Kê tay bàn phím (Wrist Rest) */}
-        <mesh position={[0, -0.008, 0.33]} receiveShadow>
-          <boxGeometry args={[1.18, 0.032, 0.16]} />
-          <meshStandardMaterial color="#1e293b" roughness={0.65} metalness={0.1} />
-        </mesh>
-      </group>
-
-      {/* Chuột Gaming Không Dây Superlight 3D */}
-      <group position={[0.38, DESK_Y + 0.02, 0.36]} rotation={[0, -0.08, 0]}>
-        {/* Thân chuột bo cong */}
-        <mesh position={[0, 0.025, 0]} scale={[1, 0.65, 1.55]} castShadow>
-          <sphereGeometry args={[0.11, 28, 20]} />
-          <meshStandardMaterial color="#f8fafc" metalness={0.25} roughness={0.22} />
-        </mesh>
-        {/* Con lăn chuột (Scroll Wheel) phát sáng */}
-        <mesh position={[0, 0.082, -0.075]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.022, 0.022, 0.018, 20]} />
-          <meshStandardMaterial color="#06b6d4" emissive="#06b6d4" emissiveIntensity={2.5} toneMapped={false} />
-        </mesh>
-        {/* Dải LED RGB đuôi chuột */}
-        <mesh position={[0, 0.018, 0.13]}>
-          <boxGeometry args={[0.11, 0.012, 0.02]} />
-          <meshStandardMaterial color="#a855f7" emissive="#a855f7" emissiveIntensity={2.8} toneMapped={false} />
+        {/* Máng giấu dây điện từ tính dưới gầm bàn (Magnetic Cable Management Raceway) */}
+        <mesh position={[-0.1, -0.18, -0.78]} castShadow>
+          <boxGeometry args={[3.9, 0.14, 0.28]} />
+          <meshStandardMaterial color="#090d16" metalness={0.82} roughness={0.32} />
         </mesh>
       </group>
 
       {/* ══════════════════════════════════════════════════════════════════
-          5. CẶP LOA STUDIO BOOKSHELF + TAI NGHE GAMING TRÊN GIÁ ĐỠ RGB + MICRO
+          4. VÁCH TƯỜNG TIÊU ÂM GỖ ÓC CHÓ (BACK WALL) + KỆ TRƯNG BÀY + TRANH LED
       ══════════════════════════════════════════════════════════════════ */}
-      {/* Cặp Loa Studio Monitors (Trái & Phải dưới màn hình) */}
-      {[
-        [-1.38, DESK_Y + 0.24, -0.32, 0.22],
-        [0.58, DESK_Y + 0.24, -0.32, -0.22],
-      ].map(([sx, sy, sz, rotY], idx) => (
-        <group key={`speaker-${idx}`} position={[sx, sy, sz]} rotation={[0, rotY, 0]}>
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[0.28, 0.44, 0.32]} />
-            <meshStandardMaterial color="#111827" metalness={0.75} roughness={0.28} />
-          </mesh>
-          {/* Màng loa Bass Kevlar & Vòng LED */}
-          <mesh position={[0, -0.05, 0.162]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.095, 0.075, 0.01, 32]} />
-            <meshStandardMaterial color="#f59e0b" metalness={0.6} roughness={0.3} />
-          </mesh>
-          <mesh position={[0, -0.05, 0.165]}>
-            <torusGeometry args={[0.102, 0.007, 16, 36]} />
-            <meshStandardMaterial color="#22d3ee" emissive="#06b6d4" emissiveIntensity={2.4} toneMapped={false} />
-          </mesh>
-          {/* Loa Tweeter phía trên */}
-          <mesh position={[0, 0.11, 0.162]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.042, 0.042, 0.01, 24]} />
-            <meshStandardMaterial color="#334155" metalness={0.9} roughness={0.15} />
-          </mesh>
-        </group>
-      ))}
-
-      {/* Giá treo Tai nghe RGB (Headset Stand) & Tai nghe Gaming Wireless 3D (Góc trái bàn) */}
-      <group position={[-2.42, DESK_Y, 0.32]} rotation={[0, 0.42, 0]}>
-        {/* Đế giá treo RGB */}
-        <mesh position={[0, 0.02, 0]} castShadow>
-          <cylinderGeometry args={[0.18, 0.2, 0.04, 32]} />
-          <meshStandardMaterial color="#0f172a" metalness={0.85} roughness={0.2} />
-        </mesh>
-        <mesh position={[0, 0.042, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.185, 0.008, 16, 36]} />
-          <meshStandardMaterial color="#a855f7" emissive="#a855f7" emissiveIntensity={2.8} toneMapped={false} />
-        </mesh>
-        {/* Trụ giá treo */}
-        <mesh position={[0, 0.34, 0]} castShadow>
-          <cylinderGeometry args={[0.02, 0.025, 0.64, 20]} />
-          <meshStandardMaterial color="#334155" metalness={0.9} roughness={0.18} />
-        </mesh>
-        {/* Quai tai nghe (Headband) */}
-        <mesh position={[0, 0.56, 0]}>
-          <torusGeometry args={[0.16, 0.022, 16, 32, Math.PI]} />
-          <meshStandardMaterial color="#1e293b" metalness={0.7} roughness={0.3} />
-        </mesh>
-        {/* Hai củ tai nghe (Earcups) có vòng LED */}
-        {[-0.16, 0.16].map((ex, ei) => (
-          <group key={ei} position={[ex, 0.42, 0]}>
-            <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
-              <cylinderGeometry args={[0.11, 0.11, 0.075, 28]} />
-              <meshStandardMaterial color="#0f172a" metalness={0.8} roughness={0.25} />
-            </mesh>
-            <mesh position={[ei === 0 ? -0.04 : 0.04, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-              <torusGeometry args={[0.088, 0.007, 12, 28]} />
-              <meshStandardMaterial color="#06b6d4" emissive="#06b6d4" emissiveIntensity={2.6} toneMapped={false} />
-            </mesh>
-          </group>
-        ))}
-      </group>
-
-      {/* ══════════════════════════════════════════════════════════════════
-          6. GHẾ GAMING CÔNG THÁI HỌC 3D (ERGONOMIC GAMING CHAIR)
-      ══════════════════════════════════════════════════════════════════ */}
-      <group position={[-0.48, DESK_Y - 0.55, 1.82]} rotation={[0, Math.PI, 0]}>
-        {/* Đệm ngồi (Seat Base) */}
-        <mesh position={[0, -0.15, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.92, 0.14, 0.88]} />
-          <meshStandardMaterial color="#0f172a" roughness={0.45} metalness={0.25} />
-        </mesh>
-        {/* Hai mép ôm đùi ghế Gaming */}
-        {[-0.44, 0.44].map((sx, si) => (
-          <mesh key={si} position={[sx, -0.08, 0]} rotation={[0, 0, si === 0 ? -0.25 : 0.25]} castShadow>
-            <boxGeometry args={[0.12, 0.14, 0.86]} />
-            <meshStandardMaterial color="#0284c7" roughness={0.4} metalness={0.3} />
-          </mesh>
-        ))}
-        {/* Lưng ghế cao (High Backrest) + Gối tựa đầu & Gối lưng */}
-        <group position={[0, 0.68, -0.38]} rotation={[-0.08, 0, 0]}>
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[0.82, 1.58, 0.14]} />
-            <meshStandardMaterial color="#0f172a" roughness={0.45} metalness={0.25} />
-          </mesh>
-          {/* Viền xanh Cyan hai bên cánh lưng ghế */}
-          {[-0.41, 0.41].map((bx, bi) => (
-            <mesh key={bi} position={[bx, 0, 0.04]} castShadow>
-              <boxGeometry args={[0.10, 1.48, 0.14]} />
-              <meshStandardMaterial color="#0284c7" roughness={0.4} metalness={0.3} />
-            </mesh>
-          ))}
-          {/* Gối tựa cổ (Headrest Pillow) */}
-          <mesh position={[0, 0.56, 0.10]} castShadow>
-            <boxGeometry args={[0.44, 0.22, 0.10]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.5} />
-          </mesh>
-          {/* Gối tựa cột sống (Lumbar Pillow) */}
-          <mesh position={[0, -0.36, 0.10]} castShadow>
-            <boxGeometry args={[0.52, 0.26, 0.11]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.5} />
-          </mesh>
-        </group>
-
-        {/* Tay vịn 4D hai bên (4D Armrests) */}
-        {[-0.52, 0.52].map((ax, ai) => (
-          <group key={ai} position={[ax, 0.14, 0]}>
-            <mesh position={[0, -0.14, 0]} castShadow>
-              <cylinderGeometry args={[0.035, 0.035, 0.34, 16]} />
-              <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.2} />
-            </mesh>
-            <mesh position={[0, 0.04, 0.04]} castShadow>
-              <boxGeometry args={[0.14, 0.05, 0.46]} />
-              <meshStandardMaterial color="#0f172a" roughness={0.35} />
-            </mesh>
-          </group>
-        ))}
-
-        {/* Trụ thủy lực (Gas Lift Cylinder) & Chân sao 5 cánh */}
-        <mesh position={[0, -0.68, 0]} castShadow>
-          <cylinderGeometry args={[0.055, 0.065, 0.92, 24]} />
-          <meshStandardMaterial color="#1e293b" metalness={0.92} roughness={0.15} />
-        </mesh>
-        {[0, 1, 2, 3, 4].map((i) => {
-          const ang = (i * Math.PI * 2) / 5
-          return (
-            <group key={i} position={[0, -1.12, 0]} rotation={[0, ang, 0]}>
-              <mesh position={[0, 0, 0.34]} rotation={[0.1, 0, 0]} castShadow>
-                <boxGeometry args={[0.075, 0.06, 0.68]} />
-                <meshStandardMaterial color="#0f172a" metalness={0.88} roughness={0.2} />
-              </mesh>
-              <mesh position={[0, -0.09, 0.64]}>
-                <sphereGeometry args={[0.055, 16, 16]} />
-                <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
-              </mesh>
-            </group>
-          )
-        })}
-      </group>
-
-      {/* ══════════════════════════════════════════════════════════════════
-          7. VÁCH TƯỜNG ACOUSTIC SLAT WALL, ĐÈN NANOLEAF & SÀN GÓC GAMING
-      ══════════════════════════════════════════════════════════════════ */}
-      {/* Vách tường tiêu âm phía sau bàn (Acoustic Backdrop Wall) */}
-      <group position={[0, 0.35, -1.72]}>
+      <group position={[0, 0.15, -1.36]}>
+        {/* Tường nền đá Obsidian Matte */}
         <mesh receiveShadow>
-          <boxGeometry args={[8.4, 6.8, 0.12]} />
-          <meshStandardMaterial color="#070a12" roughness={0.75} metalness={0.15} />
+          <boxGeometry args={[8.2, 5.0, 0.12]} />
+          <meshStandardMaterial color="#070a12" roughness={0.78} metalness={0.12} />
         </mesh>
-        {/* Hệ lam gỗ tiêu âm dọc (Vertical Wood/Carbon Acoustic Slats) */}
-        {Array.from({ length: 28 }).map((_, i) => {
-          const sx = -3.9 + i * 0.29
+
+        {/* Phào trần hắt sáng LED Cove Lighting phía trên cùng & Len chân tường LED phía dưới */}
+        <mesh position={[0, 2.38, 0.08]}>
+          <boxGeometry args={[8.0, 0.08, 0.12]} />
+          <meshStandardMaterial color="#0f172a" roughness={0.4} metalness={0.5} />
+        </mesh>
+        <mesh position={[0, 2.33, 0.09]}>
+          <boxGeometry args={[7.9, 0.018, 0.02]} />
+          <meshStandardMaterial color="#38bdf8" emissive="#06b6d4" emissiveIntensity={2.4} toneMapped={false} />
+        </mesh>
+        <mesh position={[0, -2.38, 0.08]}>
+          <boxGeometry args={[8.0, 0.12, 0.06]} />
+          <meshStandardMaterial color="#0f172a" roughness={0.5} metalness={0.4} />
+        </mesh>
+        <mesh position={[0, -2.31, 0.09]}>
+          <boxGeometry args={[7.9, 0.014, 0.015]} />
+          <meshStandardMaterial color="#a855f7" emissive="#a855f7" emissiveIntensity={2.2} toneMapped={false} />
+        </mesh>
+
+        {/* Hệ Lam Gỗ Óc Chó Tiêu Âm (Walnut Acoustic Wood Slats) xen kẽ vách tối chuẩn Studio */}
+        {Array.from({ length: 26 }).map((_, i) => {
+          const sx = -3.35 + i * 0.25
+          const isWoodAccent = i >= 4 && i <= 19
           return (
             <mesh key={i} position={[sx, 0, 0.075]} receiveShadow>
-              <boxGeometry args={[0.12, 6.6, 0.04]} />
-              <meshStandardMaterial color="#161f30" roughness={0.55} metalness={0.25} />
+              <boxGeometry args={[0.105, 4.65, 0.045]} />
+              <meshStandardMaterial
+                color={isWoodAccent ? '#2b1d14' : '#131b2b'}
+                roughness={isWoodAccent ? 0.48 : 0.58}
+                metalness={0.22}
+              />
             </mesh>
           )
         })}
 
-        {/* Cụm Đèn Lục Giác Nanoleaf RGB Phát Sáng trên tường */}
+        {/* Tổ ong Đèn Lục Giác Nanoleaf RGB Phát Sáng trên vách lam gỗ */}
         {nanoleafPanels.map((np, idx) => (
-          <group key={idx} position={[np.pos[0], np.pos[1] - 0.35, 0.11]}>
+          <group key={idx} position={[np.pos[0], np.pos[1] - 0.15, np.pos[2]]}>
             <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.22, 0.22, 0.025, 6]} />
+              <cylinderGeometry args={[0.20, 0.20, 0.024, 6]} />
               <meshStandardMaterial
                 color={np.col}
                 emissive={np.col}
-                emissiveIntensity={2.6}
+                emissiveIntensity={2.5}
                 roughness={0.18}
                 toneMapped={false}
               />
@@ -626,32 +401,134 @@ export default function DreamGamingSetup3D({ children }) {
           </group>
         ))}
 
-        {/* Kệ trưng bày & Bảng Pegboard bên phải tường phía trên thùng PC */}
-        <group position={[2.15, 1.35, 0.12]}>
-          <mesh castShadow>
-            <boxGeometry args={[1.65, 0.06, 0.34]} />
-            <meshStandardMaterial color="#1e293b" metalness={0.75} roughness={0.25} />
+        {/* Kệ Nổi Gỗ Óc Chó (Floating Display Shelf) + Vật phẩm trưng bày Collector */}
+        <group position={[-0.38, 0.86, 0.22]}>
+          {/* Tấm kệ gỗ Óc Chó */}
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[2.35, 0.05, 0.32]} />
+            <meshStandardMaterial color="#2a1b12" metalness={0.35} roughness={0.42} />
           </mesh>
-          <mesh position={[0, -0.035, 0.16]}>
-            <boxGeometry args={[1.62, 0.015, 0.015]} />
-            <meshStandardMaterial color="#38bdf8" emissive="#06b6d4" emissiveIntensity={2.5} toneMapped={false} />
+          {/* Đèn LED Warm/Cyan hắt sáng gầm kệ xuống màn hình */}
+          <mesh position={[0, -0.028, 0.12]}>
+            <boxGeometry args={[2.28, 0.012, 0.014]} />
+            <meshStandardMaterial color="#38bdf8" emissive="#06b6d4" emissiveIntensity={2.4} toneMapped={false} />
+          </mesh>
+          {/* Vật phẩm 1 trên kệ: Hộp trưng bày Card Đồ Họa ROG Strix Collector Box */}
+          <group position={[-0.74, 0.145, -0.02]} rotation={[0, 0.12, 0]}>
+            <mesh castShadow>
+              <boxGeometry args={[0.42, 0.24, 0.11]} />
+              <meshStandardMaterial color="#111827" metalness={0.75} roughness={0.25} />
+            </mesh>
+            <mesh position={[0, 0, 0.056]}>
+              <planeGeometry args={[0.38, 0.19]} />
+              <meshStandardMaterial color="#ec4899" emissive="#db2777" emissiveIntensity={1.4} />
+            </mesh>
+          </group>
+          {/* Vật phẩm 2 trên kệ: Đồng hồ LED Kỹ thuật số để kệ */}
+          <group position={[0.0, 0.075, 0.02]}>
+            <mesh castShadow>
+              <boxGeometry args={[0.32, 0.10, 0.08]} />
+              <meshStandardMaterial color="#090d16" metalness={0.88} roughness={0.18} />
+            </mesh>
+            <mesh position={[0, 0, 0.041]}>
+              <planeGeometry args={[0.26, 0.06]} />
+              <meshStandardMaterial color="#22d3ee" emissive="#06b6d4" emissiveIntensity={2.5} toneMapped={false} />
+            </mesh>
+          </group>
+          {/* Vật phẩm 3 trên kệ: Chậu cây cảnh Mini Studio & Khối rubik công nghệ */}
+          <group position={[0.76, 0.08, 0.0]}>
+            <mesh castShadow>
+              <cylinderGeometry args={[0.07, 0.055, 0.11, 20]} />
+              <meshStandardMaterial color="#f8fafc" roughness={0.35} metalness={0.1} />
+            </mesh>
+            <mesh position={[0, 0.09, 0]} castShadow>
+              <dodecahedronGeometry args={[0.095, 1]} />
+              <meshStandardMaterial color="#10b981" roughness={0.65} metalness={0.1} />
+            </mesh>
+          </group>
+        </group>
+
+        {/* Khung Tranh Kỹ Thuật Hardware Blueprint Phát Sáng phía trên Thùng Máy PC */}
+        <group position={[1.62, 1.12, 0.11]}>
+          {/* Khung viền kim loại đen */}
+          <mesh castShadow>
+            <boxGeometry args={[1.15, 0.82, 0.04]} />
+            <meshStandardMaterial color="#0f172a" metalness={0.85} roughness={0.22} />
+          </mesh>
+          {/* Mặt tranh Blueprint Cyberpunk phát sáng nhẹ */}
+          <mesh position={[0, 0, 0.022]}>
+            <planeGeometry args={[1.05, 0.72]} />
+            <meshStandardMaterial color="#0c192c" emissive="#0284c7" emissiveIntensity={0.85} roughness={0.25} />
+          </mesh>
+          {/* Viền LED Backlit quanh khung tranh */}
+          <mesh position={[0, 0, -0.01]}>
+            <boxGeometry args={[1.18, 0.85, 0.01]} />
+            <meshStandardMaterial color="#38bdf8" emissive="#06b6d4" emissiveIntensity={2.2} toneMapped={false} />
           </mesh>
         </group>
       </group>
 
-      {/* Sàn phòng Gaming & Thảm trải sàn tròn phát sáng dưới ghế */}
+      {/* ══════════════════════════════════════════════════════════════════
+          5. VÁCH TƯỜNG TRÁI & CỬA SỔ CYBERPUNK NEON (LEFT ARCHITECTURAL WALL)
+      ══════════════════════════════════════════════════════════════════ */}
+      <group position={[-3.38, 0.15, 0.45]} rotation={[0, Math.PI / 2, 0]}>
+        {/* Tường bên trái tạo góc phòng ấm cúng chuẩn game Simulator */}
+        <mesh receiveShadow>
+          <boxGeometry args={[3.7, 5.0, 0.12]} />
+          <meshStandardMaterial color="#080c16" roughness={0.78} metalness={0.12} />
+        </mesh>
+
+        {/* Khung Cửa Sổ Kính Rèm Sáo Ngang (Venetian Blinds) hắt ánh sáng Cyberpunk */}
+        <group position={[0.15, 0.45, 0.07]}>
+          <mesh>
+            <boxGeometry args={[1.55, 1.85, 0.04]} />
+            <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.25} />
+          </mesh>
+          <mesh position={[0, 0, 0.01]}>
+            <planeGeometry args={[1.42, 1.72]} />
+            <meshStandardMaterial color="#0ea5e9" emissive="#0284c7" emissiveIntensity={1.35} toneMapped={false} />
+          </mesh>
+          {/* Các thanh rèm sáo ngang trên cửa sổ */}
+          {Array.from({ length: 11 }).map((_, bi) => (
+            <mesh key={bi} position={[0, -0.75 + bi * 0.15, 0.025]} rotation={[0.35, 0, 0]}>
+              <boxGeometry args={[1.40, 0.035, 0.01]} />
+              <meshStandardMaterial color="#0f172a" metalness={0.6} roughness={0.35} />
+            </mesh>
+          ))}
+        </group>
+
+        {/* Cụm 6 Tấm Mút Tiêu Âm Studio (Acoustic Foam Panels) góc tường */}
+        {[-1.15, -0.78].map((fx, xi) =>
+          [-0.25, 0.12, 0.49].map((fy, yi) => (
+            <mesh key={`foam-${xi}-${yi}`} position={[fx, fy, 0.075]} castShadow>
+              <boxGeometry args={[0.32, 0.32, 0.035]} />
+              <meshStandardMaterial
+                color={(xi + yi) % 2 === 0 ? '#1e293b' : '#0f172a'}
+                roughness={0.85}
+                metalness={0.1}
+              />
+            </mesh>
+          ))
+        )}
+      </group>
+
+      {/* ══════════════════════════════════════════════════════════════════
+          6. SÀN PHÒNG GAMING GỖ TỐI & THẢM LÓT GHẾ GAMING RGB (FLOOR_Y = -2.30)
+      ══════════════════════════════════════════════════════════════════ */}
       <group position={[0, FLOOR_Y, 0.2]}>
+        {/* Mặt sàn chính */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[12, 10]} />
-          <meshStandardMaterial color="#050811" roughness={0.65} metalness={0.2} />
+          <planeGeometry args={[10.5, 8.5]} />
+          <meshStandardMaterial color="#080c14" roughness={0.52} metalness={0.22} />
         </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.45, 0.01, 1.15]} receiveShadow>
-          <circleGeometry args={[1.75, 64]} />
-          <meshStandardMaterial color="#0f172a" roughness={0.85} metalness={0.1} />
+        {/* Thảm lót ghế Gaming hình bát giác/tròn viền LED Cyan dưới chân ghế */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.42, 0.008, 0.92]} receiveShadow>
+          <circleGeometry args={[1.48, 8]} />
+          <meshStandardMaterial color="#0f172a" roughness={0.82} metalness={0.12} />
         </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.45, 0.015, 1.15]}>
-          <ringGeometry args={[1.72, 1.76, 64]} />
-          <meshBasicMaterial color="#06b6d4" transparent opacity={0.65} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.42, 0.012, 0.92]}>
+          <ringGeometry args={[1.45, 1.49, 8]} />
+          <meshBasicMaterial color="#06b6d4" transparent opacity={0.72} />
         </mesh>
       </group>
     </group>

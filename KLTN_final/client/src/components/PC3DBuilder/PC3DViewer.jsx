@@ -11,7 +11,7 @@
 import { Suspense, useRef, useState, useEffect, useCallback, useMemo, Component } from 'react'
 
 import { Canvas, useThree, useFrame } from '@react-three/fiber'
-import { OrbitControls, Environment, ContactShadows, Center, Html, AdaptiveDpr, AdaptiveEvents } from '@react-three/drei'
+import { OrbitControls, Environment, Lightformer, ContactShadows, Center, Html, AdaptiveDpr, AdaptiveEvents } from '@react-three/drei'
 import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import {
@@ -200,33 +200,33 @@ const DREAM_SETUP_CAMERA_PRESETS = [
     id: 'dream_overview',
     name: 'Góc Gaming Toàn Cảnh',
     icon: Camera,
-    pos: [-0.25, 0.72, 5.35],
-    target: [-0.15, -0.32, -0.15],
-    desc: 'Bao quát trọn bộ bàn Gaming, 2 màn hình, ghế, phím chuột và dàn PC'
+    pos: [0.35, 0.32, 4.55],
+    target: [-0.12, -0.58, -0.10],
+    desc: 'Bao quát trọn bộ phòng Gaming Simulator: Bàn nâng hạ, màn hình cong, ghế, loa, tai nghe và dàn PC'
   },
   {
     id: 'dream_pov',
     name: 'Góc Ngồi Chiến Game',
     icon: Cpu,
-    pos: [-0.45, 0.22, 2.15],
-    target: [-0.45, -0.18, -0.58],
-    desc: 'Góc nhìn trực diện từ vị trí người ngồi trước 2 màn hình OLED & phím cơ'
+    pos: [-0.38, 0.12, 1.95],
+    target: [-0.38, -0.25, -0.55],
+    desc: 'Góc nhìn trực diện từ vị trí người ngồi trước màn hình cong, loa kiểm âm & phím cơ'
   },
   {
     id: 'dream_pc_closeup',
     name: 'Cận Cảnh Dàn PC Trên Bàn',
     icon: Zap,
-    pos: [1.55, 0.15, 2.45],
-    target: [1.95, -0.35, -0.12],
+    pos: [1.18, -0.05, 1.85],
+    target: [1.56, -0.40, -0.14],
     desc: 'Ngắm trọn thùng máy PC 3D với đầy đủ 8 linh kiện đặt trên mặt bàn'
   },
   {
     id: 'dream_gear',
     name: 'Cận Cảnh Phím Cơ & Gear',
     icon: MemoryStick,
-    pos: [-0.35, -0.25, 1.55],
-    target: [-0.45, -1.15, 0.25],
-    desc: 'Cận cảnh bàn phím cơ Custom 75%, chuột Superlight, loa và tai nghe'
+    pos: [-0.38, -0.10, 1.45],
+    target: [-0.45, -0.88, 0.25],
+    desc: 'Cận cảnh bàn phím cơ RGB, chuột Ice Claw, loa kiểm âm và giá treo tai nghe'
   },
 ]
 
@@ -494,15 +494,15 @@ const PART_META = {
   psu: { label: 'Nguồn PSU' },
 }
 
-// Precise CAD engineering exploded view vectors (physical separation along mounting axes)
+// Precise CAD engineering exploded view vectors (physical separation along mounting axes without clipping through case roof/walls)
 const EXPLODE_VEC = {
-  motherboard: [0, 0, 0.15],
-  cpu: [0, 0, 0.38],
-  cpu_cooler: [0, 0, 0.58],
-  ram: [0, 0.42, 0.35],
-  storage: [0, 0, 0.48],
-  gpu: [0, 0, 0.78],
-  psu: [-0.42, 0, 0],
+  motherboard: [0, 0, 0.08],
+  cpu: [0, 0, 0.22],
+  cpu_cooler: [0, 0, 0.42],
+  ram: [0, 0, 0.30],
+  storage: [0, 0, 0.28],
+  gpu: [0, 0, 0.48],
+  psu: [0, 0, 0.26],
 }
 
 function Scene({
@@ -550,14 +550,14 @@ function Scene({
 
   // GPU placement: aligned with PCIe x16 slot on real motherboard GLB and rear PCIe bracket of NZXT case
   const gpuSpec = pickRealSpec('gpu', gpuData || {}, { vertical: verticalGpu })
-  const gpuLen = gpuSpec?.fitSize || 1.56
+  const gpuLen = gpuSpec?.fitSize || 1.54
   const gpuPos = verticalGpu
-    ? [-0.15, -0.18, 0.04]
-    : at(-board.W / 2 + gpuLen / 2 - 0.02, board.pcie[1] - 0.06, 0.04)
+    ? [-0.18, -0.18, 0.04]
+    : at(-board.W / 2 + gpuLen / 2 - 0.01, board.pcie[1] - 0.06, 0.035)
 
   // Storage placement: 3.5" HDD sits in the lower cage, 2.5" SSD on shroud tray, M.2 NVMe on the board M.2 slot
   const storageSpec = storageData ? pickRealSpec('storage', storageData) : null
-  const m2Pos = at(board.m2[0], board.m2[1], 0.024)
+  const m2Pos = at(board.m2[0], board.m2[1], 0.025)
 
   const ramSticks = [board.ram[1], board.ram[3]]
   const ramMid = [(ramSticks[0][0] + ramSticks[1][0]) / 2, ramSticks[0][1]]
@@ -610,32 +610,32 @@ function Scene({
 
       {/* ── CPU ────────────────────────────────────────────── */}
       {cpuData && isPartReady('cpu') ? (
-        <PartShell {...shellProps('cpu')} position={at(board.cpu[0], board.cpu[1], 0.05)}>
+        <PartShell {...shellProps('cpu')} position={at(board.cpu[0], board.cpu[1], 0.024)}>
           <CpuModel data={cpuData} onClick={pick('cpu')} />
         </PartShell>
       ) : (
-        <EmptySlot type="cpu" label="CPU" position={at(board.cpu[0], board.cpu[1], 0.06)} size={[0.24, 0.24, 0.05]} onClick={onChangePart} />
+        <EmptySlot type="cpu" label="CPU" position={at(board.cpu[0], board.cpu[1], 0.04)} size={[0.24, 0.24, 0.05]} onClick={onChangePart} />
       )}
 
       {/* ── CPU cooler ─────────────────────────────────────── */}
       {coolerData && isPartReady('cpu_cooler') ? (
-        <PartShell {...shellProps('cpu_cooler')} position={at(board.cpu[0], board.cpu[1], 0.07)}>
+        <PartShell {...shellProps('cpu_cooler')} position={at(board.cpu[0], board.cpu[1], 0.040)}>
           <CoolerModel data={coolerData} rgbThemeKey={rgbThemeKey} explode={explode} onClick={pick('cpu_cooler')} />
         </PartShell>
       ) : (
-        <EmptySlot type="cpu_cooler" label="Tản nhiệt" position={at(board.cpu[0], board.cpu[1], 0.45)} size={[0.62, 0.62, 0.7]} onClick={onChangePart} />
+        <EmptySlot type="cpu_cooler" label="Tản nhiệt" position={at(board.cpu[0], board.cpu[1], 0.42)} size={[0.62, 0.62, 0.7]} onClick={onChangePart} />
       )}
 
       {/* ── RAM ────────────────────────────────────────────── */}
       {ramData && isPartReady('ram') ? (
-        <PartShell {...shellProps('ram')} position={at(0, 0, 0.025)}>
+        <PartShell {...shellProps('ram')} position={at(0, 0, 0.018)}>
           <RamModel data={ramData} slots={board.ram} rgbThemeKey={rgbThemeKey} onClick={pick('ram')} />
         </PartShell>
       ) : (
-        <EmptySlot type="ram" label="RAM" position={at(ramMid[0], ramMid[1], 0.14)} size={[0.2, 0.68, 0.24]} onClick={onChangePart} />
+        <EmptySlot type="ram" label="RAM" position={at(ramMid[0], ramMid[1], 0.14)} size={[0.2, 0.56, 0.24]} onClick={onChangePart} />
       )}
 
-      {/* ── Storage (Anatomical 3D placement: M.2 on motherboard, 2.5" on shroud tray, 3.5" HDD in cage) ── */}
+      {/* ── Storage (Anatomical 3D placement: M.2 on motherboard, 2.5" on flat left PSU shroud tray, 3.5" HDD in cage) ── */}
       {(() => {
         const isM2 = !storageSpec || storageSpec?.id === 'samsung_ssd_kit'
         const isHdd = storageSpec?.id === 'wd_green_hdd'
@@ -643,7 +643,7 @@ function Scene({
           ? m2Pos
           : isHdd
           ? [0.35, -0.96, 0.0]
-          : [-0.05, -0.61, 0.18]
+          : [-0.58, -0.562, 0.08]
         const storageDrop = isM2
           ? [0, 0, 0.5]
           : isHdd
@@ -1271,10 +1271,10 @@ export default function PC3DViewer({
         </div>
       </div>
 
-      {/* ── 3D Canvas (Retina 2x DPR + Hardware MSAA + 16x Anisotropy) ── */}
+      {/* ── 3D Canvas (Adaptive 1.5x DPR + Hardware MSAA + Optimized 1024 Shadow Map) ── */}
       <Canvas
-        camera={{ position: [1.35, 0.40, 4.45], fov: 38 }}
-        dpr={[1, Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 2 : 2, 2)]}
+        camera={{ position: [1.35, 0.40, 4.45], fov: 38, near: 0.05, far: 60 }}
+        dpr={[1, Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1.5 : 1.5, 1.5)]}
         shadows="soft"
         gl={{
           antialias: true,
@@ -1302,15 +1302,15 @@ export default function PC3DViewer({
             intensity={currentEnv.sunIntensity}
             color={currentEnv.sunColor}
             castShadow
-            shadow-mapSize-width={2048}
-            shadow-mapSize-height={2048}
+            shadow-mapSize-width={1024}
+            shadow-mapSize-height={1024}
             shadow-camera-near={0.5}
             shadow-camera-far={12}
-            shadow-camera-left={-3}
-            shadow-camera-right={3}
-            shadow-camera-top={3}
-            shadow-camera-bottom={-3}
-            shadow-bias={-0.0003}
+            shadow-camera-left={-3.5}
+            shadow-camera-right={3.5}
+            shadow-camera-top={3.5}
+            shadow-camera-bottom={-3.5}
+            shadow-bias={-0.0004}
           />
           <directionalLight position={[-3.5, 2.5, 3.0]} intensity={1.2} color="#dbeafe" />
           <directionalLight position={[-2.5, 3.0, -5.0]} intensity={1.0} color="#b8c8e0" />
@@ -1324,7 +1324,9 @@ export default function PC3DViewer({
             </>
           )}
 
-          {currentEnv.hasGrid && <gridHelper args={[16, 16, '#1e293b', '#141b2a']} position={[0, -1.35, 0]} />}
+          {currentEnv.hasGrid && !isDreamSetup && !inspectedPart && (
+            <gridHelper args={[16, 16, '#1e293b', '#141b2a']} position={[0, -1.35, 0]} />
+          )}
 
           <CameraController
             cameraTarget={cameraTarget}
@@ -1394,17 +1396,24 @@ export default function PC3DViewer({
           <PostEffects theme={currentTheme} />
 
           <ContactShadows
-            position={[0, -1.34, 0]}
-            opacity={currentEnv.hasBg ? 0.85 : 0.75}
-            scale={10}
-            blur={1.2}
+            position={[0, isDreamSetup ? -2.29 : -1.34, 0]}
+            opacity={currentEnv.hasBg ? 0.85 : 0.72}
+            scale={isDreamSetup ? 12 : 10}
+            blur={1.4}
             far={4.0}
-            resolution={512}
+            resolution={256}
             frames={1}
             color={currentEnv.hasBg ? '#2d251d' : '#000000'}
           />
 
-          <Environment preset={currentEnv.preset} background={currentEnv.hasBg} blur={0.10} />
+          <SafePostEffects>
+            <Environment frames={1} resolution={256}>
+              <Lightformer intensity={2.4} rotation-x={Math.PI / 2} position={[0, 4.5, 0]} scale={[8, 8, 1]} color="#ffffff" />
+              <Lightformer intensity={1.8} rotation-y={Math.PI / 2} position={[-5, 1.5, 0]} scale={[8, 3, 1]} color="#dbeafe" />
+              <Lightformer intensity={1.8} rotation-y={-Math.PI / 2} position={[5, 1.5, 0]} scale={[8, 3, 1]} color="#f8fafc" />
+              <Lightformer intensity={1.2} position={[0, 1.2, 5]} scale={[6, 3, 1]} color="#e0f2fe" />
+            </Environment>
+          </SafePostEffects>
 
           <OrbitControls
             ref={controlsRef}
@@ -1415,7 +1424,7 @@ export default function PC3DViewer({
             dampingFactor={0.06}
             target={ORBIT_TARGET}
             minDistance={0.35}
-            maxDistance={9}
+            maxDistance={14}
             minPolarAngle={0.05}
             maxPolarAngle={Math.PI / 2 + 0.35}
             autoRotate={autoRotate}

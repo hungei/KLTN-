@@ -175,9 +175,9 @@ function RealCorsairH150iAIO({
   }, [scene, isWhite, theme])
 
   // CPU cooler PartShell is at world [-0.26, 0.44, -0.39].
-  // Placing radGroup at local [0.16, 0.52, 0.37] puts it at world [-0.10, 0.96, -0.02],
-  // tucked cleanly under the NZXT top interior ceiling (Y = 1.15) and centered between rear (-1.05) and front (+0.85)!
-  const radLocalPos = [0.16, 0.52 + explode * 0.45, 0.37]
+  // Placing radGroup at local [0.16, 0.50, 0.37] puts it at world [-0.10, 0.94, -0.02],
+  // tucked cleanly under the NZXT top interior ceiling (Y = 1.15) and never punching through the roof on explode!
+  const radLocalPos = [0.16, 0.50, 0.37 - explode * 0.22]
 
   // Connect braided hoses from the real pump fittings ([0.14, ±0.03, 0.05]) to the real radiator barb fittings
   const tube1Points = [

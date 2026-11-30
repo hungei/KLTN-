@@ -22,6 +22,9 @@ const AXIS = {
 }
 const AXIS_IDX = { x: 0, y: 1, z: 2 }
 
+// Module-level cache of computed bounding boxes per (url + orientKey) to eliminate repeated vertex traversal
+const BOUNDING_BOX_CACHE = new Map()
+
 class GLBBoundary extends Component {
   state = { failed: false }
   static getDerivedStateFromError() { return { failed: true } }
@@ -52,8 +55,17 @@ function Inner({ spec, vertical, rgbThemeKey }) {
 
     const isBuildCores = /\/buildcores\//i.test(spec.url)
     const isDominatorRam = /corsair_dominator_rgb_ram/i.test(spec.url)
+    const isXpgRam = /xpg_d41_dual_kit_ram/i.test(spec.url)
+    const isProMobo = /motherboard__components/i.test(spec.url)
+    const isSamsungKit = /ssd_kit_-_samsung/i.test(spec.url)
+    const isStoragePack = /storage_ssd_hdd_m\.2/i.test(spec.url)
 
     clone.traverse((o) => {
+      // Hide baked-in RAM/M2 duplicates on motherboard__components.glb so user-selected RAM & SSD slot in cleanly
+      if (isProMobo && /^(RAM|RAM1|RAM2|RAM3|M2)$/i.test(o.name)) {
+        o.visible = false
+        return
+      }
       if (!o.isMesh) return
       // Hide BuildCores helper collision / port / bbox boxes
       if (isBuildCores && /^(RADIATOR_BBOX|CPU_BLOCK_MOUNT|.*PORT|GHOST_GPU_EXTENSION|RADIATOR_CASE_FAN)/i.test(o.name)) {
@@ -65,30 +77,60 @@ function Inner({ spec, vertical, rgbThemeKey }) {
         o.visible = false
         return
       }
+      // Keep single stick (Object_9..12) from xpg_d41_dual_kit_ram.glb so RamModel places 2 vertical dual-channel sticks
+      if (isXpgRam && /^(Object_4|Object_5|Object_6|Object_7)$/i.test(o.name)) {
+        o.visible = false
+        return
+      }
+      // Keep single M.2 module (Object_4..5) from ssd_kit_-_samsung.glb
+      if (isSamsungKit && /^(Object_7|Object_8)$/i.test(o.name)) {
+        o.visible = false
+        return
+      }
+      // Keep single 2.5" SATA SSD (Object_4..8) from storage_ssd_hdd_m.2.glb pack
+      if (isStoragePack && /^Object_(1[0-9]|2[0-9])$/i.test(o.name)) {
+        o.visible = false
+        return
+      }
 
       if (o.geometry && !o.geometry.boundingSphere) {
         o.geometry.computeBoundingSphere()
       }
-      const meshRadius = o.geometry?.boundingSphere?.radius ?? 1
-      // Chỉ bật đổ bóng (castShadow) cho các khối cấu trúc chính, bỏ qua hàng trăm linh kiện tụ/trở SMD siêu nhỏ để tăng 75% tốc độ dựng hình
-      o.castShadow = meshRadius > 0.05
       o.receiveShadow = true
 
       const fix = (m) => {
         if (!m) return m
         const c = m.clone()
         ;['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'].forEach((k) => {
-          if (c[k]) {
-            c[k].anisotropy = maxAniso
-            if (c[k].minFilter) c[k].minFilter = THREE.LinearMipmapLinearFilter
-            if (c[k].magFilter) c[k].magFilter = THREE.LinearFilter
-            c[k].needsUpdate = true
+          const tex = c[k]
+          if (tex && tex.anisotropy !== maxAniso) {
+            tex.anisotropy = maxAniso
           }
         })
 
         const matName = `${m.name || ''}`.toLowerCase()
         // Match only dedicated RGB LED strip materials (using word boundaries so "LightGreen" CPU PCB is never matched)
         const isRgbZone = /\b(rgb|argb|led|lightbar|diffuser|neon)\b/i.test(matName) || /^rgb\./i.test(matName)
+
+        // Make the real display texture inside showroom/screen.glb glow like an active OLED gaming monitor
+        if (/screen\.glb/i.test(spec.url) && c.map) {
+          c.emissive = new THREE.Color('#ffffff')
+          c.emissiveMap = c.map
+          c.emissiveIntensity = 0.92
+        }
+        // Make the perimeter LED border on showroom/mouse_pad_keyboard_pad.glb glow
+        if (/mouse_pad_keyboard_pad\.glb/i.test(spec.url) && matName === 'material.002') {
+          c.emissive = new THREE.Color('#ef4444')
+          c.emissiveIntensity = 1.8
+        }
+        // Soften unshaded flat white fan blades on hyper_212_spectrum.glb into translucent ARGB polycarbonate blades
+        if (/hyper_212_spectrum\.glb/i.test(spec.url) && matName === 'material') {
+          c.color = new THREE.Color('#94a3b8')
+          c.metalness = 0.35
+          c.roughness = 0.22
+          c.emissive = new THREE.Color(theme.primary)
+          c.emissiveIntensity = 0.25
+        }
 
         // Only normalize untextured BuildCores ghost CAD models into solid hardware metal/PCB
         if (isBuildCores) {
@@ -117,23 +159,40 @@ function Inner({ spec, vertical, rgbThemeKey }) {
     const inner = new THREE.Group()
     inner.quaternion.copy(buildQuaternion(orientList(spec, vertical)))
     inner.add(clone)
-    inner.updateMatrixWorld(true)
 
-    const box = new THREE.Box3()
-    inner.traverse((o) => {
-      if (o.isMesh && o.visible) {
-        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox()
-        const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)
-        box.union(b)
+    const cacheKey = `${spec.url}::${orientKey}`
+    let box = BOUNDING_BOX_CACHE.get(cacheKey)
+    if (!box) {
+      inner.updateMatrixWorld(true)
+      box = new THREE.Box3()
+      inner.traverse((o) => {
+        if (o.isMesh && o.visible) {
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox()
+          const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)
+          box.union(b)
+        }
+      })
+      if (box.isEmpty()) {
+        box.setFromObject(inner)
       }
-    })
-    if (box.isEmpty()) {
-      box.setFromObject(inner)
+      BOUNDING_BOX_CACHE.set(cacheKey, box.clone())
+    } else {
+      box = box.clone()
     }
+
     const size = box.getSize(new THREE.Vector3())
     const dim = size.getComponent(AXIS_IDX[spec.fitAxis])
     const scale = dim > 0 ? spec.fitSize / dim : 1
     const c = box.getCenter(new THREE.Vector3())
+
+    // Enable castShadow ONLY on major structural meshes in world scale (> 0.14 world units),
+    // skipping hundreds of tiny SMD capacitors/pins that would otherwise bottleneck shadow maps
+    inner.traverse((o) => {
+      if (o.isMesh && o.visible) {
+        const worldRadius = (o.geometry?.boundingSphere?.radius ?? 1) * scale
+        o.castShadow = !isProMobo && worldRadius > 0.14
+      }
+    })
 
     let p
     switch (spec.anchor) {

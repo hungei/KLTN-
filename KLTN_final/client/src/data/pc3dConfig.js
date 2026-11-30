@@ -15,8 +15,8 @@ export const CASE_DIMS = {
 }
 
 // Back tray plate is at Z = -0.49.
-// Motherboard is mounted on standoffs at Z = -0.46 (NO FLOATING GAP!).
-export const MB_POSITION = [-0.38, 0.22, -0.46]
+// Motherboard is mounted on standoffs at Z = -0.46, flush with the rear I/O panel at X = -1.04.
+export const MB_POSITION = [-0.44, 0.22, -0.46]
 export const MB_DIMS = {
   'ATX':       { w: 1.24, h: 1.48 },
   'Micro-ATX': { w: 1.24, h: 1.28 },

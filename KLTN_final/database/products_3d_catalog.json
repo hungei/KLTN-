@@ -1,8 +1,9 @@
 {
   "metadata": {
-    "title": "Danh sách 47 Sản phẩm Chuẩn Đã Gắn 1-1 Với Mô hình 3D (.GLB) Trong Build PC 3D",
-    "description": "File dữ liệu riêng chứa đúng 47 sản phẩm phần cứng đã được gắn 1-1 với 47 tệp mô hình 3D .glb đã tải về trong /models/real/. Người dùng có thể tự do lựa chọn, xem xoay 360° và lắp ráp, thay đổi tùy ý từng bộ phận trong chức năng Build PC 3D (/builder).",
+    "title": "Danh sách 47 Linh kiện Build PC 3D & 06 Thiết bị Phòng Gaming Showroom 3D (.GLB)",
+    "description": "File dữ liệu riêng chứa đúng 47 sản phẩm linh kiện lắp ráp gắn 1-1 với 47 tệp mô hình 3D .glb cùng 06 mô hình 3D thiết bị Phòng Gaming từ thư mục showroom (/models/showroom/*.glb) kết hợp tạo thành chuyển cảnh Góc Gaming Dream Setup 3D hoàn thiện.",
     "totalProductsLinked3D": 47,
+    "totalShowroomGamingModels3D": 6,
     "countsByComponentType": {
       "case": 6,
       "motherboard": 5,
@@ -14,6 +15,68 @@
       "psu": 2
     }
   },
+  "showroomGamingRoomModels": [
+    {
+      "id": 9401,
+      "sku": "3D-SHOWROOM-SCREEN",
+      "name": "Màn hình Gaming Cong Ultrawide & Webcam 3D (Showroom Dream Setup)",
+      "brand": "ROG / Samsung Odyssey",
+      "componentType": "showroom_gear",
+      "price": 18990000,
+      "glbUrl": "/models/showroom/screen.glb",
+      "fileSizeKb": 373.6
+    },
+    {
+      "id": 9402,
+      "sku": "3D-SHOWROOM-KEYBOARD",
+      "name": "Bàn phím cơ Gaming RGB Full-Size 3D (Showroom Dream Setup)",
+      "brand": "Corsair / Razer",
+      "componentType": "showroom_gear",
+      "price": 3490000,
+      "glbUrl": "/models/showroom/gaming_keyboard.glb",
+      "fileSizeKb": 3145.2
+    },
+    {
+      "id": 9403,
+      "sku": "3D-SHOWROOM-MOUSE",
+      "name": "Chuột Gaming Ice Claw RGB Ergonomic 3D (Showroom Dream Setup)",
+      "brand": "Logitech / Razer",
+      "componentType": "showroom_gear",
+      "price": 2290000,
+      "glbUrl": "/models/showroom/ice_claw_mouse.glb",
+      "fileSizeKb": 1896.0
+    },
+    {
+      "id": 9404,
+      "sku": "3D-SHOWROOM-DESKPAD",
+      "name": "Thảm Lót Chuột & Bàn Phím Gaming XXL Viền LED 3D (Showroom Dream Setup)",
+      "brand": "SteelSeries QcK Prism",
+      "componentType": "showroom_gear",
+      "price": 890000,
+      "glbUrl": "/models/showroom/mouse_pad_keyboard_pad.glb",
+      "fileSizeKb": 967.4
+    },
+    {
+      "id": 9405,
+      "sku": "3D-SHOWROOM-HEADPHONE",
+      "name": "Tai Nghe Gaming Pro Surround RGB 3D (Showroom Dream Setup)",
+      "brand": "HyperX / ROG Delta",
+      "componentType": "showroom_gear",
+      "price": 3290000,
+      "glbUrl": "/models/showroom/gaming_headphone.glb",
+      "fileSizeKb": 13685.3
+    },
+    {
+      "id": 9406,
+      "sku": "3D-SHOWROOM-CHAIR",
+      "name": "Ghế Gaming Công Thái Học Ergonomic Pro 3D (Showroom Dream Setup)",
+      "brand": "Secretlab / Corsair TC100",
+      "componentType": "showroom_gear",
+      "price": 7990000,
+      "glbUrl": "/models/showroom/ghe_gaming.glb",
+      "fileSizeKb": 6973.9
+    }
+  ],
   "productsByCategory": {
     "case": [
       {
@@ -301,11 +364,15 @@
           "orient": [
             [
               "x",
-              90
+              57.27
             ],
             [
               "y",
-              -45
+              15.87
+            ],
+            [
+              "z",
+              26.3
             ]
           ],
           "loadPriority": 2,
@@ -343,7 +410,20 @@
           "fitAxis": "y",
           "fitSize": 1.48,
           "anchor": "backCenter",
-          "orient": [],
+          "orient": [
+            [
+              "x",
+              19.56
+            ],
+            [
+              "y",
+              -15.04
+            ],
+            [
+              "z",
+              -0.21
+            ]
+          ],
           "loadPriority": 2,
           "fileSizeKb": 1382.2,
           "fileExistsOnDisk": true
@@ -417,7 +497,7 @@
           "anchor": "backCenter",
           "orient": [
             [
-              "x",
+              "y",
               90
             ]
           ],
@@ -584,7 +664,15 @@
           "orient": [
             [
               "x",
-              45
+              29.29
+            ],
+            [
+              "y",
+              -27.11
+            ],
+            [
+              "z",
+              13.44
             ]
           ],
           "loadPriority": 3,
@@ -977,7 +1065,7 @@
           "modelLabel": "Tản nhiệt khí Cooler Master Hyper 212 Spectrum ARGB",
           "glbUrl": "/models/real/hyper_212_spectrum.glb",
           "fitAxis": "z",
-          "fitSize": 0.62,
+          "fitSize": 0.56,
           "anchor": "baseSlab",
           "orient": [
             [
@@ -1016,12 +1104,16 @@
           "modelLabel": "Tản nhiệt tháp Cooler Master MasterAir 6 ống đồng",
           "glbUrl": "/models/real/cooler_master_cpu_cooler.glb",
           "fitAxis": "z",
-          "fitSize": 0.64,
+          "fitSize": 0.56,
           "anchor": "baseSlab",
           "orient": [
             [
               "x",
               90
+            ],
+            [
+              "z",
+              -90
             ]
           ],
           "loadPriority": 5,
@@ -1055,7 +1147,7 @@
           "modelLabel": "Tản nhiệt tháp ARGB Dual Fan Tower Edition",
           "glbUrl": "/models/real/cooler_rbg.glb",
           "fitAxis": "x",
-          "fitSize": 0.54,
+          "fitSize": 0.48,
           "anchor": "baseSlab",
           "orient": [],
           "loadPriority": 5,
@@ -1089,7 +1181,7 @@
           "modelLabel": "Tản nhiệt tháp đôi Twin-Tower 6 Heatpipe",
           "glbUrl": "/models/real/pc_cooler_2.glb",
           "fitAxis": "y",
-          "fitSize": 0.56,
+          "fitSize": 0.48,
           "anchor": "baseSlab",
           "orient": [],
           "loadPriority": 5,
@@ -1123,11 +1215,11 @@
           "modelLabel": "Tản nhiệt nước AIO 120 Compact Liquid Cooler",
           "glbUrl": "/models/real/liquid-cooler.glb",
           "fitAxis": "y",
-          "fitSize": 0.58,
+          "fitSize": 0.5,
           "anchor": "baseSlab",
           "orient": [
             [
-              "x",
+              "y",
               90
             ]
           ],
@@ -1162,7 +1254,7 @@
           "modelLabel": "Tản nhiệt khí PC Cooler Standard 4 Heatpipe",
           "glbUrl": "/models/real/pc_cooler.glb",
           "fitAxis": "x",
-          "fitSize": 0.5,
+          "fitSize": 0.46,
           "anchor": "baseSlab",
           "orient": [
             [
@@ -1204,12 +1296,12 @@
           "modelLabel": "Corsair Dominator Platinum RGB DDR5",
           "glbUrl": "/models/real/corsair_dominator_rgb_ram.glb",
           "fitAxis": "y",
-          "fitSize": 0.64,
+          "fitSize": 0.56,
           "anchor": "backCenter",
           "orient": [
             [
               "x",
-              -90
+              90
             ]
           ],
           "loadPriority": 4,
@@ -1244,7 +1336,7 @@
           "modelLabel": "G.Skill TridentZ RGB DDR5",
           "glbUrl": "/models/real/ram_g-radient_totally_not_tridentz.glb",
           "fitAxis": "y",
-          "fitSize": 0.64,
+          "fitSize": 0.56,
           "anchor": "backCenter",
           "orient": [
             [
@@ -1284,9 +1376,22 @@
           "modelLabel": "ADATA XPG SPECTRIX D41 RGB",
           "glbUrl": "/models/real/xpg_d41_dual_kit_ram.glb",
           "fitAxis": "y",
-          "fitSize": 0.64,
+          "fitSize": 0.56,
           "anchor": "backCenter",
-          "orient": [],
+          "orient": [
+            [
+              "x",
+              77.34
+            ],
+            [
+              "y",
+              45.58
+            ],
+            [
+              "z",
+              -119.78
+            ]
+          ],
           "loadPriority": 4,
           "fileSizeKb": 271.4,
           "fileExistsOnDisk": true
@@ -1319,7 +1424,7 @@
           "modelLabel": "Crucial DDR4 16GB (PCB trần)",
           "glbUrl": "/models/real/ram_crucial_ddr4_16gb.glb",
           "fitAxis": "y",
-          "fitSize": 0.64,
+          "fitSize": 0.56,
           "anchor": "backCenter",
           "orient": [
             [
@@ -1359,11 +1464,11 @@
           "modelLabel": "RAM DDR5 BuildCores Heatspreader Edition",
           "glbUrl": "/models/real/buildcores/ghost_ddr5.glb",
           "fitAxis": "y",
-          "fitSize": 0.64,
+          "fitSize": 0.56,
           "anchor": "backCenter",
           "orient": [
             [
-              "z",
+              "y",
               90
             ]
           ],
@@ -1404,12 +1509,7 @@
           "fitAxis": "x",
           "fitSize": 1.56,
           "anchor": "backCenter",
-          "orient": [
-            [
-              "x",
-              180
-            ]
-          ],
+          "orient": [],
           "loadPriority": 6,
           "fileSizeKb": 6626.7,
           "fileExistsOnDisk": true
@@ -1448,11 +1548,11 @@
           "orient": [
             [
               "y",
-              90
+              -90
             ],
             [
               "x",
-              -90
+              90
             ]
           ],
           "loadPriority": 6,
@@ -1493,11 +1593,11 @@
           "orient": [
             [
               "y",
-              90
+              -90
             ],
             [
               "x",
-              -90
+              90
             ]
           ],
           "loadPriority": 6,
@@ -1538,7 +1638,7 @@
           "orient": [
             [
               "x",
-              -90
+              90
             ]
           ],
           "loadPriority": 6,
@@ -1619,8 +1719,12 @@
           "anchor": "backCenter",
           "orient": [
             [
+              "z",
+              180
+            ],
+            [
               "y",
-              90
+              -90
             ]
           ],
           "loadPriority": 6,
@@ -1697,7 +1801,7 @@
           "modelLabel": "SSD Samsung 990 PRO M.2 NVMe PCIe 4.0 Heatsink",
           "glbUrl": "/models/real/ssd_kit_-_samsung.glb",
           "fitAxis": "x",
-          "fitSize": 0.38,
+          "fitSize": 0.36,
           "anchor": "backCenter",
           "orient": [
             [
@@ -1740,14 +1844,9 @@
           "modelLabel": "Ổ cứng SSD Samsung 860 EVO & M.2 SuperSpeed",
           "glbUrl": "/models/real/storage_ssd_hdd_m.2.glb",
           "fitAxis": "x",
-          "fitSize": 0.46,
-          "anchor": "backCenter",
-          "orient": [
-            [
-              "x",
-              90
-            ]
-          ],
+          "fitSize": 0.42,
+          "anchor": "bottomCenter",
+          "orient": [],
           "loadPriority": 7,
           "fileSizeKb": 5907.7,
           "fileExistsOnDisk": true
@@ -1860,11 +1959,7 @@
           "orient": [
             [
               "y",
-              90
-            ],
-            [
-              "x",
-              90
+              -90
             ]
           ],
           "loadPriority": 8,
@@ -1987,11 +2082,15 @@
       "orient": [
         [
           "x",
-          90
+          57.27
         ],
         [
           "y",
-          -45
+          15.87
+        ],
+        [
+          "z",
+          26.3
         ]
       ],
       "loadPriority": 2,
@@ -2006,7 +2105,20 @@
       "fitAxis": "y",
       "fitSize": 1.48,
       "anchor": "backCenter",
-      "orient": [],
+      "orient": [
+        [
+          "x",
+          19.56
+        ],
+        [
+          "y",
+          -15.04
+        ],
+        [
+          "z",
+          -0.21
+        ]
+      ],
       "loadPriority": 2,
       "fileSizeKb": 1382.2,
       "fileExistsOnDisk": true
@@ -2034,7 +2146,7 @@
       "anchor": "backCenter",
       "orient": [
         [
-          "x",
+          "y",
           90
         ]
       ],
@@ -2107,7 +2219,15 @@
       "orient": [
         [
           "x",
-          45
+          29.29
+        ],
+        [
+          "y",
+          -27.11
+        ],
+        [
+          "z",
+          13.44
         ]
       ],
       "loadPriority": 3,
@@ -2272,7 +2392,7 @@
       "modelLabel": "Tản nhiệt khí Cooler Master Hyper 212 Spectrum ARGB",
       "glbUrl": "/models/real/hyper_212_spectrum.glb",
       "fitAxis": "z",
-      "fitSize": 0.62,
+      "fitSize": 0.56,
       "anchor": "baseSlab",
       "orient": [
         [
@@ -2290,12 +2410,16 @@
       "modelLabel": "Tản nhiệt tháp Cooler Master MasterAir 6 ống đồng",
       "glbUrl": "/models/real/cooler_master_cpu_cooler.glb",
       "fitAxis": "z",
-      "fitSize": 0.64,
+      "fitSize": 0.56,
       "anchor": "baseSlab",
       "orient": [
         [
           "x",
           90
+        ],
+        [
+          "z",
+          -90
         ]
       ],
       "loadPriority": 5,
@@ -2308,7 +2432,7 @@
       "modelLabel": "Tản nhiệt tháp ARGB Dual Fan Tower Edition",
       "glbUrl": "/models/real/cooler_rbg.glb",
       "fitAxis": "x",
-      "fitSize": 0.54,
+      "fitSize": 0.48,
       "anchor": "baseSlab",
       "orient": [],
       "loadPriority": 5,
@@ -2321,7 +2445,7 @@
       "modelLabel": "Tản nhiệt tháp đôi Twin-Tower 6 Heatpipe",
       "glbUrl": "/models/real/pc_cooler_2.glb",
       "fitAxis": "y",
-      "fitSize": 0.56,
+      "fitSize": 0.48,
       "anchor": "baseSlab",
       "orient": [],
       "loadPriority": 5,
@@ -2334,11 +2458,11 @@
       "modelLabel": "Tản nhiệt nước AIO 120 Compact Liquid Cooler",
       "glbUrl": "/models/real/liquid-cooler.glb",
       "fitAxis": "y",
-      "fitSize": 0.58,
+      "fitSize": 0.5,
       "anchor": "baseSlab",
       "orient": [
         [
-          "x",
+          "y",
           90
         ]
       ],
@@ -2352,7 +2476,7 @@
       "modelLabel": "Tản nhiệt khí PC Cooler Standard 4 Heatpipe",
       "glbUrl": "/models/real/pc_cooler.glb",
       "fitAxis": "x",
-      "fitSize": 0.5,
+      "fitSize": 0.46,
       "anchor": "baseSlab",
       "orient": [
         [
@@ -2370,12 +2494,12 @@
       "modelLabel": "Corsair Dominator Platinum RGB DDR5",
       "glbUrl": "/models/real/corsair_dominator_rgb_ram.glb",
       "fitAxis": "y",
-      "fitSize": 0.64,
+      "fitSize": 0.56,
       "anchor": "backCenter",
       "orient": [
         [
           "x",
-          -90
+          90
         ]
       ],
       "loadPriority": 4,
@@ -2388,7 +2512,7 @@
       "modelLabel": "G.Skill TridentZ RGB DDR5",
       "glbUrl": "/models/real/ram_g-radient_totally_not_tridentz.glb",
       "fitAxis": "y",
-      "fitSize": 0.64,
+      "fitSize": 0.56,
       "anchor": "backCenter",
       "orient": [
         [
@@ -2406,9 +2530,22 @@
       "modelLabel": "ADATA XPG SPECTRIX D41 RGB",
       "glbUrl": "/models/real/xpg_d41_dual_kit_ram.glb",
       "fitAxis": "y",
-      "fitSize": 0.64,
+      "fitSize": 0.56,
       "anchor": "backCenter",
-      "orient": [],
+      "orient": [
+        [
+          "x",
+          77.34
+        ],
+        [
+          "y",
+          45.58
+        ],
+        [
+          "z",
+          -119.78
+        ]
+      ],
       "loadPriority": 4,
       "fileSizeKb": 271.4,
       "fileExistsOnDisk": true
@@ -2419,7 +2556,7 @@
       "modelLabel": "Crucial DDR4 16GB (PCB trần)",
       "glbUrl": "/models/real/ram_crucial_ddr4_16gb.glb",
       "fitAxis": "y",
-      "fitSize": 0.64,
+      "fitSize": 0.56,
       "anchor": "backCenter",
       "orient": [
         [
@@ -2437,11 +2574,11 @@
       "modelLabel": "RAM DDR5 BuildCores Heatspreader Edition",
       "glbUrl": "/models/real/buildcores/ghost_ddr5.glb",
       "fitAxis": "y",
-      "fitSize": 0.64,
+      "fitSize": 0.56,
       "anchor": "backCenter",
       "orient": [
         [
-          "z",
+          "y",
           90
         ]
       ],
@@ -2457,12 +2594,7 @@
       "fitAxis": "x",
       "fitSize": 1.56,
       "anchor": "backCenter",
-      "orient": [
-        [
-          "x",
-          180
-        ]
-      ],
+      "orient": [],
       "loadPriority": 6,
       "fileSizeKb": 6626.7,
       "fileExistsOnDisk": true
@@ -2478,11 +2610,11 @@
       "orient": [
         [
           "y",
-          90
+          -90
         ],
         [
           "x",
-          -90
+          90
         ]
       ],
       "loadPriority": 6,
@@ -2500,11 +2632,11 @@
       "orient": [
         [
           "y",
-          90
+          -90
         ],
         [
           "x",
-          -90
+          90
         ]
       ],
       "loadPriority": 6,
@@ -2522,7 +2654,7 @@
       "orient": [
         [
           "x",
-          -90
+          90
         ]
       ],
       "loadPriority": 6,
@@ -2557,8 +2689,12 @@
       "anchor": "backCenter",
       "orient": [
         [
+          "z",
+          180
+        ],
+        [
           "y",
-          90
+          -90
         ]
       ],
       "loadPriority": 6,
@@ -2589,7 +2725,7 @@
       "modelLabel": "SSD Samsung 990 PRO M.2 NVMe PCIe 4.0 Heatsink",
       "glbUrl": "/models/real/ssd_kit_-_samsung.glb",
       "fitAxis": "x",
-      "fitSize": 0.38,
+      "fitSize": 0.36,
       "anchor": "backCenter",
       "orient": [
         [
@@ -2611,14 +2747,9 @@
       "modelLabel": "Ổ cứng SSD Samsung 860 EVO & M.2 SuperSpeed",
       "glbUrl": "/models/real/storage_ssd_hdd_m.2.glb",
       "fitAxis": "x",
-      "fitSize": 0.46,
-      "anchor": "backCenter",
-      "orient": [
-        [
-          "x",
-          90
-        ]
-      ],
+      "fitSize": 0.42,
+      "anchor": "bottomCenter",
+      "orient": [],
       "loadPriority": 7,
       "fileSizeKb": 5907.7,
       "fileExistsOnDisk": true
@@ -2670,11 +2801,7 @@
       "orient": [
         [
           "y",
-          90
-        ],
-        [
-          "x",
-          90
+          -90
         ]
       ],
       "loadPriority": 8,
@@ -2795,11 +2922,15 @@
       "orient": [
         [
           "x",
-          90
+          57.27
         ],
         [
           "y",
-          -45
+          15.87
+        ],
+        [
+          "z",
+          26.3
         ]
       ],
       "loadPriority": 2,
@@ -2814,7 +2945,20 @@
       "fitAxis": "y",
       "fitSize": 1.48,
       "anchor": "backCenter",
-      "orient": [],
+      "orient": [
+        [
+          "x",
+          19.56
+        ],
+        [
+          "y",
+          -15.04
+        ],
+        [
+          "z",
+          -0.21
+        ]
+      ],
       "loadPriority": 2,
       "fileSizeKb": 1382.2,
       "fileExistsOnDisk": true
@@ -2842,7 +2986,7 @@
       "anchor": "backCenter",
       "orient": [
         [
-          "x",
+          "y",
           90
         ]
       ],
@@ -2915,7 +3059,15 @@
       "orient": [
         [
           "x",
-          45
+          29.29
+        ],
+        [
+          "y",
+          -27.11
+        ],
+        [
+          "z",
+          13.44
         ]
       ],
       "loadPriority": 3,
@@ -3080,7 +3232,7 @@
       "modelLabel": "Tản nhiệt khí Cooler Master Hyper 212 Spectrum ARGB",
       "glbUrl": "/models/real/hyper_212_spectrum.glb",
       "fitAxis": "z",
-      "fitSize": 0.62,
+      "fitSize": 0.56,
       "anchor": "baseSlab",
       "orient": [
         [
@@ -3098,12 +3250,16 @@
       "modelLabel": "Tản nhiệt tháp Cooler Master MasterAir 6 ống đồng",
       "glbUrl": "/models/real/cooler_master_cpu_cooler.glb",
       "fitAxis": "z",
-      "fitSize": 0.64,
+      "fitSize": 0.56,
       "anchor": "baseSlab",
       "orient": [
         [
           "x",
           90
+        ],
+        [
+          "z",
+          -90
         ]
       ],
       "loadPriority": 5,
@@ -3116,7 +3272,7 @@
       "modelLabel": "Tản nhiệt tháp ARGB Dual Fan Tower Edition",
       "glbUrl": "/models/real/cooler_rbg.glb",
       "fitAxis": "x",
-      "fitSize": 0.54,
+      "fitSize": 0.48,
       "anchor": "baseSlab",
       "orient": [],
       "loadPriority": 5,
@@ -3129,7 +3285,7 @@
       "modelLabel": "Tản nhiệt tháp đôi Twin-Tower 6 Heatpipe",
       "glbUrl": "/models/real/pc_cooler_2.glb",
       "fitAxis": "y",
-      "fitSize": 0.56,
+      "fitSize": 0.48,
       "anchor": "baseSlab",
       "orient": [],
       "loadPriority": 5,
@@ -3142,11 +3298,11 @@
       "modelLabel": "Tản nhiệt nước AIO 120 Compact Liquid Cooler",
       "glbUrl": "/models/real/liquid-cooler.glb",
       "fitAxis": "y",
-      "fitSize": 0.58,
+      "fitSize": 0.5,
       "anchor": "baseSlab",
       "orient": [
         [
-          "x",
+          "y",
           90
         ]
       ],
@@ -3160,7 +3316,7 @@
       "modelLabel": "Tản nhiệt khí PC Cooler Standard 4 Heatpipe",
       "glbUrl": "/models/real/pc_cooler.glb",
       "fitAxis": "x",
-      "fitSize": 0.5,
+      "fitSize": 0.46,
       "anchor": "baseSlab",
       "orient": [
         [
@@ -3178,12 +3334,12 @@
       "modelLabel": "Corsair Dominator Platinum RGB DDR5",
       "glbUrl": "/models/real/corsair_dominator_rgb_ram.glb",
       "fitAxis": "y",
-      "fitSize": 0.64,
+      "fitSize": 0.56,
       "anchor": "backCenter",
       "orient": [
         [
           "x",
-          -90
+          90
         ]
       ],
       "loadPriority": 4,
@@ -3196,7 +3352,7 @@
       "modelLabel": "G.Skill TridentZ RGB DDR5",
       "glbUrl": "/models/real/ram_g-radient_totally_not_tridentz.glb",
       "fitAxis": "y",
-      "fitSize": 0.64,
+      "fitSize": 0.56,
       "anchor": "backCenter",
       "orient": [
         [
@@ -3214,9 +3370,22 @@
       "modelLabel": "ADATA XPG SPECTRIX D41 RGB",
       "glbUrl": "/models/real/xpg_d41_dual_kit_ram.glb",
       "fitAxis": "y",
-      "fitSize": 0.64,
+      "fitSize": 0.56,
       "anchor": "backCenter",
-      "orient": [],
+      "orient": [
+        [
+          "x",
+          77.34
+        ],
+        [
+          "y",
+          45.58
+        ],
+        [
+          "z",
+          -119.78
+        ]
+      ],
       "loadPriority": 4,
       "fileSizeKb": 271.4,
       "fileExistsOnDisk": true
@@ -3227,7 +3396,7 @@
       "modelLabel": "Crucial DDR4 16GB (PCB trần)",
       "glbUrl": "/models/real/ram_crucial_ddr4_16gb.glb",
       "fitAxis": "y",
-      "fitSize": 0.64,
+      "fitSize": 0.56,
       "anchor": "backCenter",
       "orient": [
         [
@@ -3245,11 +3414,11 @@
       "modelLabel": "RAM DDR5 BuildCores Heatspreader Edition",
       "glbUrl": "/models/real/buildcores/ghost_ddr5.glb",
       "fitAxis": "y",
-      "fitSize": 0.64,
+      "fitSize": 0.56,
       "anchor": "backCenter",
       "orient": [
         [
-          "z",
+          "y",
           90
         ]
       ],
@@ -3265,12 +3434,7 @@
       "fitAxis": "x",
       "fitSize": 1.56,
       "anchor": "backCenter",
-      "orient": [
-        [
-          "x",
-          180
-        ]
-      ],
+      "orient": [],
       "loadPriority": 6,
       "fileSizeKb": 6626.7,
       "fileExistsOnDisk": true
@@ -3286,11 +3450,11 @@
       "orient": [
         [
           "y",
-          90
+          -90
         ],
         [
           "x",
-          -90
+          90
         ]
       ],
       "loadPriority": 6,
@@ -3308,11 +3472,11 @@
       "orient": [
         [
           "y",
-          90
+          -90
         ],
         [
           "x",
-          -90
+          90
         ]
       ],
       "loadPriority": 6,
@@ -3330,7 +3494,7 @@
       "orient": [
         [
           "x",
-          -90
+          90
         ]
       ],
       "loadPriority": 6,
@@ -3365,8 +3529,12 @@
       "anchor": "backCenter",
       "orient": [
         [
+          "z",
+          180
+        ],
+        [
           "y",
-          90
+          -90
         ]
       ],
       "loadPriority": 6,
@@ -3397,7 +3565,7 @@
       "modelLabel": "SSD Samsung 990 PRO M.2 NVMe PCIe 4.0 Heatsink",
       "glbUrl": "/models/real/ssd_kit_-_samsung.glb",
       "fitAxis": "x",
-      "fitSize": 0.38,
+      "fitSize": 0.36,
       "anchor": "backCenter",
       "orient": [
         [
@@ -3419,14 +3587,9 @@
       "modelLabel": "Ổ cứng SSD Samsung 860 EVO & M.2 SuperSpeed",
       "glbUrl": "/models/real/storage_ssd_hdd_m.2.glb",
       "fitAxis": "x",
-      "fitSize": 0.46,
-      "anchor": "backCenter",
-      "orient": [
-        [
-          "x",
-          90
-        ]
-      ],
+      "fitSize": 0.42,
+      "anchor": "bottomCenter",
+      "orient": [],
       "loadPriority": 7,
       "fileSizeKb": 5907.7,
       "fileExistsOnDisk": true
@@ -3478,11 +3641,7 @@
       "orient": [
         [
           "y",
-          90
-        ],
-        [
-          "x",
-          90
+          -90
         ]
       ],
       "loadPriority": 8,
@@ -3774,11 +3933,15 @@
         "orient": [
           [
             "x",
-            90
+            57.27
           ],
           [
             "y",
-            -45
+            15.87
+          ],
+          [
+            "z",
+            26.3
           ]
         ],
         "loadPriority": 2,
@@ -3816,7 +3979,20 @@
         "fitAxis": "y",
         "fitSize": 1.48,
         "anchor": "backCenter",
-        "orient": [],
+        "orient": [
+          [
+            "x",
+            19.56
+          ],
+          [
+            "y",
+            -15.04
+          ],
+          [
+            "z",
+            -0.21
+          ]
+        ],
         "loadPriority": 2,
         "fileSizeKb": 1382.2,
         "fileExistsOnDisk": true
@@ -3890,7 +4066,7 @@
         "anchor": "backCenter",
         "orient": [
           [
-            "x",
+            "y",
             90
           ]
         ],
@@ -4055,7 +4231,15 @@
         "orient": [
           [
             "x",
-            45
+            29.29
+          ],
+          [
+            "y",
+            -27.11
+          ],
+          [
+            "z",
+            13.44
           ]
         ],
         "loadPriority": 3,
@@ -4446,7 +4630,7 @@
         "modelLabel": "Tản nhiệt khí Cooler Master Hyper 212 Spectrum ARGB",
         "glbUrl": "/models/real/hyper_212_spectrum.glb",
         "fitAxis": "z",
-        "fitSize": 0.62,
+        "fitSize": 0.56,
         "anchor": "baseSlab",
         "orient": [
           [
@@ -4485,12 +4669,16 @@
         "modelLabel": "Tản nhiệt tháp Cooler Master MasterAir 6 ống đồng",
         "glbUrl": "/models/real/cooler_master_cpu_cooler.glb",
         "fitAxis": "z",
-        "fitSize": 0.64,
+        "fitSize": 0.56,
         "anchor": "baseSlab",
         "orient": [
           [
             "x",
             90
+          ],
+          [
+            "z",
+            -90
           ]
         ],
         "loadPriority": 5,
@@ -4524,7 +4712,7 @@
         "modelLabel": "Tản nhiệt tháp ARGB Dual Fan Tower Edition",
         "glbUrl": "/models/real/cooler_rbg.glb",
         "fitAxis": "x",
-        "fitSize": 0.54,
+        "fitSize": 0.48,
         "anchor": "baseSlab",
         "orient": [],
         "loadPriority": 5,
@@ -4558,7 +4746,7 @@
         "modelLabel": "Tản nhiệt tháp đôi Twin-Tower 6 Heatpipe",
         "glbUrl": "/models/real/pc_cooler_2.glb",
         "fitAxis": "y",
-        "fitSize": 0.56,
+        "fitSize": 0.48,
         "anchor": "baseSlab",
         "orient": [],
         "loadPriority": 5,
@@ -4592,11 +4780,11 @@
         "modelLabel": "Tản nhiệt nước AIO 120 Compact Liquid Cooler",
         "glbUrl": "/models/real/liquid-cooler.glb",
         "fitAxis": "y",
-        "fitSize": 0.58,
+        "fitSize": 0.5,
         "anchor": "baseSlab",
         "orient": [
           [
-            "x",
+            "y",
             90
           ]
         ],
@@ -4631,7 +4819,7 @@
         "modelLabel": "Tản nhiệt khí PC Cooler Standard 4 Heatpipe",
         "glbUrl": "/models/real/pc_cooler.glb",
         "fitAxis": "x",
-        "fitSize": 0.5,
+        "fitSize": 0.46,
         "anchor": "baseSlab",
         "orient": [
           [
@@ -4671,12 +4859,12 @@
         "modelLabel": "Corsair Dominator Platinum RGB DDR5",
         "glbUrl": "/models/real/corsair_dominator_rgb_ram.glb",
         "fitAxis": "y",
-        "fitSize": 0.64,
+        "fitSize": 0.56,
         "anchor": "backCenter",
         "orient": [
           [
             "x",
-            -90
+            90
           ]
         ],
         "loadPriority": 4,
@@ -4711,7 +4899,7 @@
         "modelLabel": "G.Skill TridentZ RGB DDR5",
         "glbUrl": "/models/real/ram_g-radient_totally_not_tridentz.glb",
         "fitAxis": "y",
-        "fitSize": 0.64,
+        "fitSize": 0.56,
         "anchor": "backCenter",
         "orient": [
           [
@@ -4751,9 +4939,22 @@
         "modelLabel": "ADATA XPG SPECTRIX D41 RGB",
         "glbUrl": "/models/real/xpg_d41_dual_kit_ram.glb",
         "fitAxis": "y",
-        "fitSize": 0.64,
+        "fitSize": 0.56,
         "anchor": "backCenter",
-        "orient": [],
+        "orient": [
+          [
+            "x",
+            77.34
+          ],
+          [
+            "y",
+            45.58
+          ],
+          [
+            "z",
+            -119.78
+          ]
+        ],
         "loadPriority": 4,
         "fileSizeKb": 271.4,
         "fileExistsOnDisk": true
@@ -4786,7 +4987,7 @@
         "modelLabel": "Crucial DDR4 16GB (PCB trần)",
         "glbUrl": "/models/real/ram_crucial_ddr4_16gb.glb",
         "fitAxis": "y",
-        "fitSize": 0.64,
+        "fitSize": 0.56,
         "anchor": "backCenter",
         "orient": [
           [
@@ -4826,11 +5027,11 @@
         "modelLabel": "RAM DDR5 BuildCores Heatspreader Edition",
         "glbUrl": "/models/real/buildcores/ghost_ddr5.glb",
         "fitAxis": "y",
-        "fitSize": 0.64,
+        "fitSize": 0.56,
         "anchor": "backCenter",
         "orient": [
           [
-            "z",
+            "y",
             90
           ]
         ],
@@ -4869,12 +5070,7 @@
         "fitAxis": "x",
         "fitSize": 1.56,
         "anchor": "backCenter",
-        "orient": [
-          [
-            "x",
-            180
-          ]
-        ],
+        "orient": [],
         "loadPriority": 6,
         "fileSizeKb": 6626.7,
         "fileExistsOnDisk": true
@@ -4913,11 +5109,11 @@
         "orient": [
           [
             "y",
-            90
+            -90
           ],
           [
             "x",
-            -90
+            90
           ]
         ],
         "loadPriority": 6,
@@ -4958,11 +5154,11 @@
         "orient": [
           [
             "y",
-            90
+            -90
           ],
           [
             "x",
-            -90
+            90
           ]
         ],
         "loadPriority": 6,
@@ -5003,7 +5199,7 @@
         "orient": [
           [
             "x",
-            -90
+            90
           ]
         ],
         "loadPriority": 6,
@@ -5084,8 +5280,12 @@
         "anchor": "backCenter",
         "orient": [
           [
+            "z",
+            180
+          ],
+          [
             "y",
-            90
+            -90
           ]
         ],
         "loadPriority": 6,
@@ -5160,7 +5360,7 @@
         "modelLabel": "SSD Samsung 990 PRO M.2 NVMe PCIe 4.0 Heatsink",
         "glbUrl": "/models/real/ssd_kit_-_samsung.glb",
         "fitAxis": "x",
-        "fitSize": 0.38,
+        "fitSize": 0.36,
         "anchor": "backCenter",
         "orient": [
           [
@@ -5203,14 +5403,9 @@
         "modelLabel": "Ổ cứng SSD Samsung 860 EVO & M.2 SuperSpeed",
         "glbUrl": "/models/real/storage_ssd_hdd_m.2.glb",
         "fitAxis": "x",
-        "fitSize": 0.46,
-        "anchor": "backCenter",
-        "orient": [
-          [
-            "x",
-            90
-          ]
-        ],
+        "fitSize": 0.42,
+        "anchor": "bottomCenter",
+        "orient": [],
         "loadPriority": 7,
         "fileSizeKb": 5907.7,
         "fileExistsOnDisk": true
@@ -5321,11 +5516,7 @@
         "orient": [
           [
             "y",
-            90
-          ],
-          [
-            "x",
-            90
+            -90
           ]
         ],
         "loadPriority": 8,

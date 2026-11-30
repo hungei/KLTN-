@@ -269,7 +269,7 @@ CURATED_3D_PRODUCTS = [
             "fitAxis": "y",
             "fitSize": 1.48,
             "anchor": "backCenter",
-            "orient": [["x", 90], ["y", -45]],
+            "orient": [["x", 57.27], ["y", 15.87], ["z", 26.3]],
             "loadPriority": 2
         }
     },
@@ -301,7 +301,7 @@ CURATED_3D_PRODUCTS = [
             "fitAxis": "y",
             "fitSize": 1.48,
             "anchor": "backCenter",
-            "orient": [],
+            "orient": [["x", 19.56], ["y", -15.04], ["z", -0.21]],
             "loadPriority": 2
         }
     },
@@ -365,7 +365,7 @@ CURATED_3D_PRODUCTS = [
             "fitAxis": "y",
             "fitSize": 1.48,
             "anchor": "backCenter",
-            "orient": [["x", 90]],
+            "orient": [["y", 90]],
             "loadPriority": 2
         }
     },
@@ -495,7 +495,7 @@ CURATED_3D_PRODUCTS = [
             "fitAxis": "x",
             "fitSize": 0.215,
             "anchor": "backCenter",
-            "orient": [["x", 45]],
+            "orient": [["x", 29.29], ["y", -27.11], ["z", 13.44]],
             "loadPriority": 3
         }
     },
@@ -811,7 +811,7 @@ CURATED_3D_PRODUCTS = [
             "modelLabel": "Tản nhiệt khí Cooler Master Hyper 212 Spectrum ARGB",
             "glbUrl": BASE + "hyper_212_spectrum.glb",
             "fitAxis": "z",
-            "fitSize": 0.62,
+            "fitSize": 0.56,
             "anchor": "baseSlab",
             "orient": [["x", 90]],
             "loadPriority": 5
@@ -841,9 +841,9 @@ CURATED_3D_PRODUCTS = [
             "modelLabel": "Tản nhiệt tháp Cooler Master MasterAir 6 ống đồng",
             "glbUrl": BASE + "cooler_master_cpu_cooler.glb",
             "fitAxis": "z",
-            "fitSize": 0.64,
+            "fitSize": 0.56,
             "anchor": "baseSlab",
-            "orient": [["x", 90]],
+            "orient": [["x", 90], ["z", -90]],
             "loadPriority": 5
         }
     },
@@ -871,7 +871,7 @@ CURATED_3D_PRODUCTS = [
             "modelLabel": "Tản nhiệt tháp ARGB Dual Fan Tower Edition",
             "glbUrl": BASE + "cooler_rbg.glb",
             "fitAxis": "x",
-            "fitSize": 0.54,
+            "fitSize": 0.48,
             "anchor": "baseSlab",
             "orient": [],
             "loadPriority": 5
@@ -901,7 +901,7 @@ CURATED_3D_PRODUCTS = [
             "modelLabel": "Tản nhiệt tháp đôi Twin-Tower 6 Heatpipe",
             "glbUrl": BASE + "pc_cooler_2.glb",
             "fitAxis": "y",
-            "fitSize": 0.56,
+            "fitSize": 0.48,
             "anchor": "baseSlab",
             "orient": [],
             "loadPriority": 5
@@ -931,9 +931,9 @@ CURATED_3D_PRODUCTS = [
             "modelLabel": "Tản nhiệt nước AIO 120 Compact Liquid Cooler",
             "glbUrl": BASE + "liquid-cooler.glb",
             "fitAxis": "y",
-            "fitSize": 0.58,
+            "fitSize": 0.50,
             "anchor": "baseSlab",
-            "orient": [["x", 90]],
+            "orient": [["y", 90]],
             "loadPriority": 5
         }
     },
@@ -961,7 +961,7 @@ CURATED_3D_PRODUCTS = [
             "modelLabel": "Tản nhiệt khí PC Cooler Standard 4 Heatpipe",
             "glbUrl": BASE + "pc_cooler.glb",
             "fitAxis": "x",
-            "fitSize": 0.50,
+            "fitSize": 0.46,
             "anchor": "baseSlab",
             "orient": [["x", 90]],
             "loadPriority": 5
@@ -994,9 +994,9 @@ CURATED_3D_PRODUCTS = [
             "modelLabel": "Corsair Dominator Platinum RGB DDR5",
             "glbUrl": BASE + "corsair_dominator_rgb_ram.glb",
             "fitAxis": "y",
-            "fitSize": 0.64,
+            "fitSize": 0.56,
             "anchor": "backCenter",
-            "orient": [["x", -90]],
+            "orient": [["x", 90]],
             "loadPriority": 4
         }
     },
@@ -1025,7 +1025,7 @@ CURATED_3D_PRODUCTS = [
             "modelLabel": "G.Skill TridentZ RGB DDR5",
             "glbUrl": BASE + "ram_g-radient_totally_not_tridentz.glb",
             "fitAxis": "y",
-            "fitSize": 0.64,
+            "fitSize": 0.56,
             "anchor": "backCenter",
             "orient": [["x", -90]],
             "loadPriority": 4
@@ -1056,9 +1056,9 @@ CURATED_3D_PRODUCTS = [
             "modelLabel": "ADATA XPG SPECTRIX D41 RGB",
             "glbUrl": BASE + "xpg_d41_dual_kit_ram.glb",
             "fitAxis": "y",
-            "fitSize": 0.64,
+            "fitSize": 0.56,
             "anchor": "backCenter",
-            "orient": [],
+            "orient": [["x", 77.34], ["y", 45.58], ["z", -119.78]],
             "loadPriority": 4
         }
     },
@@ -1087,7 +1087,7 @@ CURATED_3D_PRODUCTS = [
             "modelLabel": "Crucial DDR4 16GB (PCB trần)",
             "glbUrl": BASE + "ram_crucial_ddr4_16gb.glb",
             "fitAxis": "y",
-            "fitSize": 0.64,
+            "fitSize": 0.56,
             "anchor": "backCenter",
             "orient": [["z", 90]],
             "loadPriority": 4
@@ -1118,9 +1118,9 @@ CURATED_3D_PRODUCTS = [
             "modelLabel": "RAM DDR5 BuildCores Heatspreader Edition",
             "glbUrl": BC_BASE + "ghost_ddr5.glb",
             "fitAxis": "y",
-            "fitSize": 0.64,
+            "fitSize": 0.56,
             "anchor": "backCenter",
-            "orient": [["z", 90]],
+            "orient": [["y", 90]],
             "loadPriority": 4
         }
     },
@@ -1154,7 +1154,7 @@ CURATED_3D_PRODUCTS = [
             "fitAxis": "x",
             "fitSize": 1.56,
             "anchor": "backCenter",
-            "orient": [["x", 180]],
+            "orient": [],
             "loadPriority": 6
         }
     },
@@ -1186,7 +1186,7 @@ CURATED_3D_PRODUCTS = [
             "fitAxis": "x",
             "fitSize": 1.52,
             "anchor": "backCenter",
-            "orient": [["y", 90], ["x", -90]],
+            "orient": [["y", -90], ["x", 90]],
             "loadPriority": 6
         }
     },
@@ -1218,7 +1218,7 @@ CURATED_3D_PRODUCTS = [
             "fitAxis": "x",
             "fitSize": 1.52,
             "anchor": "backCenter",
-            "orient": [["y", 90], ["x", -90]],
+            "orient": [["y", -90], ["x", 90]],
             "loadPriority": 6
         }
     },
@@ -1250,7 +1250,7 @@ CURATED_3D_PRODUCTS = [
             "fitAxis": "x",
             "fitSize": 1.54,
             "anchor": "backCenter",
-            "orient": [["x", -90]],
+            "orient": [["x", 90]],
             "loadPriority": 6
         }
     },
@@ -1314,7 +1314,7 @@ CURATED_3D_PRODUCTS = [
             "fitAxis": "x",
             "fitSize": 1.45,
             "anchor": "backCenter",
-            "orient": [["y", 90]],
+            "orient": [["z", 180], ["y", -90]],
             "loadPriority": 6
         }
     },
@@ -1376,7 +1376,7 @@ CURATED_3D_PRODUCTS = [
             "modelLabel": "SSD Samsung 990 PRO M.2 NVMe PCIe 4.0 Heatsink",
             "glbUrl": BASE + "ssd_kit_-_samsung.glb",
             "fitAxis": "x",
-            "fitSize": 0.38,
+            "fitSize": 0.36,
             "anchor": "backCenter",
             "orient": [["x", 90], ["z", 90]],
             "loadPriority": 7
@@ -1406,9 +1406,9 @@ CURATED_3D_PRODUCTS = [
             "modelLabel": "Ổ cứng SSD Samsung 860 EVO & M.2 SuperSpeed",
             "glbUrl": BASE + "storage_ssd_hdd_m.2.glb",
             "fitAxis": "x",
-            "fitSize": 0.46,
-            "anchor": "backCenter",
-            "orient": [["x", 90]],
+            "fitSize": 0.42,
+            "anchor": "bottomCenter",
+            "orient": [],
             "loadPriority": 7
         }
     },
@@ -1496,7 +1496,7 @@ CURATED_3D_PRODUCTS = [
             "fitAxis": "y",
             "fitSize": 0.42,
             "anchor": "center",
-            "orient": [["y", 90], ["x", 90]],
+            "orient": [["y", -90]],
             "loadPriority": 8
         }
     },
@@ -1531,17 +1531,82 @@ def main():
 
     summary_counts = {k: len(v) for k, v in by_category.items()}
 
+    showroom_models = [
+        {
+            "id": 9401,
+            "sku": "3D-SHOWROOM-SCREEN",
+            "name": "Màn hình Gaming Cong Ultrawide & Webcam 3D (Showroom Dream Setup)",
+            "brand": "ROG / Samsung Odyssey",
+            "componentType": "showroom_gear",
+            "price": 18990000,
+            "glbUrl": "/models/showroom/screen.glb",
+            "fileSizeKb": round(os.path.getsize(os.path.join(MODELS_DIR, "screen.glb")) / 1024, 1) if os.path.exists(os.path.join(MODELS_DIR, "screen.glb")) else 368.0,
+        },
+        {
+            "id": 9402,
+            "sku": "3D-SHOWROOM-KEYBOARD",
+            "name": "Bàn phím cơ Gaming RGB Full-Size 3D (Showroom Dream Setup)",
+            "brand": "Corsair / Razer",
+            "componentType": "showroom_gear",
+            "price": 3490000,
+            "glbUrl": "/models/showroom/gaming_keyboard.glb",
+            "fileSizeKb": round(os.path.getsize(os.path.join(MODELS_DIR, "gaming_keyboard.glb")) / 1024, 1) if os.path.exists(os.path.join(MODELS_DIR, "gaming_keyboard.glb")) else 3145.0,
+        },
+        {
+            "id": 9403,
+            "sku": "3D-SHOWROOM-MOUSE",
+            "name": "Chuột Gaming Ice Claw RGB Ergonomic 3D (Showroom Dream Setup)",
+            "brand": "Logitech / Razer",
+            "componentType": "showroom_gear",
+            "price": 2290000,
+            "glbUrl": "/models/showroom/ice_claw_mouse.glb",
+            "fileSizeKb": round(os.path.getsize(os.path.join(MODELS_DIR, "ice_claw_mouse.glb")) / 1024, 1) if os.path.exists(os.path.join(MODELS_DIR, "ice_claw_mouse.glb")) else 1895.0,
+        },
+        {
+            "id": 9404,
+            "sku": "3D-SHOWROOM-DESKPAD",
+            "name": "Thảm Lót Chuột & Bàn Phím Gaming XXL Viền LED 3D (Showroom Dream Setup)",
+            "brand": "SteelSeries QcK Prism",
+            "componentType": "showroom_gear",
+            "price": 890000,
+            "glbUrl": "/models/showroom/mouse_pad_keyboard_pad.glb",
+            "fileSizeKb": round(os.path.getsize(os.path.join(MODELS_DIR, "mouse_pad_keyboard_pad.glb")) / 1024, 1) if os.path.exists(os.path.join(MODELS_DIR, "mouse_pad_keyboard_pad.glb")) else 967.0,
+        },
+        {
+            "id": 9405,
+            "sku": "3D-SHOWROOM-HEADPHONE",
+            "name": "Tai Nghe Gaming Pro Surround RGB 3D (Showroom Dream Setup)",
+            "brand": "HyperX / ROG Delta",
+            "componentType": "showroom_gear",
+            "price": 3290000,
+            "glbUrl": "/models/showroom/gaming_headphone.glb",
+            "fileSizeKb": round(os.path.getsize(os.path.join(MODELS_DIR, "gaming_headphone.glb")) / 1024, 1) if os.path.exists(os.path.join(MODELS_DIR, "gaming_headphone.glb")) else 13680.0,
+        },
+        {
+            "id": 9406,
+            "sku": "3D-SHOWROOM-CHAIR",
+            "name": "Ghế Gaming Công Thái Học Ergonomic Pro 3D (Showroom Dream Setup)",
+            "brand": "Secretlab / Corsair TC100",
+            "componentType": "showroom_gear",
+            "price": 7990000,
+            "glbUrl": "/models/showroom/ghe_gaming.glb",
+            "fileSizeKb": round(os.path.getsize(os.path.join(MODELS_DIR, "ghe_gaming.glb")) / 1024, 1) if os.path.exists(os.path.join(MODELS_DIR, "ghe_gaming.glb")) else 6975.0,
+        },
+    ]
+
     catalog_payload = {
         "metadata": {
-            "title": "Danh sách 47 Sản phẩm Chuẩn Đã Gắn 1-1 Với Mô hình 3D (.GLB) Trong Build PC 3D",
+            "title": "Danh sách 47 Linh kiện Build PC 3D & 06 Thiết bị Phòng Gaming Showroom 3D (.GLB)",
             "description": (
-                "File dữ liệu riêng chứa đúng 47 sản phẩm phần cứng đã được gắn 1-1 với 47 tệp mô hình 3D .glb "
-                "đã tải về trong /models/real/. Người dùng có thể tự do lựa chọn, xem xoay 360° và lắp ráp, "
-                "thay đổi tùy ý từng bộ phận trong chức năng Build PC 3D (/builder)."
+                "File dữ liệu riêng chứa đúng 47 sản phẩm linh kiện lắp ráp gắn 1-1 với 47 tệp mô hình 3D .glb "
+                "cùng 06 mô hình 3D thiết bị Phòng Gaming từ thư mục showroom (/models/showroom/*.glb) kết hợp tạo thành "
+                "chuyển cảnh Góc Gaming Dream Setup 3D hoàn thiện."
             ),
             "totalProductsLinked3D": len(CURATED_3D_PRODUCTS),
+            "totalShowroomGamingModels3D": len(showroom_models),
             "countsByComponentType": summary_counts,
         },
+        "showroomGamingRoomModels": showroom_models,
         "productsByCategory": by_category,
         "productIdTo3dModelMap": product_id_to_model,
         "skuTo3dModelMap": sku_to_model,

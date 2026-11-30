@@ -38191,6 +38191,39 @@
       "reason": "Giao dịch SePay #9101403 đã được xử lý trước đó (overpaid_review)",
       "metadata": {},
       "created_at": "2026-11-30T10:53:42.617208"
+    },
+    {
+      "id": 112,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101383,
+      "order_id": 138,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101383 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-11-30T12:15:39.780493"
+    },
+    {
+      "id": 113,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101393,
+      "order_id": 139,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101393 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-11-30T12:15:40.128147"
+    },
+    {
+      "id": 114,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101403,
+      "order_id": 140,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101403 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-11-30T12:15:40.458906"
     }
   ],
   "subscribers": [
