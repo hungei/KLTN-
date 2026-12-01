@@ -41,6 +41,7 @@ jobs:
         env:
           CI: "true"
           NEO4J_SKIP_INIT_CONNECT: "true"
+          PYTHONPATH: "."
         run: |
           pytest tests/test_ai_advisor_audit_and_upgrades.py -v
 
@@ -89,7 +90,7 @@ jobs:
       - name: Install dependencies (Linux Rollup safe)
         run: |
           rm -f package-lock.json client/package-lock.json
-          npm install --no-audit --include=optional
+          npm install --no-audit --include=optional --legacy-peer-deps
 
       - name: Build production bundle
         env:
