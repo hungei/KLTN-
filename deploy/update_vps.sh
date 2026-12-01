@@ -27,7 +27,7 @@ fi
 # 3. Build lai Frontend React + 3D PC Builder
 echo "[3/5] Build Frontend (VITE_API_URL=/api)..."
 cd "$APP_DIR/KLTN_final/client"
-npm ci --prefer-offline --no-audit || npm install --no-audit
+npm install --no-audit --include=optional
 VITE_API_URL=/api npm run build
 
 # 4. Dong bo cau hinh Nginx va kiem tra cu phap
