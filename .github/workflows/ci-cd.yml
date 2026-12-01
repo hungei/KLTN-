@@ -146,7 +146,7 @@ jobs:
               cp KLTN_final/database/runtime_store.json /tmp/runtime_store_vps_backup.json
             fi
             git fetch origin main
-            git checkout -B main origin/main
+            git checkout -f -B main origin/main
             git reset --hard origin/main
             if [ -f "/tmp/runtime_store_vps_backup.json" ]; then
               cp /tmp/runtime_store_vps_backup.json KLTN_final/database/runtime_store.json
