@@ -118,23 +118,30 @@ jobs:
 
       - name: Deploy via SSH to VPS
         if: steps.check_secrets.outputs.ready == 'true'
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER || 'root' }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          command_timeout: 10m
-          script: |
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER || 'root' }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if ! grep -q "BEGIN .*PRIVATE KEY" ~/.ssh/deploy_key; then
+            echo "::error::Secret VPS_SSH_KEY khong phai Private Key hop le! Hay dan noi dung file C:\\Users\\Admin\\.ssh\\id_ed25519 (khong phai .pub)."
+            exit 1
+          fi
+          ssh -i ~/.ssh/deploy_key -p "${VPS_PORT}" -o StrictHostKeyChecking=no -o BatchMode=yes "${VPS_USER}@${VPS_HOST}" 'bash -s' << 'ENDSSH'
             set -e
             cd /var/www/kltn
             if [ ! -d ".git" ]; then
               git init
-              git remote add origin "https://github.com/${{ github.repository }}.git"
+              git remote add origin "https://github.com/hungei/KLTN-.git"
             else
-              git remote set-url origin "https://github.com/${{ github.repository }}.git" || true
+              git remote set-url origin "https://github.com/hungei/KLTN-.git" || true
             fi
-            # Sao luu runtime_store.json hien co tren VPS de khong ghi de du lieu don hang / user live
             if [ -f "KLTN_final/database/runtime_store.json" ]; then
               cp KLTN_final/database/runtime_store.json /tmp/runtime_store_vps_backup.json
             fi
@@ -146,3 +153,4 @@ jobs:
             fi
             chmod +x deploy/update_vps.sh deploy/deploy_vps.sh
             bash deploy/update_vps.sh
+          ENDSSH
