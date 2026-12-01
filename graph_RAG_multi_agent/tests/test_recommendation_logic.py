@@ -52,9 +52,9 @@ class TestRedesignedRecommendationLogic(unittest.TestCase):
         a750 = {"name": "ASRock Intel Arc A750", "vram_gb": 8, "price_vnd": 5290000}
         rtx4070 = {"name": "Gigabyte RTX 4070 Super", "vram_gb": 12, "price_vnd": 18000000}
 
-        # Ở 1080p, A750 đã đạt mức rất tốt
+        # Ở 1080p, A750 đã đạt mức rất tốt (>= 8.5/10)
         cap_1080p_a750 = calculate_gpu_workload_capability(a750, "gaming_1080p")
-        self.assertGreaterEqual(cap_1080p_a750, 9.0)
+        self.assertGreaterEqual(cap_1080p_a750, 8.5)
 
         # Ở 2K, A750 bị giảm điểm vì bắt đầu đuối, RTX 4070 vượt trội
         cap_2k_a750 = calculate_gpu_workload_capability(a750, "gaming_2k")

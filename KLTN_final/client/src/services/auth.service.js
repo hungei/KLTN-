@@ -14,6 +14,7 @@ export async function me() {
   const { data } = await requestJson('get', '/auth/me')
   return data
 }
+export const getMe = me
 
 export async function updateProfile(payload) {
   const { data } = await requestJson('put', '/auth/profile', { data: payload })

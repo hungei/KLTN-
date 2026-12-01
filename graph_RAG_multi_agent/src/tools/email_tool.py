@@ -267,6 +267,21 @@ def send_quote_email(
     except Exception:
         pass
 
+    DUMMY_DOMAINS = {"techshop.vn", "example.com", "example.org", "domain.com", "test.com", "sample.com", "localhost"}
+    email_clean = (to_email or "").strip().lower()
+    domain = email_clean.split("@")[-1] if "@" in email_clean else ""
+
+    # Nếu là email mock/thử nghiệm, chỉ lưu preview và không gửi SMTP thực tế để tránh bounce mail
+    if not email_clean or domain in DUMMY_DOMAINS or "." not in domain:
+        print(f"[EmailTool] Bỏ qua gửi SMTP thực tế tới email thử nghiệm '{to_email}' (chỉ lưu preview).")
+        return {
+            "success": True,
+            "mode": "preview_saved",
+            "recipient": to_email,
+            "preview_file": out_path,
+            "message": f"Email thử nghiệm ({to_email}) - Đã lưu bản xem trước tại {out_path}"
+        }
+
     # 1. Chế độ gửi thật qua SMTP nếu có tài khoản
     if smtp_user and smtp_password:
         try:

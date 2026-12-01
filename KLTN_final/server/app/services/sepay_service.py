@@ -591,6 +591,17 @@ async def process_sepay_webhook(
                 order.status = "processing"
             verification_status = "matched_paid"
             status_note = f"Thanh toán đủ 100% ({int(new_paid_total):,}đ / {int(required_amount):,}đ). Đơn hàng #{order.id} đã chuyển sang PAID."
+            try:
+                from app.services.email_service import send_vat_invoice_email
+                user_obj = store.get_user(order.user_id)
+                if user_obj and getattr(user_obj, "email", None):
+                    send_vat_invoice_email(
+                        recipient_email=user_obj.email,
+                        order=order,
+                        user_name=getattr(user_obj, "full_name", None) or user_obj.email,
+                    )
+            except Exception as _mail_err:
+                print(f"[SepayService] Gửi email hóa đơn VAT tự động gặp lỗi: {_mail_err}")
         elif new_paid_total < required_amount:
             # Trường hợp B: Thanh toán thiếu
             order.payment_status = "partially_paid"
@@ -702,6 +713,17 @@ def resolve_transaction_manually(
         if order.status == "pending":
             order.status = "processing"
         store.check_and_award_order_points(order)
+        try:
+            from app.services.email_service import send_vat_invoice_email
+            user_obj = store.get_user(order.user_id)
+            if user_obj and getattr(user_obj, "email", None):
+                send_vat_invoice_email(
+                    recipient_email=user_obj.email,
+                    order=order,
+                    user_name=getattr(user_obj, "full_name", None) or user_obj.email,
+                )
+        except Exception as _mail_err:
+            print(f"[SepayService] Gửi email hóa đơn VAT tự động gặp lỗi: {_mail_err}")
     elif action == "mark_reviewed":
         tx.verification_status = "resolved_manual"
     else:

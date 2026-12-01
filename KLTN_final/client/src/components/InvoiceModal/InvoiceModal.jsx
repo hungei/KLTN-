@@ -1,9 +1,11 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { X, Printer, ShieldCheck, CheckCircle2, Phone, MapPin, Building2, Download } from 'lucide-react'
+import { X, Printer, ShieldCheck, CheckCircle2, Phone, MapPin, Building2, Download, Mail, Send, Loader2 } from 'lucide-react'
 import './InvoiceModal.css'
 import { formatPrice } from '../../utils/formatPrice.js'
 import { numberToVietnameseWords } from '../../utils/numberToVietnameseWords.js'
+import { sendInvoiceEmail } from '../../services/order.service.js'
+import { useToast } from '../../context/ToastContext.jsx'
 
 const PAYMENT_LABELS = {
   cod: 'COD - Thanh toán tiền mặt khi nhận hàng',
@@ -21,6 +23,20 @@ const STATUS_LABELS = {
 }
 
 export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
+  const toast = useToast()
+  const addToast = toast?.addToast
+
+  const defaultEmail = order?.customerEmail || currentUser?.email || ''
+  const [recipientEmail, setRecipientEmail] = useState(defaultEmail)
+  const [isSending, setIsSending] = useState(false)
+  const [sentSuccess, setSentSuccess] = useState(false)
+
+  useEffect(() => {
+    if (order?.customerEmail || currentUser?.email) {
+      setRecipientEmail(order?.customerEmail || currentUser?.email || '')
+    }
+  }, [order, currentUser])
+
   useEffect(() => {
     if (!isOpen) return
     const handleKeyDown = (e) => {
@@ -37,7 +53,42 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
 
   if (!isOpen || !order) return null
 
+  const handleSendEmail = async (showFeedback = true) => {
+    const target = recipientEmail?.trim() || order?.customerEmail || currentUser?.email
+    if (!target || !target.includes('@')) {
+      if (showFeedback && addToast) {
+        addToast('Vui lòng nhập địa chỉ email hợp lệ để nhận hóa đơn.', 'warning')
+      }
+      return
+    }
+
+    setIsSending(true)
+    try {
+      await sendInvoiceEmail(order.id, target)
+      setSentSuccess(true)
+      if (showFeedback && addToast) {
+        addToast(`Hóa đơn điện tử VAT đã được gửi thành công đến ${target}!`, 'success')
+      }
+    } catch (err) {
+      console.error('Lỗi khi gửi email hóa đơn:', err)
+      if (showFeedback && addToast) {
+        const msg = err?.response?.data?.detail || 'Không thể gửi email hóa đơn. Vui lòng thử lại sau.'
+        addToast(msg, 'error')
+      }
+    } finally {
+      setIsSending(false)
+    }
+  }
+
   const handlePrint = () => {
+    // Tự động kích hoạt gửi bản sao hóa đơn điện tử về email của khách hàng khi in/xuất hóa đơn
+    const target = recipientEmail?.trim() || order?.customerEmail || currentUser?.email
+    if (target && target.includes('@') && !sentSuccess && !isSending) {
+      handleSendEmail(false)
+      if (addToast) {
+        addToast(`Đang in hóa đơn và tự động gửi bản sao điện tử về email ${target}!`, 'info')
+      }
+    }
     window.print()
   }
 
@@ -68,12 +119,52 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
         <div className="invoice-action-bar no-print">
           <div className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-full bg-emerald-500 animate-pulse inline-block" />
-            <span className="font-bold text-sm text-slate-800">Xem trước Hóa đơn Bán hàng #{order.id}</span>
+            <span className="font-bold text-sm text-slate-800">Hóa đơn Bán hàng #{order.id}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Ô nhập/xem email nhận hóa đơn */}
+            <div className="invoice-email-input-box flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200/70 transition-colors px-2.5 py-1.5 rounded-lg border border-slate-300">
+              <Mail className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+              <span className="text-xs text-slate-500 font-medium whitespace-nowrap">Email:</span>
+              <input
+                type="email"
+                value={recipientEmail}
+                onChange={(e) => {
+                  setRecipientEmail(e.target.value)
+                  setSentSuccess(false)
+                }}
+                placeholder="Nhập email nhận hóa đơn..."
+                className="bg-transparent border-none outline-none text-xs text-slate-800 font-medium w-44 placeholder-slate-400"
+              />
+            </div>
+
+            {/* Nút gửi email hóa đơn */}
+            <button
+              onClick={() => handleSendEmail(true)}
+              disabled={isSending}
+              className={`btn-email-action flex items-center gap-1.5 ${sentSuccess ? 'btn-email-sent' : ''}`}
+              title="Gửi bản thể hiện hóa đơn VAT điện tử về email"
+            >
+              {isSending ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" /> Đang gửi...
+                </>
+              ) : sentSuccess ? (
+                <>
+                  <CheckCircle2 className="h-4 w-4" /> Đã gửi về Email
+                </>
+              ) : (
+                <>
+                  <Mail className="h-4 w-4" /> Gửi hóa đơn về Email
+                </>
+              )}
+            </button>
+
+            {/* Nút In hóa đơn / Lưu PDF */}
             <button
               onClick={handlePrint}
               className="btn-print-action flex items-center gap-1.5"
+              title="In hóa đơn hoặc lưu dạng PDF (Tự động gửi bản sao điện tử qua email)"
             >
               <Printer className="h-4 w-4" /> In hóa đơn / Lưu PDF
             </button>
@@ -162,6 +253,10 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
               <div className="info-row">
                 <span className="info-label">Địa chỉ nhận hàng:</span>
                 <span className="info-value text-slate-800">{order.shippingAddress || 'Nhận tại cửa hàng LAPTOPAI'}</span>
+              </div>
+              <div className="info-row">
+                <span className="info-label">Email nhận HĐ:</span>
+                <span className="info-value font-mono text-blue-700 font-semibold">{recipientEmail || order.customerEmail || currentUser?.email || 'Chưa cung cấp'}</span>
               </div>
             </div>
 

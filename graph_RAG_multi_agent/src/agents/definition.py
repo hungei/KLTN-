@@ -34,16 +34,52 @@ ENV_PATH = Path(__file__).resolve().parent.parent.parent / ".env"
 load_dotenv(dotenv_path=ENV_PATH)
 
 
-def get_default_llm() -> Optional[LLM]:
-    load_dotenv(dotenv_path=ENV_PATH, override=True)
+class ResilientLLM:
+    """Wrapper tự động chuyển đổi sang model dự phòng (Fallback) khi gặp lỗi 429 Rate Limit."""
+    def __init__(self, primary_llm: LLM, fallback_llm: Optional[LLM] = None):
+        self._primary = primary_llm
+        self._fallback = fallback_llm
+
+    def call(self, messages: Any, **kwargs) -> str:
+        try:
+            return self._primary.call(messages, **kwargs)
+        except Exception as e:
+            err_str = str(e).lower()
+            if ("429" in err_str or "rate_limit" in err_str or "tokens" in err_str or "quota" in err_str) and self._fallback:
+                print(f"[ResilientLLM] ⚠️ Primary LLM gặp lỗi Rate Limit (429). Tự động chuyển sang Fallback Model...")
+                try:
+                    return self._fallback.call(messages, **kwargs)
+                except Exception as fe:
+                    print(f"[ResilientLLM] Fallback error: {fe}")
+            raise e
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._primary, name)
+
+
+def get_default_llm() -> Optional[Any]:
     # 1. Ưu tiên kiểm tra cấu hình Groq API siêu tốc (nếu có GROQ_API_KEY)
     groq_api_key = os.getenv("GROQ_API_KEY")
+    primary_llm = None
+    fallback_llm = None
+
     if groq_api_key:
-        groq_model = os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-120b"
-        model_str = f"openai/{groq_model}"
+        groq_model = (os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-20b").strip()
+        if "120b" in groq_model:
+            groq_model = "openai/gpt-oss-20b"
+        model_str = groq_model if groq_model.startswith("openai/") else f"openai/{groq_model}"
+        fallback_model = (os.getenv("GROQ_FALLBACK_MODEL") or "openai/qwen/qwen3.8-27b").strip()
+        fallback_str = fallback_model if fallback_model.startswith("openai/") else f"openai/{fallback_model}"
         try:
-            return LLM(
+            primary_llm = LLM(
                 model=model_str,
+                base_url="https://api.groq.com/openai/v1",
+                api_key=groq_api_key,
+                max_tokens=2500,
+                temperature=0.3
+            )
+            fallback_llm = LLM(
+                model=fallback_str,
                 base_url="https://api.groq.com/openai/v1",
                 api_key=groq_api_key,
                 max_tokens=2500,
@@ -52,12 +88,15 @@ def get_default_llm() -> Optional[LLM]:
         except Exception as e:
             print(f"[definition] Cannot init Groq LLM: {e}")
 
+    if primary_llm:
+        return ResilientLLM(primary_llm, fallback_llm)
+
     # 2. Cấu hình mặc định Google Gemini / OpenAI
-    api_key = os.getenv("OPENAI_API_KEY")
+    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or os.getenv("OPENAI_API_KEY")
     if not api_key:
         return None
-    model = os.getenv("OPENAI_MODEL_NAME", "gemini-1.5-flash")
-    if not model.startswith("gemini/"):
+    model = os.getenv("OPENAI_MODEL_NAME", "gemini-2.5-flash")
+    if not model.startswith("gemini/") and not model.startswith("openai/"):
         model = f"gemini/{model}"
     try:
         return LLM(model=model, api_key=api_key, max_tokens=3500)
@@ -119,7 +158,7 @@ def create_performance_proposer(llm: Optional[Any] = None) -> Agent:
             check_bottleneck_tool,
         ],
         llm=selected_llm,
-        max_iter=1,
+        max_iter=3,
         verbose=True
     )
 
@@ -173,7 +212,7 @@ def create_value_proposer(llm: Optional[Any] = None) -> Agent:
             check_bottleneck_tool,
         ],
         llm=selected_llm,
-        max_iter=1,
+        max_iter=3,
         verbose=True
     )
 
@@ -236,7 +275,7 @@ def create_system_evaluator_critic(llm: Optional[Any] = None) -> Agent:
             get_product_detail_tool,
         ],
         llm=selected_llm,
-        max_iter=1,
+        max_iter=3,
         verbose=True
     )
 
@@ -305,7 +344,7 @@ def create_workload_aware_refiner(llm: Optional[Any] = None) -> Agent:
             get_product_detail_tool,
         ],
         llm=selected_llm,
-        max_iter=1,
+        max_iter=3,
         verbose=True
     )
 

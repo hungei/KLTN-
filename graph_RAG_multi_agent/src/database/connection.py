@@ -2,6 +2,7 @@ import os
 import sys
 from typing import Any, Dict, List, Optional
 from neo4j import GraphDatabase, Driver
+from pathlib import Path
 from dotenv import load_dotenv
 
 # Ensure stdout supports utf-8 if possible
@@ -11,11 +12,15 @@ if sys.platform == "win32":
     except Exception:
         pass
 
+env_path = Path(__file__).resolve().parent.parent.parent / ".env"
+if env_path.exists():
+    load_dotenv(dotenv_path=env_path)
 load_dotenv()
 
 class Neo4jConnection:
     """
-    Singleton managing Neo4j connection and query execution.
+    Singleton managing Neo4j connection and query execution with auto-reconnection,
+    connection lifetime pooling and resilience against cloud defunct socket timeouts.
     """
     _instance: Optional["Neo4jConnection"] = None
     _driver: Optional[Driver] = None
@@ -23,36 +28,84 @@ class Neo4jConnection:
     def __new__(cls):
         if cls._instance is None:
             cls._instance = super(Neo4jConnection, cls).__new__(cls)
-            cls._instance._init_driver()
+            if os.getenv("NEO4J_SKIP_INIT_CONNECT", "").lower() not in ("1", "true", "yes"):
+                try:
+                    cls._instance._init_driver()
+                except Exception as e:
+                    print(f"[Neo4jConnection] Startup warning (lazy reconnect enabled): {e}")
+                    cls._instance._driver = None
         return cls._instance
 
     def _init_driver(self):
         uri = os.getenv("NEO4J_URI", "bolt://localhost:7687")
         username = os.getenv("NEO4J_USERNAME", "neo4j")
-        password = os.getenv("NEO4J_PASSWORD", "hung2004@")
+        password = os.getenv("NEO4J_PASSWORD", "")
 
         try:
-            self._driver = GraphDatabase.driver(uri, auth=(username, password))
+            # Aura / Cloud settings:
+            # max_connection_lifetime=60: tái tạo kết nối định kỳ 60s, ngăn Cloud NAT / Firewall ngắt TCP socket ngầm gây defunct connection
+            # keep_alive=True: gửi gói keepalive định kỳ
+            self._driver = GraphDatabase.driver(
+                uri,
+                auth=(username, password),
+                max_connection_lifetime=60,
+                keep_alive=True,
+                connection_timeout=15.0,
+                connection_acquisition_timeout=15.0,
+                max_connection_pool_size=50
+            )
             self._driver.verify_connectivity()
             print(f"[Neo4jConnection] Connected successfully to Neo4j at {uri}")
         except Exception as e:
             print(f"[Neo4jConnection] Error connecting to Neo4j: {e}")
+            self._driver = None
             raise e
 
-    def execute_query(self, query: str, parameters: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    def execute_query(self, query: str, parameters: Optional[Dict[str, Any]] = None, max_retries: int = 2) -> List[Dict[str, Any]]:
         """
         Execute Cypher query and return list of records as dicts.
+        Tự động reconnect và retry khi gặp lỗi defunct connection hoặc timeout từ Neo4j Aura.
         """
-        if not self._driver:
-            self._init_driver()
+        import time
 
-        try:
-            with self._driver.session() as session:
-                result = session.run(query, parameters or {})
-                return [record.data() for record in result]
-        except Exception as e:
-            print(f"[Neo4jConnection] Error executing query: {e}")
-            raise e
+        for attempt in range(max_retries + 1):
+            if not self._driver:
+                try:
+                    self._init_driver()
+                except Exception as init_err:
+                    if attempt < max_retries:
+                        time.sleep(0.5)
+                        continue
+                    print(f"[Neo4jConnection] Không thể kết nối Neo4j sau nhiều lần thử: {init_err}")
+                    return []
+
+            try:
+                with self._driver.session() as session:
+                    result = session.run(query, parameters or {})
+                    return [record.data() for record in result]
+            except Exception as e:
+                err_msg = str(e).lower()
+                is_connection_error = any(k in err_msg for k in [
+                    "defunct connection", "routing information", "timed out",
+                    "timeout", "serviceunavailable", "sessionexpired", "connection broken",
+                    "closed connection", "failed to read", "socket"
+                ])
+                print(f"[Neo4jConnection] Query execution warning (lần {attempt + 1}/{max_retries + 1}): {e}")
+
+                # Chỉ đóng driver cũ khi thực sự là lỗi mất kết nối / socket hỏng (tránh phá pool khi lỗi cú pháp Cypher)
+                if is_connection_error and self._driver:
+                    try:
+                        self._driver.close()
+                    except Exception:
+                        pass
+                    self._driver = None
+
+                if attempt < max_retries and is_connection_error:
+                    time.sleep(0.5)
+                    continue
+                else:
+                    print(f"[Neo4jConnection] Toàn bộ lượt thử thất bại cho truy vấn -> Trả về danh sách rỗng an toàn.")
+                    return []
 
     def health_check(self) -> bool:
         """

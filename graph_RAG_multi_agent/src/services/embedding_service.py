@@ -12,21 +12,26 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# In-memory cache for query embeddings to optimize performance and prevent rate-limits
+# In-memory bounded cache for query embeddings to optimize performance and prevent rate-limits
 _EMBEDDING_CACHE: Dict[str, List[float]] = {}
+_MAX_EMBEDDING_CACHE_SIZE = 500
+_NEO4J_VECTOR_DIM = 3072
 
 
 def _detect_api_provider() -> str:
+    """
+    Chọn provider ưu tiên giữ đúng chuẩn 3072 chiều khớp với Neo4j Vector Index (gemini-embedding-001).
+    """
     gemini_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     openai_key = os.getenv("OPENAI_API_KEY", "")
 
+    # Ưu tiên Gemini OpenAI-compatible (models/gemini-embedding-001 -> 3072 dims chuẩn khớp Neo4j Index)
     if gemini_key:
-        return "gemini_native"
+        return "gemini_openai_compat"
     if openai_key.startswith("AQ."):
         return "gemini_openai_compat"
     if openai_key.startswith("sk-"):
         return "openai"
-    # Default to gemini_openai_compat if key exists
     if openai_key:
         return "gemini_openai_compat"
     raise EnvironmentError(
@@ -75,15 +80,15 @@ class EmbeddingService:
     def _init_gemini_openai_compat(self):
         try:
             from openai import OpenAI
-            openai_key = os.getenv("OPENAI_API_KEY", "")
+            api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or os.getenv("OPENAI_API_KEY", "")
             self._client = OpenAI(
-                api_key=openai_key,
+                api_key=api_key,
                 base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
                 timeout=4.0
             )
-            # Dùng đúng model đã được dùng để đánh index cho 337 node Neo4j (3072 dims)
+            # Dùng đúng model đã được dùng để đánh index cho node Neo4j (3072 dims)
             self._model_name = "models/gemini-embedding-001"
-            self.dimension = 3072
+            self.dimension = _NEO4J_VECTOR_DIM
         except ImportError:
             raise ImportError("Vui lòng cài đặt: pip install openai")
 
@@ -120,7 +125,10 @@ class EmbeddingService:
                 )
                 emb = response.data[0].embedding
 
-            # Cập nhật cache
+            # Cập nhật cache (giới hạn kích thước tránh phình RAM)
+            if len(_EMBEDDING_CACHE) >= _MAX_EMBEDDING_CACHE_SIZE:
+                oldest_key = next(iter(_EMBEDDING_CACHE))
+                _EMBEDDING_CACHE.pop(oldest_key, None)
             _EMBEDDING_CACHE[clean_text] = emb
             return emb
 

@@ -51,7 +51,7 @@ const DEFAULT_FORM = {
   themeClass: 'theme-fire',
   accentColor: '#f43f5e',
   isActive: true,
-  sendEmail: true,
+  sendEmail: false,
 }
 
 export default function ManagePromotions() {
@@ -124,7 +124,7 @@ export default function ManagePromotions() {
       setSubmitting(true)
       const res = await createPromotion(formData)
       addToast(
-        res.message || `Đã tạo chương trình '${formData.title}' thành công! ${formData.sendEmail ? 'Đang gửi mail cho khách hàng...' : ''}`,
+        res.message || `Đã tạo chương trình '${formData.title}' thành công! Nhấn 'Gửi mail cho khách' khi bạn muốn phát sóng chiến dịch.`,
         'success'
       )
       setIsModalOpen(false)
@@ -415,7 +415,7 @@ export default function ManagePromotions() {
                         title="Gửi lại email cho toàn bộ khách hàng"
                       >
                         <Send className={`h-3.5 w-3.5 ${isBroadcasting ? 'animate-bounce' : ''}`} />
-                        <span>{isBroadcasting ? 'Đang gửi...' : 'Gửi lại mail'}</span>
+                        <span>{isBroadcasting ? 'Đang gửi...' : (promo.sentEmailCount > 0 ? 'Gửi lại mail' : 'Gửi mail cho khách')}</span>
                       </button>
 
                       <button
@@ -727,23 +727,13 @@ export default function ManagePromotions() {
                     </div>
                   </label>
 
-                  <label className="flex items-center gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={formData.sendEmail}
-                      onChange={(e) => setFormData({ ...formData, sendEmail: e.target.checked })}
-                      className="h-4 w-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
-                    />
-                    <div>
-                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block flex items-center gap-1.5">
-                        <Mail className="h-3.5 w-3.5 text-blue-500" />
-                        Tự động gửi mail quảng cáo cho danh sách khách hàng có email ({stats.totalCustomerEmails} người nhận)
-                      </span>
-                      <span className="text-[10px] text-slate-500 block">
-                        Hệ thống sẽ tự động gửi email HTML chuẩn chuyên nghiệp qua Background Task mà không làm đơ trang
-                      </span>
+                  <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 flex items-start gap-2.5">
+                    <Mail className="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+                    <div className="text-xs text-blue-800 dark:text-blue-300">
+                      <span className="font-semibold block mb-0.5">Chủ động kiểm duyệt & gửi email:</span>
+                      Chương trình khuyến mãi sẽ được tạo và lưu an toàn. Sau khi tạo xong, Admin có thể nhấn <strong>"Xem trước email"</strong> và chủ động nhấn nút <strong>"Gửi mail cho khách"</strong> trên từng chiến dịch khi muốn phát sóng.
                     </div>
-                  </label>
+                  </div>
                 </div>
 
                 {/* Modal Footer Buttons */}

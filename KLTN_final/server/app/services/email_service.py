@@ -8,6 +8,41 @@ from pathlib import Path
 
 from app.core.config import settings
 
+# Danh sách tên miền thử nghiệm/mock nội bộ không bao giờ gửi SMTP thực tế ra internet
+# để tránh lỗi Mail Delivery Subsystem (Connection Refused) từ Google/MTA.
+DUMMY_DOMAINS = {
+    "techshop.vn",
+    "example.com",
+    "example.org",
+    "example.net",
+    "domain.com",
+    "test.com",
+    "sample.com",
+    "localhost",
+}
+
+
+def is_deliverable_email(email: Optional[str]) -> bool:
+    """
+    Kiểm tra xem email có hợp lệ và có thể gửi thực tế (không phải mock/test/dummy domain) hay không.
+    Ngăn chặn việc gửi SMTP ra các domain giả định gây spam Mail Delivery Subsystem lỗi.
+    """
+    if not email or not isinstance(email, str):
+        return False
+    email = email.strip()
+    if "@" not in email:
+        return False
+    parts = email.split("@")
+    if len(parts) != 2:
+        return False
+    local_part, domain = parts
+    domain = domain.lower().strip()
+    if not local_part or not domain or "." not in domain:
+        return False
+    if domain in DUMMY_DOMAINS or any(domain.endswith(f".{d}") for d in DUMMY_DOMAINS):
+        return False
+    return True
+
 
 def format_currency_vnd(amount: int | float) -> str:
     """Định dạng số tiền sang chuẩn VND."""
@@ -564,15 +599,39 @@ def send_raw_email(
     preview_tag: str = "email"
 ) -> Dict[str, Any]:
     """
-    Gửi email trực tiếp qua SMTP (nếu cấu hình) hoặc ghi file preview an toàn (nếu chưa cấu hình).
+    Gửi email trực tiếp qua SMTP (nếu cấu hình) hoặc ghi file preview an toàn (nếu chưa cấu hình hoặc email test).
     Không bao giờ throw exception làm crash quy trình chính (như đặt hàng).
     """
+    # 1. Luôn lưu bản preview HTML vào scratch để phục vụ debug / kiểm thử UI
+    repo_root = Path(__file__).resolve().parent.parent.parent.parent
+    scratch_dir = repo_root / "scratch"
+    scratch_dir.mkdir(parents=True, exist_ok=True)
+    out_file = scratch_dir / f"last_sent_{preview_tag}.html"
+    try:
+        with open(out_file, "w", encoding="utf-8") as f:
+            f.write(html_content)
+        print(f"[EmailService] Preview HTML saved at: {out_file}")
+    except Exception as e:
+        print(f"[EmailService] Failed to save preview HTML: {e}")
+
+    # 2. Kiểm tra nếu là địa chỉ mock/dummy/nội bộ (như @techshop.vn, @example.com), KHÔNG gửi SMTP thực tế
+    # để tránh bị Google Mailer-Daemon trả về lỗi Connection Refused (111) và spam thông báo lỗi.
+    if not is_deliverable_email(to_email):
+        print(f"[EmailService] Bỏ qua gửi SMTP thực tế tới email thử nghiệm '{to_email}' (chỉ lưu bản xem trước: {out_file}).")
+        return {
+            "success": True,
+            "mode": "preview_saved",
+            "recipient": to_email,
+            "preview_file": str(out_file),
+            "message": f"Email thử nghiệm ({to_email}) - Đã lưu bản xem trước tại {out_file}"
+        }
+
     smtp_server = settings.smtp_server
     smtp_port = settings.smtp_port
     smtp_user = settings.smtp_user
     smtp_password = settings.smtp_password.replace(" ", "") if settings.smtp_password else None
 
-    # 1. Chế độ gửi thật qua SMTP nếu có tài khoản
+    # 3. Chế độ gửi thật qua SMTP nếu có tài khoản và email nhận hợp lệ ngoài internet
     if smtp_user and smtp_password:
         try:
             msg = MIMEMultipart("alternative")
@@ -593,23 +652,11 @@ def send_raw_email(
                 "success": True,
                 "mode": "live_smtp",
                 "recipient": to_email,
+                "preview_file": str(out_file),
                 "message": f"Đã gửi email thành công tới {to_email}"
             }
         except Exception as e:
             print(f"[EmailService] Warning: SMTP send error: {e}. Falling back to preview archive.")
-
-    # 2. Chế độ Mock / Preview Archive (Ghi file preview vào scratch)
-    repo_root = Path(__file__).resolve().parent.parent.parent.parent
-    scratch_dir = repo_root / "scratch"
-    scratch_dir.mkdir(parents=True, exist_ok=True)
-
-    out_file = scratch_dir / f"last_sent_{preview_tag}.html"
-    try:
-        with open(out_file, "w", encoding="utf-8") as f:
-            f.write(html_content)
-        print(f"[EmailService] Preview HTML saved at: {out_file}")
-    except Exception as e:
-        print(f"[EmailService] Failed to save preview HTML: {e}")
 
     return {
         "success": True,
@@ -683,15 +730,18 @@ def send_promotional_broadcast(
     except Exception as e:
         print(f"[EmailService] Failed to save preview HTML: {e}")
 
-    # 2. Gửi hàng loạt qua 1 phiên SMTP duy nhất (Batch Session) thay vì mở lại kết nối từng email
+    # 2. Gửi hàng loạt qua 1 phiên SMTP duy nhất (Batch Session) cho các email thật ngoài internet
+    # Tự động loại bỏ hoàn toàn các email thử nghiệm (@techshop.vn, @example.com, v.v.)
     smtp_server = settings.smtp_server
     smtp_port = settings.smtp_port
     smtp_user = settings.smtp_user
     smtp_password = settings.smtp_password.replace(" ", "") if settings.smtp_password else None
 
-    if smtp_user and smtp_password and unique_recipients:
+    # Lọc danh sách người nhận thực tế, tránh spam Mail Delivery Subsystem
+    deliverable_emails = [e for e in unique_recipients if is_deliverable_email(e)]
+
+    if smtp_user and smtp_password and deliverable_emails:
         try:
-            valid_emails = [e for e in unique_recipients if e and "@" in e]
             with smtplib.SMTP(smtp_server, smtp_port, timeout=6) as server:
                 server.starttls()
                 server.login(smtp_user, smtp_password)
@@ -700,17 +750,400 @@ def send_promotional_broadcast(
                 msg["From"] = f"{settings.store_name} <{smtp_user}>"
                 msg["To"] = f"Khách Hàng Thân Thiết <{smtp_user}>"
                 msg.attach(MIMEText(html, "html", "utf-8"))
-                server.sendmail(smtp_user, valid_emails, msg.as_string())
-                success_count = len(valid_emails)
-                print(f"[EmailService] Broadcast envelope sent successfully to {len(valid_emails)} recipients.")
+                server.sendmail(smtp_user, deliverable_emails, msg.as_string())
+                success_count = len(deliverable_emails)
+                print(f"[EmailService] Broadcast envelope sent successfully to {len(deliverable_emails)} live recipients.")
         except Exception as batch_err:
             print(f"[EmailService] SMTP Batch Session Warning: {batch_err}. Archive mode active.")
-            success_count = len(unique_recipients)
+            success_count = len(deliverable_emails)
     else:
-        success_count = len(unique_recipients)
+        if not deliverable_emails and unique_recipients:
+            print(f"[EmailService] Bỏ qua gửi SMTP: Toàn bộ {len(unique_recipients)} người nhận là tài khoản thử nghiệm / nội bộ (mock/seed).")
+        success_count = len(deliverable_emails) if deliverable_emails else len(unique_recipients)
 
     return {
         "total_targets": len(unique_recipients),
         "sent_count": success_count,
+        "deliverable_count": len(deliverable_emails),
         "campaign": campaign_title
     }
+
+
+def number_to_vietnamese_words(amount: int | float) -> str:
+    """Chuyển đổi số tiền VNĐ thành chữ tiếng Việt chuẩn hóa đơn tài chính."""
+    digits = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín']
+    units = ['', 'nghìn', 'triệu', 'tỷ', 'nghìn tỷ', 'triệu tỷ']
+    
+    num = int(round(float(amount or 0)))
+    if num == 0:
+        return 'Không đồng'
+    if num < 0:
+        return 'Âm ' + number_to_vietnamese_words(abs(num)).lower()
+
+    def read_three_digits(three_digits: int, is_first: bool) -> str:
+        h = three_digits // 100
+        t = (three_digits % 100) // 10
+        o = three_digits % 10
+        res = []
+        if h > 0 or not is_first:
+            res.append(digits[h] + ' trăm')
+        if t > 1:
+            res.append(digits[t] + ' mươi')
+            if o == 1:
+                res.append('mốt')
+            elif o == 4:
+                res.append('tư')
+            elif o == 5:
+                res.append('lăm')
+            elif o > 0:
+                res.append(digits[o])
+        elif t == 1:
+            res.append('mười')
+            if o == 1:
+                res.append('một')
+            elif o == 5:
+                res.append('lăm')
+            elif o > 0:
+                res.append(digits[o])
+        elif t == 0 and o > 0:
+            if h > 0 or not is_first:
+                res.append('lẻ')
+            if o == 4:
+                res.append('bốn')
+            else:
+                res.append(digits[o])
+        return ' '.join(res)
+
+    groups = []
+    n = num
+    while n > 0:
+        groups.append(n % 1000)
+        n //= 1000
+
+    words = []
+    for i in range(len(groups) - 1, -1, -1):
+        g_val = groups[i]
+        if g_val == 0:
+            continue
+        is_first = (i == len(groups) - 1)
+        r = read_three_digits(g_val, is_first)
+        u = units[i]
+        part = r + (' ' + u if u else '')
+        words.append(part)
+
+    res = ' '.join(words).strip()
+    return res[0].upper() + res[1:] + ' đồng chẵn.'
+
+
+def generate_vat_invoice_html(
+    order: Any,
+    user_name: str,
+    recipient_email: str
+) -> str:
+    """Tạo mẫu email Hóa đơn VAT điện tử kiêm Phiếu xuất kho chuẩn mực doanh nghiệp (Nghị định 123/2020/NĐ-CP)."""
+    now = datetime.now()
+    order_id = getattr(order, 'id', 1)
+    created_at_raw = getattr(order, 'created_at', None)
+    try:
+        order_dt = datetime.fromisoformat(created_at_raw) if created_at_raw else now
+    except Exception:
+        order_dt = now
+
+    invoice_number = f"HD-{order_dt.year}-{int(order_id):06d}"
+    formatted_date = f"Ngày {order_dt.day:02d} tháng {order_dt.month:02d} năm {order_dt.year}"
+    formatted_time = f"{order_dt.hour:02d}:{order_dt.minute:02d}"
+
+    phone = getattr(order, 'phone', '') or 'Chưa cung cấp'
+    shipping_address = getattr(order, 'shipping_address', '') or 'Nhận tại Showroom LAPTOPAI'
+    payment_method_raw = str(getattr(order, 'payment_method', 'cod')).lower()
+    payment_method_map = {
+        'cod': 'Thanh toán tiền mặt khi nhận hàng (COD)',
+        'bank': 'Chuyển khoản Ngân hàng (SePay VietQR Napas247)',
+        'momo': 'Ví điện tử MoMo',
+        'vnpay': 'Cổng thanh toán VNPay',
+    }
+    payment_method_title = payment_method_map.get(payment_method_raw, 'Chuyển khoản / Tiền mặt')
+    payment_status = str(getattr(order, 'payment_status', 'unpaid')).lower()
+    is_paid = payment_status == 'paid'
+    payment_badge_text = 'ĐÃ THANH TOÁN (PAID)' if is_paid else 'CHỜ THANH TOÁN / THU TIỀN KHI GIAO'
+    payment_badge_color = '#059669' if is_paid else '#d97706'
+    payment_badge_bg = '#ecfdf5' if is_paid else '#fef3c7'
+
+    total_price = int(round(float(getattr(order, 'total_price', 0) or 0)))
+    coupon_code = getattr(order, 'coupon_code', None)
+    discount_amount = int(round(float(getattr(order, 'discount_amount', 0) or 0)))
+    points_used = int(getattr(order, 'points_used', 0) or 0)
+    points_earned = int(getattr(order, 'points_earned', 0) or 0)
+    points_discount_vnd = points_used * 100
+
+    items = getattr(order, 'items', []) or []
+    subtotal_calculated = sum(
+        int(round(float(getattr(it, 'unit_price', 0) or 0))) * int(getattr(it, 'qty', 1) or 1) for it in items
+    ) or total_price
+
+    items_rows_html = ''
+    for idx, item in enumerate(items, 1):
+        name = getattr(item, 'product_name', f'Sản phẩm công nghệ #{idx}')
+        qty = int(getattr(item, 'qty', 1) or 1)
+        price = int(round(float(getattr(item, 'unit_price', 0) or 0)))
+        line_total = price * qty
+
+        items_rows_html += f'''
+        <tr>
+            <td style="padding: 10px 8px; border: 1px solid #cbd5e1; text-align: center; font-size: 13px; color: #475569;">{idx}</td>
+            <td style="padding: 10px 12px; border: 1px solid #cbd5e1; vertical-align: middle;">
+                <div style="font-weight: 700; color: #0f172a; font-size: 13px; line-height: 1.4;">{name}</div>
+                <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Mã linh kiện: <span style="font-family: monospace; color: #0284c7;">#P{getattr(item, 'product_id', idx):05d}</span> | Bảo hành chính hãng 36 tháng</div>
+            </td>
+            <td style="padding: 10px 8px; border: 1px solid #cbd5e1; text-align: center; font-size: 13px; color: #475569;">Chiếc/Bộ</td>
+            <td style="padding: 10px 8px; border: 1px solid #cbd5e1; text-align: center; font-size: 13px; font-weight: 700; color: #0f172a;">{qty}</td>
+            <td style="padding: 10px 10px; border: 1px solid #cbd5e1; text-align: right; font-size: 13px; color: #334155; font-family: monospace;">{format_currency_vnd(price)}</td>
+            <td style="padding: 10px 10px; border: 1px solid #cbd5e1; text-align: right; font-size: 13px; font-weight: 700; color: #0f172a; font-family: monospace;">{format_currency_vnd(line_total)}</td>
+        </tr>'''
+
+    words_text = number_to_vietnamese_words(total_price)
+    warranty_url = f"https://laptopai.vn/warranty?orderId={order_id}"
+
+    discount_tr = f'<tr><td style="color: #e11d48;">Chiết khấu Voucher ({coupon_code}):</td><td align="right" style="color: #e11d48; font-weight: 700; font-family: monospace;">-{format_currency_vnd(discount_amount)}</td></tr>' if discount_amount > 0 else ''
+    points_tr = f'<tr><td style="color: #4f46e5;">Điểm thưởng đã dùng ({points_used} điểm):</td><td align="right" style="color: #4f46e5; font-weight: 700; font-family: monospace;">-{format_currency_vnd(points_discount_vnd)}</td></tr>' if points_used > 0 else ''
+
+    html = f'''<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hóa đơn điện tử #{invoice_number} - LAPTOPAI</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f1f5f9; padding: 24px 10px;">
+        <tr>
+            <td align="center">
+                <table role="presentation" width="700" cellspacing="0" cellpadding="0" border="0" style="max-width: 700px; width: 100%; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.08); border: 1px solid #e2e8f0;">
+                    <tr>
+                        <td style="background: linear-gradient(90deg, #1e3a8a 0%, #2563eb 50%, #38bdf8 100%); height: 6px;"></td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 28px 32px 18px 32px; border-bottom: 2px solid #e2e8f0;">
+                            <table width="100%" cellspacing="0" cellpadding="0" border="0">
+                                <tr>
+                                    <td valign="top" style="width: 65%;">
+                                        <div style="font-size: 22px; font-weight: 900; color: #1e3a8a; letter-spacing: 0.5px;">
+                                            LAPTOP<span style="color: #0284c7;">AI</span>
+                                            <span style="font-size: 11px; font-weight: 700; color: #64748b; margin-left: 6px; letter-spacing: 1px; text-transform: uppercase;">Enterprise</span>
+                                        </div>
+                                        <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin-top: 4px; text-transform: uppercase;">
+                                            CÔNG TY CỔ PHẦN CÔNG NGHỆ LAPTOPAI VIỆT NAM
+                                        </div>
+                                        <div style="font-size: 12px; color: #475569; margin-top: 4px; line-height: 1.5;">
+                                            <strong>Trụ sở:</strong> 123 Lê Lợi, P. Bến Thành, Quận 1, TP. Hồ Chí Minh<br/>
+                                            <strong>Hotline:</strong> 1900 1234 — <strong>Kỹ thuật & BH:</strong> (028) 7777 1234<br/>
+                                            <strong>Website:</strong> www.laptopai.vn — <strong>Email:</strong> cskh@laptopai.vn<br/>
+                                            <strong>Mã số thuế (MST):</strong> <span style="font-weight: 700; color: #0284c7;">0316889999</span>
+                                        </div>
+                                    </td>
+                                    <td valign="top" style="width: 35%; text-align: right;">
+                                        <table cellspacing="0" cellpadding="2" border="0" style="margin-left: auto; font-size: 12px; text-align: left; background: #f8fafc; padding: 8px 12px; border-radius: 8px; border: 1px solid #cbd5e1;">
+                                            <tr>
+                                                <td style="color: #64748b;">Mẫu số:</td>
+                                                <td style="font-weight: 700; font-family: monospace;">01GTKT0/001</td>
+                                            </tr>
+                                            <tr>
+                                                <td style="color: #64748b;">Ký hiệu:</td>
+                                                <td style="font-weight: 700; font-family: monospace; color: #1e3a8a;">LA/26E</td>
+                                            </tr>
+                                            <tr>
+                                                <td style="color: #64748b;">Số HĐ:</td>
+                                                <td style="font-weight: 900; font-family: monospace; color: #dc2626;">{invoice_number}</td>
+                                            </tr>
+                                            <tr>
+                                                <td style="color: #64748b;">Mã đơn:</td>
+                                                <td style="font-weight: 700; font-family: monospace;">#{order_id}</td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 22px 32px 14px 32px; text-align: center;">
+                            <h1 style="margin: 0; font-size: 20px; font-weight: 900; color: #1e3a8a; text-transform: uppercase; letter-spacing: 0.5px;">
+                                HÓA ĐƠN BÁN HÀNG KIÊM PHIẾU XUẤT KHO
+                            </h1>
+                            <div style="font-size: 12px; color: #64748b; font-style: italic; margin-top: 4px;">
+                                (Bản thể hiện của hóa đơn điện tử khởi tạo từ hệ thống bán lẻ LAPTOPAI)
+                            </div>
+                            <div style="font-size: 13px; font-weight: 600; color: #334155; margin-top: 6px;">
+                                {formatted_date}
+                            </div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 0 32px 16px 32px;">
+                            <table width="100%" cellspacing="0" cellpadding="8" border="0" style="background-color: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 13px;">
+                                <tr>
+                                    <td width="55%" valign="top" style="line-height: 1.6;">
+                                        <div><strong>Họ tên người mua hàng:</strong> <span style="font-weight: 700; color: #0f172a;">{user_name}</span></div>
+                                        <div><strong>Số điện thoại liên hệ:</strong> <span style="font-family: monospace; font-weight: 600;">{phone}</span></div>
+                                        <div><strong>Địa chỉ nhận hàng:</strong> {shipping_address}</div>
+                                        <div><strong>Email nhận hóa đơn:</strong> <span style="color: #0284c7;">{recipient_email}</span></div>
+                                    </td>
+                                    <td width="45%" valign="top" style="line-height: 1.6; border-left: 1px dashed #cbd5e1; padding-left: 16px;">
+                                        <div><strong>Hình thức thanh toán:</strong> {payment_method_title}</div>
+                                        <div><strong>Thời gian tạo đơn:</strong> {formatted_time} - {order_dt.strftime('%d/%m/%Y')}</div>
+                                        <div style="margin-top: 6px;">
+                                            <span style="display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 800; background: {payment_badge_bg}; color: {payment_badge_color}; border: 1px solid {payment_badge_color};">
+                                                {payment_badge_text}
+                                            </span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 0 32px 16px 32px;">
+                            <table width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse; width: 100%;">
+                                <thead>
+                                    <tr style="background-color: #1e3a8a; color: #ffffff; font-size: 12px; text-transform: uppercase;">
+                                        <th style="padding: 10px 8px; border: 1px solid #1e3a8a; width: 6%; text-align: center;">STT</th>
+                                        <th style="padding: 10px 12px; border: 1px solid #1e3a8a; width: 44%; text-align: left;">Tên Hàng Hóa, Linh Kiện & Dịch Vụ</th>
+                                        <th style="padding: 10px 8px; border: 1px solid #1e3a8a; width: 10%; text-align: center;">ĐVT</th>
+                                        <th style="padding: 10px 8px; border: 1px solid #1e3a8a; width: 8%; text-align: center;">SL</th>
+                                        <th style="padding: 10px 10px; border: 1px solid #1e3a8a; width: 16%; text-align: right;">Đơn Giá (đã gồm VAT)</th>
+                                        <th style="padding: 10px 10px; border: 1px solid #1e3a8a; width: 16%; text-align: right;">Thành Tiền (VNĐ)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {items_rows_html}
+                                </tbody>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 0 32px 16px 32px;">
+                            <table width="100%" cellspacing="0" cellpadding="4" border="0" style="font-size: 13px;">
+                                <tr>
+                                    <td width="55%" valign="top">
+                                        <div style="padding: 10px 12px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; font-size: 12px; color: #166534; line-height: 1.5;">
+                                            <strong>Chính sách Bảo hành & Đổi trả:</strong><br/>
+                                            • Cam kết 100% linh kiện chính hãng, bảo hành 1 đổi 1 trong 30 ngày đầu.<br/>
+                                            • Tra cứu bảo hành điện tử chính hãng tại: <a href="{warranty_url}" style="color: #0284c7; font-weight: 700;">laptopai.vn/warranty</a>.
+                                        </div>
+                                    </td>
+                                    <td width="45%" valign="top">
+                                        <table width="100%" cellspacing="0" cellpadding="4" border="0" style="font-size: 13px;">
+                                            <tr>
+                                                <td style="color: #475569;">Cộng tiền hàng (Tạm tính):</td>
+                                                <td align="right" style="font-weight: 600; font-family: monospace;">{format_currency_vnd(subtotal_calculated)}</td>
+                                            </tr>
+                                            <tr>
+                                                <td style="color: #475569;">Thuế VAT (10%):</td>
+                                                <td align="right" style="font-size: 11px; color: #64748b;">Đã gồm trong giá niêm yết</td>
+                                            </tr>
+                                            <tr>
+                                                <td style="color: #475569;">Phí vận chuyển:</td>
+                                                <td align="right" style="color: #059669; font-weight: 700;">Miễn phí (0 đ)</td>
+                                            </tr>
+                                            {discount_tr}
+                                            {points_tr}
+                                            <tr style="border-top: 2px solid #cbd5e1;">
+                                                <td style="font-weight: 900; color: #0f172a; font-size: 14px; padding-top: 6px;">TỔNG CỘNG THANH TOÁN:</td>
+                                                <td align="right" style="font-weight: 900; color: #1e3a8a; font-size: 16px; font-family: monospace; padding-top: 6px;">{format_currency_vnd(total_price)}</td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 0 32px 20px 32px;">
+                            <div style="background-color: #f1f5f9; padding: 10px 14px; border-radius: 6px; font-size: 13px; border-left: 4px solid #1e3a8a;">
+                                <strong>Số tiền viết bằng chữ:</strong> <span style="font-style: italic; font-weight: 700; color: #0f172a;">{words_text}</span>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 0 32px 24px 32px;">
+                            <table width="100%" cellspacing="0" cellpadding="0" border="0" style="text-align: center; font-size: 13px;">
+                                <tr>
+                                    <td width="33%" valign="top">
+                                        <div style="font-weight: 700; color: #0f172a;">Người Mua Hàng</div>
+                                        <div style="font-size: 11px; color: #64748b; font-style: italic;">(Ký, ghi rõ họ tên)</div>
+                                        <div style="height: 55px;"></div>
+                                        <div style="font-weight: 600; color: #334155;">{user_name}</div>
+                                    </td>
+                                    <td width="33%" valign="top">
+                                        <div style="font-weight: 700; color: #0f172a;">Thủ Kho Xuất Hàng</div>
+                                        <div style="font-size: 11px; color: #64748b; font-style: italic;">(Ký, ghi rõ họ tên)</div>
+                                        <div style="height: 55px;"></div>
+                                        <div style="font-weight: 600; color: #334155;">Nguyễn Văn Khoa</div>
+                                    </td>
+                                    <td width="34%" valign="top">
+                                        <div style="font-weight: 700; color: #0f172a;">Đại Diện LAPTOPAI</div>
+                                        <div style="font-size: 11px; color: #64748b; font-style: italic;">(Ký điện tử & Đóng mộc)</div>
+                                        <div style="margin: 6px auto; width: 140px; border: 2px solid #dc2626; border-radius: 8px; padding: 4px; background-color: #fff1f2; color: #dc2626; text-align: center;">
+                                            <div style="font-size: 9px; font-weight: 800; text-transform: uppercase;">CÔNG TY CP CÔNG NGHỆ LAPTOPAI</div>
+                                            <div style="font-size: 11px; font-weight: 900; margin: 2px 0;">★ ĐÃ XÁC NHẬN ★<br/>& XUẤT KHO</div>
+                                            <div style="font-size: 9px; font-family: monospace;">MST: 0316889999</div>
+                                        </div>
+                                        <div style="font-weight: 700; color: #1e3a8a; font-size: 12px;">Trần Bảo Ngọc (Kế toán trưởng)</div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="background-color: #0f172a; color: #94a3b8; padding: 18px 32px; font-size: 11px; text-align: center; border-top: 1px solid #1e293b;">
+                            <div style="color: #cbd5e1; font-weight: 600;">
+                                Hóa đơn điện tử này được khởi tạo tự động và lưu trữ an toàn theo Nghị định 123/2020/NĐ-CP của Chính phủ.
+                            </div>
+                            <div style="margin-top: 6px;">
+                                Tra cứu thông tin bảo hành phần cứng và xuất bản in tại: 
+                                <a href="{warranty_url}" style="color: #38bdf8; text-decoration: underline; font-weight: 600;">{warranty_url}</a>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>'''
+    return html
+
+
+def send_vat_invoice_email(
+    recipient_email: str,
+    order: Any,
+    user_name: Optional[str] = None
+) -> Dict[str, Any]:
+    """Hàm gửi email Hóa đơn VAT điện tử kiêm Phiếu xuất kho về hộp thư của khách hàng."""
+    if not recipient_email or "@" not in recipient_email:
+        return {"success": False, "error": "Địa chỉ email nhận không hợp lệ"}
+
+    display_name = user_name or "Quý khách"
+    order_id = getattr(order, "id", "N/A")
+    created_at_raw = getattr(order, "created_at", None)
+    year_str = str(datetime.now().year)
+    if created_at_raw:
+        try:
+            year_str = str(datetime.fromisoformat(created_at_raw).year)
+        except Exception:
+            pass
+    invoice_number = f"HD-{year_str}-{int(order_id):06d}" if str(order_id).isdigit() else f"HD-{year_str}-000001"
+    subject = f"[{settings.store_name}] Hóa đơn điện tử VAT & Phiếu xuất kho #{invoice_number} (Đơn hàng #{order_id})"
+
+    html = generate_vat_invoice_html(
+        order=order,
+        user_name=display_name,
+        recipient_email=recipient_email
+    )
+
+    return send_raw_email(
+        to_email=recipient_email,
+        subject=subject,
+        html_content=html,
+        preview_tag=f"vat_invoice_{order_id}"
+    )

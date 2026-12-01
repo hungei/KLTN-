@@ -2,24 +2,28 @@ from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any
 
 class ChatRequest(BaseModel):
-    user_question: str = Field(
-        ..., 
+    user_question: Optional[str] = Field(
+        None, 
         description="Câu hỏi hoặc yêu cầu tư vấn cấu hình PC từ người dùng",
         examples=["Tôi có khoảng 25 triệu, cần build PC chơi game 2K mượt mà."]
+    )
+    question: Optional[str] = Field(
+        None,
+        description="Alias cho user_question nếu client gửi key 'question'"
     )
     product_name: Optional[str] = Field(
         None, 
         description="Tên sản phẩm cụ thể nếu có (giúp Agent thu hẹp phạm vi)",
         examples=["RTX 4060 Ti"]
     )
-    budget_vnd: Optional[int] = Field(
+    budget_vnd: Optional[Any] = Field(
         None,
         description="Ngân sách tối đa tính bằng VND (ví dụ: 25000000)",
         examples=[25000000]
     )
-    user_id: Optional[str] = Field(
+    user_id: Optional[Any] = Field(
         None, 
-        description="ID của người dùng đã đăng nhập (để ghi nhớ hồ sơ vào Knowledge Graph)",
+        description="ID của người dùng đã đăng nhập",
         examples=["user_001"]
     )
     session_id: Optional[str] = Field(
@@ -37,6 +41,8 @@ class ChatRequest(BaseModel):
         description="Framework điều phối Multi-Agent: 'hybrid', 'crewai' hoặc 'langgraph'",
         examples=["hybrid"]
     )
+
+    model_config = {"extra": "ignore"}
 
 class ChatResponse(BaseModel):
     answer: str = Field(

@@ -195,7 +195,7 @@ class ChatEngine:
 
         if settings.ai_advisor_url:
             try:
-                async with httpx.AsyncClient(timeout=60.0) as client:
+                async with httpx.AsyncClient(timeout=180.0) as client:
                     resp = await client.post(
                         f"{settings.ai_advisor_url.rstrip('/')}/api/v1/chat",
                         json={

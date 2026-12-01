@@ -2,20 +2,21 @@ import os
 import time
 import asyncio
 from typing import Dict, Any, Optional, List
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from fastapi.responses import HTMLResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 
 from src.api.schemas import ChatRequest, ChatResponse
 from src.database.connection import neo4j_db
+from src.database.mongo_connection import mongo_db
 from src.agents.crew import run_graphrag_crew
 from src.agents.langgraph_workflow import run_langgraph_pipeline, run_hybrid_orchestrator
 from src.agents.memory import agent_memory
-from src.services.neo4j_memory_service import (
+from src.services.mongo_memory_service import (
     is_authenticated_user,
-    save_essential_graph_memory,
-    get_user_graph_memory
+    save_mongo_conversation_memory,
+    get_user_mongo_memory
 )
 
 load_dotenv()
@@ -103,8 +104,14 @@ async def chat_with_multi_agent(payload: ChatRequest):
     xử lý qua quy trình 3 giai đoạn: Tạo song song -> Chọn lọc -> Phản biện có kiểm soát.
     """
     start_time = time.time()
+    if not payload.user_question and payload.question:
+        payload.user_question = payload.question
+    payload.user_question = str(payload.user_question or "").strip()
+    if payload.user_id is not None:
+        payload.user_id = str(payload.user_id)
+
     framework = (payload.framework or "hybrid").lower()
-    active_session = payload.session_id or payload.user_id or "default_user"
+    active_session = str(payload.session_id or payload.user_id or "default_user")
     user_id_to_persist = payload.user_id if is_authenticated_user(payload.user_id) else None
 
     # Phân tích ảnh nếu khách hàng gửi kèm ảnh linh kiện qua Vision Service
@@ -143,10 +150,10 @@ async def chat_with_multi_agent(payload: ChatRequest):
                 # TRƯỜNG HỢP 2: Ảnh LÀ linh kiện phần cứng (GPU, PSU, RAM, CPU...)
                 det_comp = v_data.get("full_component_name") or v_data.get("model_name")
                 
-                # Lưu vào Neo4j nếu là user đã đăng nhập
+                # Lưu vào MongoDB nếu là user đã đăng nhập
                 if user_id_to_persist and det_comp:
                     try:
-                        save_essential_graph_memory(
+                        save_mongo_conversation_memory(
                             user_id=user_id_to_persist,
                             session_id=active_session,
                             query=f"Gửi ảnh linh kiện: {det_comp}",
@@ -155,7 +162,7 @@ async def chat_with_multi_agent(payload: ChatRequest):
                             owned_components=[det_comp]
                         )
                     except Exception as ge:
-                        print(f"[Main] Neo4j vision memory error: {ge}")
+                        print(f"[Main] MongoDB vision memory error: {ge}")
 
                 # Kiểm tra xem khách hàng có YÊU CẦU BUILD TRỌN BỘ PC hoặc CUNG CẤP NGÂN SÁCH không
                 q_raw = (payload.user_question or "").lower()
@@ -332,10 +339,10 @@ async def chat_with_multi_agent(payload: ChatRequest):
             components=recent_comps
         )
 
-        # Lưu thông tin thiết yếu (Essential Graph Memory) vào Neo4j - CHỈ VỚI TÀI KHOẢN ĐÃ ĐĂNG NHẬP
+        # Lưu thông tin hội thoại và bộ nhớ (Conversation Memory) vào MongoDB - CHỈ VỚI TÀI KHOẢN ĐÃ ĐĂNG NHẬP
         if user_id_to_persist:
             try:
-                save_essential_graph_memory(
+                save_mongo_conversation_memory(
                     user_id=user_id_to_persist,
                     session_id=active_session,
                     query=payload.user_question,
@@ -345,7 +352,10 @@ async def chat_with_multi_agent(payload: ChatRequest):
                     components=recent_comps
                 )
             except Exception as mem_err:
-                print(f"[Main] Warning: Failed to persist essential graph memory to Neo4j: {mem_err}")
+                print(f"[Main] Warning: Failed to persist conversation memory to MongoDB: {mem_err}")
+
+        # Trích xuất danh sách linh kiện vừa tư vấn để đồng bộ ngược về Web Backend & User Memory
+        extracted_components = recent_comps or agent_memory.extract_components_from_text(ai_answer)
 
         return ChatResponse(
             answer=ai_answer,
@@ -355,16 +365,24 @@ async def chat_with_multi_agent(payload: ChatRequest):
                 "engine": engine_name,
                 "intent": intent_name,
                 "execution_route": route_name,
-                "database": "Neo4j Knowledge Graph (Active)",
+                "database": "Neo4j Knowledge Graph & MongoDB Conversation Memory",
                 "framework": framework,
-                "session_id": active_session
+                "session_id": active_session,
+                "components": extracted_components[:12]
             }
         )
 
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Lỗi trong quá trình xử lý Multi-Agent: {str(e)}"
+        print(f"[Main] Error in chat_with_multi_agent: {e}")
+        return ChatResponse(
+            answer="Dạ, hệ thống đang tạm thời làm mới kết nối tới cơ sở dữ liệu tri thức Neo4j. Bạn vui lòng gửi lại câu hỏi trong giây lát nhé!",
+            status="error",
+            metadata={
+                "error": str(e),
+                "intent": "system_recovery_fallback",
+                "execution_route": "error_fallback",
+                "session_id": active_session
+            }
         )
 
 @app.post("/api/v1/session/clear")
@@ -386,22 +404,24 @@ async def get_chat_history(session_id: str = "default_user"):
         "history": agent_memory.get_history(session_id)
     }
 
+@app.get("/api/v1/memory/user/{user_id}")
 @app.get("/api/v1/memory/graph-user/{user_id}")
-async def get_graph_user_memory(user_id: str):
+async def get_user_memory_api(user_id: str):
     """
-    Truy xuất bộ nhớ tóm tắt cốt lõi của khách hàng từ Neo4j Graph Database.
+    Truy xuất bộ nhớ tóm tắt cốt lõi của khách hàng từ MongoDB Conversation Memory (user_memories & chat_sessions).
     Chỉ trả về dữ liệu nếu user_id là tài khoản hợp lệ, không phải khách vãng lai.
     """
     if not is_authenticated_user(user_id):
         return {
             "status": "unauthenticated",
             "user_id": user_id,
-            "message": "Khách vãng lai không lưu trữ bộ nhớ trên Neo4j Graph.",
+            "message": "Khách vãng lai không lưu trữ hồ sơ phiên.",
             "data": {}
         }
-    mem = get_user_graph_memory(user_id)
+    mem = get_user_mongo_memory(user_id)
     return {
         "status": "success",
+        "storage": "MongoDB",
         "user_id": user_id,
         "data": mem
     }
@@ -423,21 +443,51 @@ async def analyze_image_endpoint(payload: Dict[str, Any]):
 
 # ─────────────────── Synchronization APIs ───────────────────
 
+def _verify_internal_sync_token(x_internal_sync_token: Optional[str]) -> None:
+    """Bảo vệ các endpoint ghi/xóa Neo4j khi cấu hình INTERNAL_SYNC_TOKEN trong .env."""
+    expected = os.getenv("INTERNAL_SYNC_TOKEN", "").strip()
+    if expected and x_internal_sync_token != expected:
+        raise HTTPException(status_code=403, detail="Unauthorized internal sync request.")
+
+
 @app.post("/api/v1/sync/product")
-async def sync_single_product_endpoint(payload: Dict[str, Any]):
+async def sync_single_product_endpoint(
+    payload: Dict[str, Any],
+    x_internal_sync_token: Optional[str] = Header(default=None, alias="X-Internal-Sync-Token"),
+):
     """
     Tiếp nhận thông tin sản phẩm mới hoặc cập nhật từ TechShop Web Admin,
     đồng bộ tức thì vào Neo4j Knowledge Graph và tri thức của AI Advisor.
     """
+    _verify_internal_sync_token(x_internal_sync_token)
     from src.tools.sync_service import sync_single_product_to_neo4j
     result = sync_single_product_to_neo4j(payload)
     return result
 
+
+@app.delete("/api/v1/sync/product/{sku}")
+async def delete_single_product_endpoint(
+    sku: str,
+    x_internal_sync_token: Optional[str] = Header(default=None, alias="X-Internal-Sync-Token"),
+):
+    """
+    Xóa sản phẩm khỏi Neo4j khi Admin xóa trên Web.
+    """
+    _verify_internal_sync_token(x_internal_sync_token)
+    from src.tools.sync_service import delete_single_product_from_neo4j
+    result = delete_single_product_from_neo4j(sku)
+    return result
+
+
 @app.post("/api/v1/sync/catalog")
-async def sync_full_catalog_endpoint(payload: Optional[Dict[str, Any]] = None):
+async def sync_full_catalog_endpoint(
+    payload: Optional[Dict[str, Any]] = None,
+    x_internal_sync_token: Optional[str] = Header(default=None, alias="X-Internal-Sync-Token"),
+):
     """
     Kích hoạt đồng bộ hàng loạt toàn bộ danh mục sản phẩm từ Web Store sang Neo4j.
     """
+    _verify_internal_sync_token(x_internal_sync_token)
     from src.tools.sync_service import sync_all_products_from_web_store
     products_list = []
     if payload and "products" in payload:
@@ -445,14 +495,15 @@ async def sync_full_catalog_endpoint(payload: Optional[Dict[str, Any]] = None):
     else:
         # Tự động nạp trực tiếp từ Web Store service nếu không truyền kèm payload
         import httpx
+        store_api_url = os.getenv("STORE_API_URL", "http://127.0.0.1:5000").rstrip("/")
         try:
             async with httpx.AsyncClient(timeout=30.0) as client:
-                resp = await client.get("http://localhost:5000/products?limit=1500")
+                resp = await client.get(f"{store_api_url}/products?limit=1500")
                 if resp.status_code == 200:
                     data = resp.json()
                     products_list = data if isinstance(data, list) else data.get("items", [])
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Không thể kết nối TechShop Web API (cổng 5000): {e}")
+            raise HTTPException(status_code=500, detail=f"Không thể kết nối TechShop Web API ({store_api_url}): {e}")
 
     result = sync_all_products_from_web_store(products_list)
     return result

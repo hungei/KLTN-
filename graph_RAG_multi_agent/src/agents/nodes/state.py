@@ -36,6 +36,7 @@ class PCBuildState(TypedDict, total=False):
     comparison_result: Optional[Dict[str, Any]]
     upgrade_result: Optional[Dict[str, Any]]
     laptop_result: Optional[Dict[str, Any]]
+    desktop_result: Optional[Dict[str, Any]]
     general_qa_result: Optional[str]
     crewai_report: Optional[str]
     session_id: Optional[str]

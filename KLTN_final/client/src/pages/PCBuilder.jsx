@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Cpu, HardDriveDownload, MemoryStick, Power, Router,
@@ -22,6 +22,30 @@ import { fadeSlideUp, slideFromRight } from '../utils/motion.js'
 import accessoriesImg from '../assets/images/accessories_hero.png'
 import pcImg from '../assets/images/pc_hero.png'
 import aiBuildLogo from '../assets/images/ai_build_logo.jpg'
+import ramWebp from '../assets/images/home-hardware/ram.webp'
+import cpuWebp from '../assets/images/home-hardware/cpu.webp'
+import gpuWebp from '../assets/images/home-hardware/gpu.webp'
+import mbWebp from '../assets/images/home-hardware/motherboard.webp'
+import coolerWebp from '../assets/images/home-hardware/cooler.webp'
+import psuWebp from '../assets/images/home-hardware/psu.webp'
+import storageWebp from '../assets/images/home-hardware/storage.webp'
+import caseWebp from '../assets/images/home-hardware/case.webp'
+
+const COMPONENT_DEFAULT_IMAGES = {
+  cpu: cpuWebp,
+  motherboard: mbWebp,
+  ram: ramWebp,
+  gpu: gpuWebp,
+  storage: storageWebp,
+  case: caseWebp,
+  psu: psuWebp,
+  cpu_cooler: coolerWebp,
+  cooler: coolerWebp,
+}
+
+function getDefaultPartImage(compType) {
+  return COMPONENT_DEFAULT_IMAGES[compType] || accessoriesImg
+}
 
 const STEP_CONFIG = [
   { key: 'case',        label: 'Case (Vỏ thùng máy)',   componentType: 'case',        icon: ShieldAlert },
@@ -49,10 +73,16 @@ const ADDITIONAL_TAGS = [
   '+ Giá đỡ chống xệ VGA',
 ]
 
+function parsePriceNumber(val) {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0
+  if (!val) return 0
+  const clean = String(val).replace(/[^\d]/g, '')
+  return clean ? parseInt(clean, 10) || 0 : 0
+}
+
 function formatPrice(v) {
-  const num = Number(v || 0)
-  const rounded = Number.isFinite(num) ? Math.round(num) : 0
-  return rounded.toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + ' ₫'
+  const num = parsePriceNumber(v)
+  return num.toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + ' ₫'
 }
 
 function getProductHighlight(product) {
@@ -60,12 +90,12 @@ function getProductHighlight(product) {
   const ta = product.technicalAttributes || {}
 
   if (s.socket || ta.socket) return `Socket ${s.socket || ta.socket}`
-  if (s.vramGb) return `VRAM ${s.vramGb}GB ${s.vramType || 'GDDR6X'}`
-  if (s.ramType) return `${s.ramType} ${s.capacityGb ? s.capacityGb + 'GB' : ''} ${s.busMhz ? s.busMhz + 'MHz' : ''}`
+  if (s.vramGb || s.dung_luong_vram_gb) return `VRAM ${s.vramGb || s.dung_luong_vram_gb}GB ${s.vramType || s.loai_vram || 'GDDR6'}`
+  if (s.ramType || s.memory_type) return `${s.ramType || s.memory_type} ${s.capacityGb || s.dung_luong_gb ? (s.capacityGb || s.dung_luong_gb) + 'GB' : ''} ${s.busMhz || s.bus_ram_mhz ? (s.busMhz || s.bus_ram_mhz) + 'MHz' : ''}`
   if (s.radiatorMm) return `Radiator ${s.radiatorMm}mm (${s.coolerType || 'AIO Liquid'})`
-  if (s.wattage) return `Công suất thực ${s.wattage}W ${s.efficiency ? '(' + s.efficiency + ')' : '80 Plus Gold'}`
-  if (s.caseType) return `${s.caseType} • Kính cường lực`
-  if (s.capacityGb) return `${s.capacityGb >= 1000 ? s.capacityGb / 1000 + 'TB' : s.capacityGb + 'GB'} ${s.interface || 'PCIe NVMe'}`
+  if (s.wattage || s.cong_suat_w) return `Công suất thực ${s.wattage || s.cong_suat_w}W ${s.efficiency || s.efficiency_rating ? '(' + (s.efficiency || s.efficiency_rating) + ')' : ''}`
+  if (s.caseType || s.loai_case) return `${s.caseType || s.loai_case} • Kính cường lực`
+  if (s.capacityGb || s.dung_luong_gb) return `${(s.capacityGb || s.dung_luong_gb) >= 1000 ? (s.capacityGb || s.dung_luong_gb) / 1000 + 'TB' : (s.capacityGb || s.dung_luong_gb) + 'GB'} ${s.interface || s.chuan_giao_tiep || 'PCIe NVMe'}`
   if (ta.speed) return `${ta.speed}`
   return 'Tương thích chuẩn ATX / PCIe'
 }
@@ -97,6 +127,7 @@ function calculateEstimatedBenchmark(cpu, gpu) {
 }
 
 export default function PCBuilder() {
+  const location = useLocation()
   const [groupedProducts, setGroupedProducts] = useState({})
   const [loadingProducts, setLoadingProducts] = useState(true)
   const [selected, setSelected]               = useState({})
@@ -187,14 +218,143 @@ export default function PCBuilder() {
     setSelected(rec)
   }
 
+  // Tự động nạp cấu hình từ Chatbot AI và chèn trực tiếp sản phẩm thật vào Specs
+  const applyAiBuildIfAvailable = (grp = groupedProducts) => {
+    try {
+      const rawAi = localStorage.getItem('techshop_ai_build_3d')
+      if (!rawAi) return false
+      const aiData = JSON.parse(rawAi)
+      const aiProducts = aiData?.products || []
+      if (!Array.isArray(aiProducts) || aiProducts.length === 0) return false
+
+      const updatedGrp = { ...grp }
+      const rec = {}
+
+      for (const step of STEP_CONFIG) {
+        const ct = step.componentType
+        const pool = [...(updatedGrp[ct] || [])]
+
+        // 1. Tìm sản phẩm tương ứng từ mảng AI products (kết hợp cả type và tên sản phẩm)
+        const target = aiProducts.find(p => {
+          const pType = (p.aiType || p.type || p.componentType || p.category || '').toLowerCase()
+          const pName = (p.name || p.rawName || '').toLowerCase()
+          if (ct === 'cpu_cooler') return /cooler|tản|fan|aio/i.test(pType) || /cooler|tản nhiệt|tản khí|aio/i.test(pName)
+          if (ct === 'motherboard') return /main|bo mạch|motherboard/i.test(pType) || /mainboard|bo mạch|b\d{3}|z\d{3}|x\d{3}|a\d{3}/i.test(pName)
+          if (ct === 'storage') return /ssd|hdd|storage|ổ cứng/i.test(pType) || /ssd|nvme|m\.2|ổ cứng|hdd/i.test(pName)
+          if (ct === 'psu') return /psu|nguồn|power/i.test(pType) || /nguồn|psu|watt|bronze|gold|platinum/i.test(pName)
+          if (ct === 'gpu') return /gpu|vga|card/i.test(pType) || /rtx|gtx|geforce|radeon|rx\s*\d|vga/i.test(pName)
+          if (ct === 'cpu') return /cpu|vi xử lý/i.test(pType) || /ryzen|core i[3579]|intel core|cpu/i.test(pName)
+          if (ct === 'case') return /case|thùng máy|vỏ/i.test(pType) || /case|thùng máy|vỏ/i.test(pName)
+          if (ct === 'ram') return /ram|bộ nhớ/i.test(pType) || /ram|ddr4|ddr5/i.test(pName)
+          return pType.includes(ct)
+        })
+
+        if (target) {
+          // 2. Tìm mô hình 3D template tương đồng nhất để mượn 3D mesh (.glb)
+          const targetName = (target.name || '').toLowerCase()
+          const cleanT = targetName.replace(/[\/().,-]/g, ' ')
+          const tokens = cleanT.split(/\s+/).filter(t => t.length >= 2)
+          let keyModels = tokens.filter(t => /\d/.test(t) && !/^(?:\d+gb|\d+tb|gddr\d|ddr\d)$/i.test(t))
+          if (keyModels.length === 0) {
+            keyModels = tokens.filter(t => /\d/.test(t))
+          }
+
+          let modelTemplate = null
+          let maxScore = -999999
+
+          for (const p of pool) {
+            const pN = (p.name || '').toLowerCase()
+            let score = 0
+            for (const km of keyModels) {
+              if (pN.includes(km)) score += 5000
+              else score -= 1000
+            }
+            for (const t of tokens) {
+              if (pN.includes(t)) score += 200
+            }
+            if (score > maxScore) {
+              maxScore = score
+              modelTemplate = p
+            }
+          }
+
+          if (!modelTemplate && pool.length > 0) {
+            modelTemplate = pool[0]
+          }
+
+          // 3. Tạo sản phẩm ĐỒNG BỘ 100% THÔNG TIN CỦA AI (Tên, Giá, Ảnh thật từ kho hàng) + Gắn model 3D
+          const syncId = target.id ? String(target.id) : `ai_${ct}_${Date.now()}`
+          const targetImages = (Array.isArray(target.imageUrls) && target.imageUrls.length > 0)
+            ? target.imageUrls
+            : (target.image ? [target.image] : (target.imageUrl ? [target.imageUrl] : null))
+
+          const rawTargetSpecs = target.specs || target.technical_attributes || target.technicalAttributes || {}
+          const syncedSpecs = {
+            ...(modelTemplate?.specs || {}),
+            ...rawTargetSpecs,
+            socket: rawTargetSpecs.socket || rawTargetSpecs.socket_support || rawTargetSpecs.socket_ho_tro || modelTemplate?.specs?.socket,
+            ramType: rawTargetSpecs.ramType || rawTargetSpecs.memory_type || rawTargetSpecs.loai_ram || rawTargetSpecs.loai_ram_ho_tro || modelTemplate?.specs?.ramType,
+            formFactor: rawTargetSpecs.formFactor || rawTargetSpecs.form_factor || modelTemplate?.specs?.formFactor,
+            wattage: Number(rawTargetSpecs.wattage || rawTargetSpecs.cong_suat_w || (ct === 'psu' ? 750 : 0)) || modelTemplate?.specs?.wattage,
+            tdp: Number(rawTargetSpecs.tdp || rawTargetSpecs.tdp_w || rawTargetSpecs.power_consumption || rawTargetSpecs.cong_suat_tieu_thu_w || (ct === 'gpu' ? 160 : (ct === 'cpu' ? 65 : 0))) || modelTemplate?.specs?.tdp,
+            ramSupport: rawTargetSpecs.ramSupport || rawTargetSpecs.loai_ram_ho_tro || rawTargetSpecs.memory_type || modelTemplate?.specs?.ramSupport,
+          }
+
+          const finalPrice = parsePriceNumber(target.price) > 0
+            ? parsePriceNumber(target.price)
+            : (parsePriceNumber(modelTemplate?.price) || 0)
+
+          const synchronizedProduct = {
+            ...(modelTemplate || {}),
+            id: syncId,
+            name: target.name || modelTemplate?.name,
+            rawName: target.rawName || target.name,
+            price: finalPrice,
+            sku: target.sku || modelTemplate?.sku || 'Chính hãng',
+            imageUrls: targetImages || modelTemplate?.imageUrls || [getDefaultPartImage(ct)],
+            componentType: ct,
+            component_type: ct,
+            specs: syncedSpecs,
+            technicalAttributes: syncedSpecs,
+            model3d: modelTemplate?.model3d,
+            quantity: target.quantity || target.requestedQty || 1,
+            aiRecommended: true,
+          }
+
+          // Đưa sản phẩm đồng bộ này vào đầu danh sách pool
+          const filteredPool = pool.filter(p => String(p.id) !== syncId)
+          filteredPool.unshift(synchronizedProduct)
+          updatedGrp[ct] = filteredPool
+          rec[step.key] = syncId
+        } else if (pool.length > 0) {
+          rec[step.key] = pool[0].id
+        }
+      }
+
+      if (Object.keys(rec).length > 0) {
+        setGroupedProducts(updatedGrp)
+        setSelected(rec)
+        setActivePreset('custom_ai')
+        addToast('Đã đồng bộ chính xác 100% cấu hình từ Trợ lý AI!', 'success')
+        return true
+      }
+    } catch (e) {
+      console.warn('Cannot apply AI build:', e)
+    }
+    return false
+  }
+
   const loadAllSpecs = () => {
     setLoadingProducts(true)
     getBuilderSpecs()
       .then(data => {
         const totalCount = Object.values(data || {}).reduce((acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0), 0)
         if (data && totalCount > 0) {
-          setGroupedProducts(data)
-          applyPreset('flagship', data)
+          const loadedAi = applyAiBuildIfAvailable(data)
+          if (!loadedAi) {
+            setGroupedProducts(data)
+            applyPreset('flagship', data)
+          }
         } else {
           fallbackLoad()
         }
@@ -211,25 +371,28 @@ export default function PCBuilder() {
       getProducts().then(items => {
         const list = Array.isArray(items) ? items : (items?.items || items?.data || [])
         const grp = STEP_CONFIG.reduce((acc, step) => {
+          const ct = step.componentType.toLowerCase()
           acc[step.componentType] = list.filter(p => {
-            const ct = (p.componentType || p.component_type || p.category || '').toLowerCase()
-            const target = step.componentType.toLowerCase()
-            if (ct === target) return true
+            const pct = (p.componentType || p.component_type || p.category || '').toLowerCase()
+            if (pct === ct) return true
             const name = (p.name || '').toLowerCase()
-            if (target === 'cpu_cooler') return ct === 'cooler' || /tản|cooler|fan|aio|liquid/i.test(name)
-            if (target === 'case') return ct === 'cases' || /case|thùng máy|vỏ/i.test(name)
-            if (target === 'motherboard') return ct === 'mainboard' || /main|bo mạch|b650|z790|b760|x670|x570|b550/i.test(name)
-            if (target === 'psu') return ct === 'power' || ct === 'power_supply' || /nguồn|psu|watt|corsair rm|hx1000/i.test(name)
-            if (target === 'storage') return ct === 'ssd' || ct === 'hdd' || /ssd|nvme|m\.2|ổ cứng|hdd/i.test(name)
-            if (target === 'ram') return /ram|ddr4|ddr5|memory/i.test(name)
-            if (target === 'gpu') return /vga|rtx|radeon|gtx|card đồ họa/i.test(name)
-            if (target === 'cpu') return /ryzen|intel core|i[3579]-|bộ vi xử lý/i.test(name)
+            if (ct === 'cpu_cooler') return pct === 'cooler' || /tản|cooler|fan|aio|liquid/i.test(name)
+            if (ct === 'case') return pct === 'cases' || /case|thùng máy|vỏ/i.test(name)
+            if (ct === 'motherboard') return pct === 'mainboard' || /main|bo mạch|b650|z790|b760|x670|x570|b550/i.test(name)
+            if (ct === 'psu') return pct === 'power' || pct === 'power_supply' || /nguồn|psu|watt|corsair rm|hx1000/i.test(name)
+            if (ct === 'storage') return pct === 'ssd' || pct === 'hdd' || /ssd|nvme|m\.2|ổ cứng|hdd/i.test(name)
+            if (ct === 'ram') return /ram|ddr4|ddr5|memory/i.test(name)
+            if (ct === 'gpu') return /vga|rtx|radeon|gtx|card đồ họa/i.test(name)
+            if (ct === 'cpu') return /ryzen|intel core|i[3579]-|bộ vi xử lý/i.test(name)
             return false
           })
           return acc
         }, {})
-        setGroupedProducts(grp)
-        applyPreset('flagship', grp)
+        const loadedAi = applyAiBuildIfAvailable(grp)
+        if (!loadedAi) {
+          setGroupedProducts(grp)
+          applyPreset('flagship', grp)
+        }
       }).catch(() => {})
     }
   }
@@ -247,15 +410,15 @@ export default function PCBuilder() {
       '/models/real/ssd_kit_-_samsung.glb',
       '/models/real/m1000_inspired_by_corsair_hx1000_free.glb',
     ])
-  }, [])
+  }, [location.search])
 
   const selectedMap = useMemo(() => {
     const result = {}
     for (const step of STEP_CONFIG) {
       const selectedId = selected[step.key]
-      if (selectedId) {
+      if (selectedId !== undefined && selectedId !== null) {
         const pool = groupedProducts[step.componentType] || []
-        const found = pool.find(p => p.id === selectedId)
+        const found = pool.find(p => String(p.id) === String(selectedId))
         if (found) result[step.componentType] = found
       }
     }
@@ -281,10 +444,21 @@ export default function PCBuilder() {
     return () => { active = false }
   }, [selectedMap, selectedProducts])
 
-  const totalPrice = useMemo(
-    () => selectedProducts.reduce((s, p) => s + Number(p.price || 0), 0),
-    [selectedProducts]
-  )
+  const totalPrice = useMemo(() => {
+    const rawAi = typeof window !== 'undefined' ? localStorage.getItem('techshop_ai_build_3d') : null
+    let aiTotal = 0
+    if (rawAi) {
+      try {
+        const parsed = JSON.parse(rawAi)
+        if (parsed?.totalPrice) aiTotal = parsePriceNumber(parsed.totalPrice)
+      } catch {}
+    }
+    const calculatedTotal = selectedProducts.reduce((s, p) => s + parsePriceNumber(p.price), 0)
+    if (activePreset === 'custom_ai' && aiTotal > 0) {
+      return aiTotal
+    }
+    return calculatedTotal > 0 ? calculatedTotal : aiTotal
+  }, [selectedProducts, activePreset])
 
   const { score: benchmarkScore, games: gameFpsList } = useMemo(
     () => calculateEstimatedBenchmark(selectedMap.cpu, selectedMap.gpu),
@@ -296,6 +470,7 @@ export default function PCBuilder() {
 
   const handleSelectPart = (stepKey, productId) => {
     setSelected(prev => ({ ...prev, [stepKey]: productId }))
+    setActivePreset('custom')
     setActiveDrawerStep(null)
     setSearchQuery('')
   }
@@ -306,6 +481,7 @@ export default function PCBuilder() {
       delete next[stepKey]
       return next
     })
+    setActivePreset('custom')
   }
 
   const handleReset = () => {
@@ -318,7 +494,7 @@ export default function PCBuilder() {
       addToast('Chưa chọn linh kiện nào để thêm vào giỏ', 'warning')
       return
     }
-    selectedProducts.forEach(p => add(p, 1))
+    selectedProducts.forEach(p => add(p, p.quantity || 1))
     addToast(`Đã thêm toàn bộ ${selectedProducts.length} linh kiện vào giỏ hàng!`, 'success')
   }
 
@@ -367,12 +543,16 @@ export default function PCBuilder() {
   }, [currentCategoryPool, searchQuery])
 
   const buildTitle = useMemo(() => {
+    if (activePreset === 'custom_ai') {
+      const gpuName = selectedMap.gpu?.name || 'RTX'
+      return `Build: Cấu hình Khuyên dùng bởi AI Advisor (${gpuName})`
+    }
     const gpuName = selectedMap.gpu?.name || ''
     if (/4090/i.test(gpuName)) return 'Build: ROG Astral RTX 4090 Workstation'
     if (/4080/i.test(gpuName)) return 'Build: GeForce RTX 4080 Super Pro'
     if (/4070/i.test(gpuName)) return 'Build: GeForce RTX 4070 Gaming'
     return 'Cấu Hình PC 3D Tùy Chỉnh (Custom Build)'
-  }, [selectedMap])
+  }, [selectedMap, activePreset])
 
   return (
     <div className="page-container py-5 space-y-4">
@@ -408,6 +588,11 @@ export default function PCBuilder() {
           {/* Preset Selector Pills */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-semibold text-slate-400 mr-1 hidden xl:inline">Cấu hình mẫu:</span>
+            {activePreset === 'custom_ai' && (
+              <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-xs border border-cyan-400">
+                🤖 Gợi ý từ AI
+              </span>
+            )}
             {[
               { key: 'flagship', label: 'Flagship RTX 4090' },
               { key: 'dream_pc', label: '✨ Dream Watercooling' },
@@ -650,7 +835,7 @@ export default function PCBuilder() {
               {STEP_CONFIG.map((step) => {
                 const Icon = step.icon
                 const prod = selectedMap[step.componentType]
-                const thumbImg = prod?.imageUrls?.[0] || prod?.image_urls?.[0] || (step.componentType === 'case' ? pcImg : accessoriesImg)
+                const thumbImg = prod?.imageUrls?.[0] || prod?.image_urls?.[0] || prod?.imageUrl || prod?.image || getDefaultPartImage(step.componentType)
                 const isSelectedIn3D = viewSelected === step.componentType
                 const isInspectedIn3D = viewInspected === step.componentType
 
@@ -696,6 +881,10 @@ export default function PCBuilder() {
                             src={thumbImg}
                             alt={prod.name}
                             className="max-h-full max-w-full object-contain"
+                            onError={(e) => {
+                              e.currentTarget.onerror = null
+                              e.currentTarget.src = getDefaultPartImage(step.componentType)
+                            }}
                           />
                           <span
                             className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-indigo-600 text-white text-[8px] font-black flex items-center justify-center shadow-xs"
@@ -713,6 +902,7 @@ export default function PCBuilder() {
                           <div className="flex items-center gap-2 mt-1">
                             <span className="text-xs font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
                               {formatPrice(prod.price)}
+                              {prod.quantity > 1 ? ` (x${prod.quantity})` : ''}
                             </span>
                             <button
                               type="button"
@@ -1044,23 +1234,36 @@ export default function PCBuilder() {
                             <Check className="h-3 w-3" />
                           </span>
                         )}
-                        <div>
-                          <div className="flex items-center gap-1.5 mb-1">
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-cyan-300 border border-indigo-500/30 text-[9.5px] font-extrabold font-mono">
-                              cube 3D .GLB
-                            </span>
-                            {prod.model3d?.fileSizeKb ? (
-                              <span className="text-[9.5px] font-mono text-slate-400">
-                                ({prod.model3d.fileSizeKb} KB)
-                              </span>
-                            ) : null}
+                        <div className="flex items-start gap-3">
+                          <div className="h-12 w-12 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-1 flex items-center justify-center shrink-0">
+                            <img
+                              src={prod?.imageUrls?.[0] || prod?.image_urls?.[0] || prod?.imageUrl || prod?.image || getDefaultPartImage(activeDrawerStep)}
+                              alt={prod.name}
+                              className="max-h-full max-w-full object-contain"
+                              onError={(e) => {
+                                e.currentTarget.onerror = null
+                                e.currentTarget.src = getDefaultPartImage(activeDrawerStep)
+                              }}
+                            />
                           </div>
-                          <p className="text-xs font-bold text-slate-900 dark:text-white line-clamp-2 pr-6">
-                            {prod.name}
-                          </p>
-                          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-1">
-                            {getProductHighlight(prod)}
-                          </p>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-1.5 mb-1">
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-cyan-300 border border-indigo-500/30 text-[9.5px] font-extrabold font-mono">
+                                cube 3D .GLB
+                              </span>
+                              {prod.model3d?.fileSizeKb ? (
+                                <span className="text-[9.5px] font-mono text-slate-400">
+                                  ({prod.model3d.fileSizeKb} KB)
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="text-xs font-bold text-slate-900 dark:text-white line-clamp-2 pr-6">
+                              {prod.name}
+                            </p>
+                            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-1">
+                              {getProductHighlight(prod)}
+                            </p>
+                          </div>
                         </div>
 
                         <div className="mt-3 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/80 pt-2">

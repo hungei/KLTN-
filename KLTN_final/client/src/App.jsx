@@ -115,16 +115,18 @@ function AppRoutes() {
       <Route path="/products" element={<AnimatedPage><ProductList /></AnimatedPage>} />
       <Route path="/products/:id" element={<AnimatedPage><ProductDetail /></AnimatedPage>} />
       <Route path="/builder" element={
-        <AnimatedPage>
-          <Suspense fallback={
-            <div className="page-container py-20 flex flex-col items-center justify-center gap-3 text-cyan-500">
-              <div className="h-10 w-10 rounded-full border-3 border-cyan-500/20 border-t-cyan-500 animate-spin" />
-              <span className="text-xs font-bold uppercase tracking-wider">Đang khởi tạo Phòng máy 3D PC Builder...</span>
-            </div>
-          }>
-            <PCBuilder />
-          </Suspense>
-        </AnimatedPage>
+        <PrivateRoute>
+          <AnimatedPage>
+            <Suspense fallback={
+              <div className="page-container py-20 flex flex-col items-center justify-center gap-3 text-cyan-500">
+                <div className="h-10 w-10 rounded-full border-3 border-cyan-500/20 border-t-cyan-500 animate-spin" />
+                <span className="text-xs font-bold uppercase tracking-wider">Đang khởi tạo Phòng máy 3D PC Builder...</span>
+              </div>
+            }>
+              <PCBuilder />
+            </Suspense>
+          </AnimatedPage>
+        </PrivateRoute>
       } />
       <Route path="/build-pc" element={<Navigate to="/builder" replace />} />
       <Route path="/cart" element={<AnimatedPage><Cart /></AnimatedPage>} />

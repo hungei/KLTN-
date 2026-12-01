@@ -62,7 +62,7 @@ const SERVICE_PILLARS = [
 
 const PARTNER_BRANDS = ['ASUS', 'MSI', 'DELL', 'HP', 'LENOVO', 'NVIDIA', 'AMD', 'CORSAIR', 'BENQ', 'GIGABYTE', 'SAMSUNG']
 
-const CUSTOMER_REVIEWS = [
+export const CUSTOMER_REVIEWS = [
   {
     name: 'Nguyễn Minh Quân',
     role: 'Kỹ sư Dựng hình 3D & Kiến trúc',
@@ -246,7 +246,7 @@ export default function Home() {
         <section aria-labelledby="home-reviews">
           <SectionHeading id="home-reviews" title="Khách hàng chia sẻ" />
           <div className="home-review-grid">
-            {CUSTOMER_REVIEWS.map(review => (
+            {(CUSTOMER_REVIEWS || []).map(review => (
               <figure className="home-panel home-review" key={review.name}>
                 <div className="home-stars" aria-label={`${review.rating} trên 5 sao`}>
                   {Array.from({ length: review.rating }, (_, index) => <Star key={index} aria-hidden="true" />)}

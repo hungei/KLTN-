@@ -637,7 +637,7 @@ export default function Chatbot() {
               onChange={e => setQuestion(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={isListening ? 'Đang thu âm giọng nói...' : 'Nhập câu hỏi, bấm micro hoặc gửi ảnh linh kiện... (Nhấn Enter để gửi)'}
-              className="input pr-32 py-3 resize-none text-sm leading-normal max-h-32"
+              className="input pr-32 py-3 resize-none text-base sm:text-sm leading-normal max-h-32"
             />
 
             <div className="absolute right-2 flex items-center gap-1.5">

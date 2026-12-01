@@ -1,0 +1,147 @@
+name: KLTN CI/CD — Test & Deploy to VPS
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci-ai-advisor:
+    name: CI — AI Multi-Agent Advisor (Python)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: graph_RAG_multi_agent
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: graph_RAG_multi_agent/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+
+      - name: Syntax & Static Compile Check
+        run: |
+          python -m compileall -q src tests
+
+      - name: Run AI Advisor Unit & Guardrail Tests
+        env:
+          CI: "true"
+          NEO4J_SKIP_INIT_CONNECT: "true"
+        run: |
+          pytest tests/test_ai_advisor_audit_and_upgrades.py -v
+
+  ci-store-backend:
+    name: CI — Web Store API (FastAPI)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: KLTN_final/server
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: KLTN_final/server/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+
+      - name: Syntax & App Import Check
+        run: |
+          python -m compileall -q app
+          python -c "from app.main import app; assert app is not None; print('Store API import OK')"
+
+  ci-frontend-build:
+    name: CI — React + 3D PC Builder Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: KLTN_final/client
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: KLTN_final/client/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Build production bundle
+        env:
+          VITE_API_URL: /api
+        run: npm run build
+
+  cd-deploy-vps:
+    name: CD — Deploy to VPS (PM2 + Nginx)
+    needs: [ ci-ai-advisor, ci-store-backend, ci-frontend-build ]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check VPS Secrets configured
+        id: check_secrets
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "ready=false" >> $GITHUB_OUTPUT
+            echo "::warning::VPS_HOST hoặc VPS_SSH_KEY chưa được cấu hình trong GitHub Secrets. Bỏ qua bước CD deploy."
+          else
+            echo "ready=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Deploy via SSH to VPS
+        if: steps.check_secrets.outputs.ready == 'true'
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER || 'root' }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          command_timeout: 10m
+          script: |
+            set -e
+            cd /var/www/kltn
+            if [ ! -d ".git" ]; then
+              git init
+              git remote add origin "https://github.com/${{ github.repository }}.git"
+            else
+              git remote set-url origin "https://github.com/${{ github.repository }}.git" || true
+            fi
+            # Sao luu runtime_store.json hien co tren VPS de khong ghi de du lieu don hang / user live
+            if [ -f "KLTN_final/database/runtime_store.json" ]; then
+              cp KLTN_final/database/runtime_store.json /tmp/runtime_store_vps_backup.json
+            fi
+            git fetch origin main
+            git checkout -B main origin/main
+            git reset --hard origin/main
+            if [ -f "/tmp/runtime_store_vps_backup.json" ]; then
+              cp /tmp/runtime_store_vps_backup.json KLTN_final/database/runtime_store.json
+            fi
+            chmod +x deploy/update_vps.sh deploy/deploy_vps.sh
+            bash deploy/update_vps.sh

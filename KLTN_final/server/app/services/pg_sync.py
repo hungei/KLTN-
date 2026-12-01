@@ -1301,6 +1301,22 @@ def _sync_mongodb(snapshot: dict, force_all: bool = False) -> None:
                 if isinstance(n, dict) and n.get("id") is not None
             ]
             _upsert_collection("notifications", noti_docs, "id")
+
+        if _m_changed("chat_sessions", snapshot.get("chat_sessions", {})):
+            raw_sessions = snapshot.get("chat_sessions", {})
+            s_list = list(raw_sessions.values()) if isinstance(raw_sessions, dict) else (raw_sessions or [])
+            _upsert_collection("chat_sessions", s_list, "id")
+
+        if _m_changed("user_memories", snapshot.get("user_memories", {})):
+            raw_memories = snapshot.get("user_memories", {})
+            m_list = []
+            if isinstance(raw_memories, dict):
+                for uid, m in raw_memories.items():
+                    m_list.append({**m, "id": str(uid)})
+            elif isinstance(raw_memories, list):
+                for m in raw_memories:
+                    m_list.append({**m, "id": str(m.get("user_id") or m.get("id"))})
+            _upsert_collection("user_memories", m_list, "id")
     except Exception as exc:
         print(f"[MONGO_SYNC] Warning during MongoDB sync: {exc}")
 

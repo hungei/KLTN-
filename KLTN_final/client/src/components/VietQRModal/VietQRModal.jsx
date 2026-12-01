@@ -53,7 +53,8 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
   const amountToTransfer = Math.round(paymentStatus === 'partially_paid' ? remainingAmount : requiredAmount)
 
   // Ảnh QR Động chuẩn EMVCo VietQR Napas247 được tạo trực tiếp qua Proxy Bảo mật của Backend (template=qronly):
-  const apiBase = (api.defaults?.baseURL || '').replace(/\/api\/?$/, '') || 'http://localhost:5000'
+  const rawBase = api.defaults?.baseURL || ''
+  const apiBase = rawBase.startsWith('/') ? '' : (rawBase.replace(/\/api\/?$/, '') || (import.meta.env.PROD ? '' : 'http://localhost:5000'))
   const rawQrUrl =
     paymentInfo?.dynamicQrUrl ||
     `/api/v1/payments/orders/${orderId}/qr.png?amount=${amountToTransfer}&code=${encodeURIComponent(paymentCode)}`

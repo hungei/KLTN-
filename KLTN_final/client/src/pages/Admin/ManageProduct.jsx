@@ -3,13 +3,14 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Package, Search, Plus, Pencil, Trash2, AlertTriangle,
   ChevronLeft, ChevronRight, X, CheckCircle2, AlertCircle,
-  Save
+  Save, Upload, Image as ImageIcon, Loader2
 } from 'lucide-react'
 import { getProducts } from '../../services/product.service.js'
 import {
   createAdminProduct,
   updateAdminProduct,
-  deleteAdminProduct
+  deleteAdminProduct,
+  uploadProductImage
 } from '../../services/admin.service.js'
 import { formatPrice } from '../../utils/formatPrice.js'
 import { AdminLayout } from './Dashboard.jsx'
@@ -178,6 +179,26 @@ function ProductModal({ product, onClose, onSaved }) {
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const fileInputRef = useRef(null)
+
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingImage(true)
+    setMsg(null)
+    try {
+      const res = await uploadProductImage(file)
+      if (res?.imageUrl) {
+        set('imageUrl', res.imageUrl)
+      }
+    } catch (err) {
+      setMsg(err?.response?.data?.detail || 'Không thể tải lên hình ảnh từ máy tính')
+    } finally {
+      setUploadingImage(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+  }
 
   const set = (key, val) => {
     setForm(prev => {
@@ -323,18 +344,78 @@ function ProductModal({ product, onClose, onSaved }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3">
             {/* Brand */}
             <div>
               <label className="label-xs">Thương hiệu (Hãng)</label>
               <input className="input mt-1 text-xs"
                 value={form.brand} onChange={e => set('brand', e.target.value)} placeholder="VD: ASUS, MSI, INTEL..." />
             </div>
-            {/* Image URL */}
+
+            {/* Image Upload & URL */}
             <div>
-              <label className="label-xs">URL Hình ảnh sản phẩm</label>
-              <input className="input mt-1 text-xs"
-                value={form.imageUrl} onChange={e => set('imageUrl', e.target.value)} placeholder="https://... hoặc để trống dùng ảnh mặc định" />
+              <label className="label-xs flex items-center justify-between">
+                <span>Hình ảnh sản phẩm</span>
+                <span className="text-[10px] text-ink-muted">Tải ảnh từ máy tính hoặc dán URL</span>
+              </label>
+              <div className="mt-1 flex items-center gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleFileChange}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingImage}
+                  className="btn btn-secondary text-xs h-9 px-3 shrink-0 flex items-center gap-1.5 cursor-pointer"
+                  title="Chọn tệp ảnh từ máy tính"
+                >
+                  {uploadingImage ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
+                      <span>Đang tải...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>Tải ảnh từ máy</span>
+                    </>
+                  )}
+                </button>
+                <input
+                  className="input text-xs flex-1"
+                  value={form.imageUrl}
+                  onChange={e => set('imageUrl', e.target.value)}
+                  placeholder="https://... hoặc đường dẫn ảnh"
+                />
+                {form.imageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => set('imageUrl', '')}
+                    className="p-1.5 text-ink-faint hover:text-red-600 rounded-lg transition-colors"
+                    title="Xóa ảnh"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+              {form.imageUrl && (
+                <div className="mt-2 flex items-center gap-3 p-2 rounded-xl bg-surface-50 border border-surface-200">
+                  <img
+                    src={form.imageUrl}
+                    alt="Preview"
+                    className="h-12 w-12 object-contain rounded-lg border border-surface-200 bg-white"
+                    onError={(e) => { e.target.style.display = 'none' }}
+                  />
+                  <div className="text-xs min-w-0 flex-1">
+                    <p className="font-medium text-ink truncate">{form.imageUrl}</p>
+                    <p className="text-[10px] text-emerald-600">Đã chọn ảnh sản phẩm</p>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

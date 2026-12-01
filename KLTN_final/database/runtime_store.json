@@ -581,7 +581,7 @@
       "sku": "220500524",
       "price": 3790000,
       "category": "linhkien",
-      "stock": 493,
+      "stock": 492,
       "description": "Mua Ram Kingston Fury Impact KF548S38IB-8 8GB Chính hãng - Giá rẻ - Giảm giá sốc khi mua online - Giao hàng tận nơi trên toàn quốc",
       "product_type": "component",
       "component_type": "ram",
@@ -29423,6 +29423,2155 @@
       ],
       "source_url": null,
       "source": null
+    },
+    {
+      "id": 9301,
+      "name": "Vỏ Case Gaming NZXT H510 Flow Mid-Tower (Kính Cường Lực)",
+      "sku": "3D-CASE-NZXT-H5",
+      "price": 2490000,
+      "category": "linhkien",
+      "stock": 25,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/nzxt_type_pc_case_fully_functional_and__free.glb)",
+      "product_type": "component",
+      "component_type": "case",
+      "technical_attributes": {
+        "brand": "NZXT",
+        "caseType": "Mid Tower",
+        "supportedMainboards": "ATX, Micro-ATX, Mini-ITX",
+        "maxCoolerHeightMm": 165,
+        "includedFans": "3 Fan 120mm ARGB",
+        "sidePanel": "Kính cường lực Tempered Glass",
+        "color": "White / Black",
+        "model3d": {
+          "modelId": "nzxt_h5",
+          "modelKey": "nzxt",
+          "modelLabel": "Vỏ Case Gaming NZXT Flow Mid-Tower",
+          "glbUrl": "/models/real/nzxt_type_pc_case_fully_functional_and__free.glb",
+          "fitAxis": "y",
+          "fitSize": 2.45,
+          "anchor": "center",
+          "orient": [
+            [
+              "y",
+              180
+            ]
+          ],
+          "loadPriority": 1,
+          "fileSizeKb": 732.2,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 0,
+      "image_urls": [
+        "/images/pc/1_pc_gaming.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9302,
+      "name": "Vỏ Case Bể Cá Lian Li O11 Dynamic EVO Dual-Chamber",
+      "sku": "3D-CASE-LIANLI-O11",
+      "price": 4290000,
+      "category": "linhkien",
+      "stock": 18,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/lain_li_pc_case.glb)",
+      "product_type": "component",
+      "component_type": "case",
+      "technical_attributes": {
+        "brand": "Lian Li",
+        "caseType": "Mid Tower Dual-Chamber",
+        "supportedMainboards": "E-ATX, ATX, Micro-ATX, Mini-ITX",
+        "maxCoolerHeightMm": 167,
+        "includedFans": "Hỗ trợ 10 Fan 120mm",
+        "sidePanel": "2 Mặt kính cường lực vô cực",
+        "color": "Black / Silver",
+        "model3d": {
+          "modelId": "lian_li_o11",
+          "modelKey": "lian_li",
+          "modelLabel": "Vỏ Case Bể Cá Lian Li O11 Dynamic EVO (Dual Chamber)",
+          "glbUrl": "/models/real/lain_li_pc_case.glb",
+          "fitAxis": "y",
+          "fitSize": 2.45,
+          "anchor": "center",
+          "orient": [],
+          "loadPriority": 1,
+          "fileSizeKb": 1934.3,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 0,
+      "image_urls": [
+        "/images/pc/1_pc_gaming.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9303,
+      "name": "Vỏ Case Fractal Design Meshify C Dark Tempered Glass",
+      "sku": "3D-CASE-FRACTAL-MESH",
+      "price": 2850000,
+      "category": "linhkien",
+      "stock": 15,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/fractal_design._meshify_c__-__pc_case.glb)",
+      "product_type": "component",
+      "component_type": "case",
+      "technical_attributes": {
+        "brand": "Fractal Design",
+        "caseType": "Mid Tower High-Airflow",
+        "supportedMainboards": "ATX, Micro-ATX, Mini-ITX",
+        "maxCoolerHeightMm": 170,
+        "includedFans": "2 Fan Dynamic X2 GP-12",
+        "sidePanel": "Kính cường lực Dark Tint",
+        "color": "Matte Black",
+        "model3d": {
+          "modelId": "fractal_meshify",
+          "modelKey": "fractal",
+          "modelLabel": "Vỏ Case Gaming Fractal Design Meshify C Dark",
+          "glbUrl": "/models/real/fractal_design._meshify_c__-__pc_case.glb",
+          "fitAxis": "y",
+          "fitSize": 2.45,
+          "anchor": "center",
+          "orient": [],
+          "loadPriority": 1,
+          "fileSizeKb": 11972.5,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 0,
+      "image_urls": [
+        "/images/pc/1_pc_gaming.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9304,
+      "name": "Siêu Case Gaming Dream Setup Custom Watercooling Edition",
+      "sku": "3D-CASE-DREAM-WC",
+      "price": 6990000,
+      "category": "linhkien",
+      "stock": 10,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/dream_computer_setup.glb)",
+      "product_type": "component",
+      "component_type": "case",
+      "technical_attributes": {
+        "brand": "LaptopAI Custom",
+        "caseType": "Full Tower Showcase Custom Loop",
+        "supportedMainboards": "E-ATX, ATX, Micro-ATX, Mini-ITX",
+        "maxCoolerHeightMm": 185,
+        "includedFans": "Hệ thống tản nước Custom Hard-Tube",
+        "sidePanel": "Kính cường lực Panorama",
+        "color": "Custom RGB",
+        "model3d": {
+          "modelId": "dream_setup_pc",
+          "modelKey": "dream_setup",
+          "modelLabel": "Siêu Case Gaming Dream Setup Custom Watercooling",
+          "glbUrl": "/models/real/dream_computer_setup.glb",
+          "fitAxis": "y",
+          "fitSize": 2.45,
+          "anchor": "center",
+          "orient": [],
+          "loadPriority": 1,
+          "fileSizeKb": 12399.2,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 0,
+      "image_urls": [
+        "/images/pc/1_pc_gaming.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9305,
+      "name": "Vỏ Case Gaming Custom Showcase High-End Edition",
+      "sku": "3D-CASE-CUSTOM-SHOW",
+      "price": 5490000,
+      "category": "linhkien",
+      "stock": 12,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/custom_gaming_pc_fbx_file.glb)",
+      "product_type": "component",
+      "component_type": "case",
+      "technical_attributes": {
+        "brand": "Cooler Master",
+        "caseType": "Full Tower Showcase",
+        "supportedMainboards": "E-ATX, ATX, Micro-ATX, Mini-ITX",
+        "maxCoolerHeightMm": 180,
+        "includedFans": "4 Fan ARGB High-Airflow",
+        "sidePanel": "Kính cường lực nguyên tấm",
+        "color": "Gunmetal Black",
+        "model3d": {
+          "modelId": "custom_gaming_showcase",
+          "modelKey": "custom_gaming",
+          "modelLabel": "Vỏ Case Gaming Custom FBX High-End Showcase",
+          "glbUrl": "/models/real/custom_gaming_pc_fbx_file.glb",
+          "fitAxis": "x",
+          "fitSize": 2.35,
+          "anchor": "center",
+          "orient": [],
+          "loadPriority": 1,
+          "fileSizeKb": 63109.8,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 0,
+      "image_urls": [
+        "/images/pc/1_pc_gaming.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9306,
+      "name": "Vỏ Case Gaming Desktop PC Master Edition",
+      "sku": "3D-CASE-DESKTOP-MASTER",
+      "price": 3890000,
+      "category": "linhkien",
+      "stock": 16,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/gaming_desktop_pc.glb)",
+      "product_type": "component",
+      "component_type": "case",
+      "technical_attributes": {
+        "brand": "ASUS ROG",
+        "caseType": "Mid Tower Gaming",
+        "supportedMainboards": "ATX, Micro-ATX, Mini-ITX",
+        "maxCoolerHeightMm": 175,
+        "includedFans": "3 Fan 120mm",
+        "sidePanel": "Kính cường lực",
+        "color": "Black",
+        "model3d": {
+          "modelId": "gaming_desktop_master",
+          "modelKey": "gaming_desktop",
+          "modelLabel": "Thùng máy Gaming Desktop PC Master Edition",
+          "glbUrl": "/models/real/gaming_desktop_pc.glb",
+          "fitAxis": "y",
+          "fitSize": 2.45,
+          "anchor": "center",
+          "orient": [
+            [
+              "y",
+              90
+            ]
+          ],
+          "loadPriority": 1,
+          "fileSizeKb": 6945.6,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 0,
+      "image_urls": [
+        "/images/pc/1_pc_gaming.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9311,
+      "name": "Mainboard ASUS Prime X570-Pro / Z790 ATX (Hỗ trợ DDR5/DDR4)",
+      "sku": "3D-MB-ASUS-X570-PRIME",
+      "price": 6490000,
+      "category": "linhkien",
+      "stock": 20,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/x570_prime_motherboard_hq_pbr.glb)",
+      "product_type": "component",
+      "component_type": "motherboard",
+      "technical_attributes": {
+        "brand": "ASUS",
+        "socket": "LGA1700 / AM5 / AM4",
+        "chipset": "X570 / Z790 Pro",
+        "formFactor": "ATX",
+        "ramType": "DDR5 / DDR4",
+        "ramSlots": 4,
+        "maxRamGb": 128,
+        "m2Slots": 3,
+        "pcieVersion": "PCIe 5.0 x16",
+        "model3d": {
+          "modelId": "x570_prime",
+          "modelKey": "x570_prime",
+          "modelLabel": "Mainboard ATX (ASUS Prime X570-Pro PBR)",
+          "glbUrl": "/models/real/x570_prime_motherboard_hq_pbr.glb",
+          "fitAxis": "y",
+          "fitSize": 1.48,
+          "anchor": "backCenter",
+          "orient": [],
+          "loadPriority": 2,
+          "fileSizeKb": 3051.0,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 45,
+      "image_urls": [
+        "/images/linhkien/mainboard.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9312,
+      "name": "Mainboard MSI MPG B550 / B650 GAMING PLUS ATX",
+      "sku": "3D-MB-MSI-B550-PLUS",
+      "price": 4390000,
+      "category": "linhkien",
+      "stock": 24,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/msi_b550_gaming_plus.glb)",
+      "product_type": "component",
+      "component_type": "motherboard",
+      "technical_attributes": {
+        "brand": "MSI",
+        "socket": "AM5 / AM4 / LGA1700",
+        "chipset": "MPG B550 / B650",
+        "formFactor": "ATX",
+        "ramType": "DDR5 / DDR4",
+        "ramSlots": 4,
+        "maxRamGb": 128,
+        "m2Slots": 2,
+        "pcieVersion": "PCIe 4.0 x16",
+        "model3d": {
+          "modelId": "msi_b550",
+          "modelKey": "msi_b550",
+          "modelLabel": "Mainboard MSI MPG B550 GAMING PLUS",
+          "glbUrl": "/models/real/msi_b550_gaming_plus.glb",
+          "fitAxis": "y",
+          "fitSize": 1.48,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              57.27
+            ],
+            [
+              "y",
+              15.87
+            ],
+            [
+              "z",
+              26.3
+            ]
+          ],
+          "loadPriority": 2,
+          "fileSizeKb": 1411.5,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 40,
+      "image_urls": [
+        "/images/linhkien/mainboard.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9313,
+      "name": "Mainboard MSI MAG B450 / B760 TOMAHAWK MAX ATX",
+      "sku": "3D-MB-MSI-B450-TOMAHAWK",
+      "price": 3590000,
+      "category": "linhkien",
+      "stock": 22,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/msi_b450_tomahawk_max.glb)",
+      "product_type": "component",
+      "component_type": "motherboard",
+      "technical_attributes": {
+        "brand": "MSI",
+        "socket": "AM4 / AM5 / LGA1700",
+        "chipset": "MAG TOMAHAWK",
+        "formFactor": "ATX",
+        "ramType": "DDR4 / DDR5",
+        "ramSlots": 4,
+        "maxRamGb": 128,
+        "m2Slots": 2,
+        "pcieVersion": "PCIe 4.0 x16",
+        "model3d": {
+          "modelId": "msi_b450",
+          "modelKey": "msi_b450",
+          "modelLabel": "Mainboard MSI B450 TOMAHAWK MAX",
+          "glbUrl": "/models/real/msi_b450_tomahawk_max.glb",
+          "fitAxis": "y",
+          "fitSize": 1.48,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              19.56
+            ],
+            [
+              "y",
+              -15.04
+            ],
+            [
+              "z",
+              -0.21
+            ]
+          ],
+          "loadPriority": 2,
+          "fileSizeKb": 1382.2,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 38,
+      "image_urls": [
+        "/images/linhkien/mainboard.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9314,
+      "name": "Mainboard ASUS ROG Maximus Z790 / X670E Pro Ultra Components",
+      "sku": "3D-MB-PRO-ULTRA-PBR",
+      "price": 11990000,
+      "category": "linhkien",
+      "stock": 14,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/motherboard__components.glb)",
+      "product_type": "component",
+      "component_type": "motherboard",
+      "technical_attributes": {
+        "brand": "ASUS ROG",
+        "socket": "LGA1700 / AM5 / AM4",
+        "chipset": "ROG Maximus Z790 / X670E",
+        "formFactor": "ATX",
+        "ramType": "DDR5 / DDR4",
+        "ramSlots": 4,
+        "maxRamGb": 192,
+        "m2Slots": 4,
+        "pcieVersion": "PCIe 5.0 x16",
+        "model3d": {
+          "modelId": "mb_pro_components",
+          "modelKey": "pro_components",
+          "modelLabel": "Mainboard Gaming Pro Ultra Components PBR",
+          "glbUrl": "/models/real/motherboard__components.glb",
+          "fitAxis": "y",
+          "fitSize": 1.48,
+          "anchor": "backCenter",
+          "orient": [],
+          "loadPriority": 2,
+          "fileSizeKb": 5669.0,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 50,
+      "image_urls": [
+        "/images/linhkien/mainboard.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9315,
+      "name": "Mainboard BuildCores Official Z790 / B650 Titanium CAD ATX",
+      "sku": "3D-MB-BUILDCORES-ATX",
+      "price": 5290000,
+      "category": "linhkien",
+      "stock": 18,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/buildcores/atx_ghost_mobo.glb)",
+      "product_type": "component",
+      "component_type": "motherboard",
+      "technical_attributes": {
+        "brand": "BuildCores",
+        "socket": "LGA1700 / AM5 / AM4",
+        "chipset": "Z790 / B650 CAD",
+        "formFactor": "ATX",
+        "ramType": "DDR5 / DDR4",
+        "ramSlots": 4,
+        "maxRamGb": 128,
+        "m2Slots": 3,
+        "pcieVersion": "PCIe 5.0 x16",
+        "model3d": {
+          "modelId": "buildcores_atx",
+          "modelKey": "buildcores_atx",
+          "modelLabel": "Mainboard ATX BuildCores Official CAD PBR",
+          "glbUrl": "/models/real/buildcores/atx_ghost_mobo.glb",
+          "fitAxis": "y",
+          "fitSize": 1.48,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "y",
+              90
+            ]
+          ],
+          "loadPriority": 2,
+          "fileSizeKb": 3786.0,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 42,
+      "image_urls": [
+        "/images/linhkien/mainboard.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9321,
+      "name": "CPU Intel Core i9-12900K / 14900K (16 Nhân 24 Luồng, 5.2GHz, LGA1700)",
+      "sku": "3D-CPU-I9-12900K",
+      "price": 11490000,
+      "category": "linhkien",
+      "stock": 20,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/intel_core_i9_12900k.glb)",
+      "product_type": "component",
+      "component_type": "cpu",
+      "technical_attributes": {
+        "brand": "Intel",
+        "socket": "LGA1700 / AM5 / AM4",
+        "series": "Core i9",
+        "cores": 16,
+        "threads": 24,
+        "baseClock": 3200,
+        "boostClock": 5200,
+        "tdp": 125,
+        "ramSupport": "DDR5 / DDR4",
+        "model3d": {
+          "modelId": "intel_12900k",
+          "modelKey": "intel",
+          "modelLabel": "Intel Core i9-12900K (LGA1700)",
+          "glbUrl": "/models/real/intel_core_i9_12900k.glb",
+          "fitAxis": "x",
+          "fitSize": 0.225,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 3,
+          "fileSizeKb": 946.7,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 125,
+      "image_urls": [
+        "/images/linhkien/cpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9322,
+      "name": "CPU AMD Ryzen 7 7800X3D (8 Nhân 16 Luồng, 96MB 3D V-Cache, AM5)",
+      "sku": "3D-CPU-R7-7800X3D",
+      "price": 10690000,
+      "category": "linhkien",
+      "stock": 22,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/amd_ryzen_7_7800x3d.glb)",
+      "product_type": "component",
+      "component_type": "cpu",
+      "technical_attributes": {
+        "brand": "AMD",
+        "socket": "LGA1700 / AM5 / AM4",
+        "series": "Ryzen 7 3D V-Cache",
+        "cores": 8,
+        "threads": 16,
+        "baseClock": 4200,
+        "boostClock": 5000,
+        "tdp": 120,
+        "ramSupport": "DDR5 / DDR4",
+        "model3d": {
+          "modelId": "amd_7800x3d",
+          "modelKey": "amd7800",
+          "modelLabel": "AMD Ryzen 7 7800X3D (AM5)",
+          "glbUrl": "/models/real/amd_ryzen_7_7800x3d.glb",
+          "fitAxis": "x",
+          "fitSize": 0.215,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 3,
+          "fileSizeKb": 4149.6,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 120,
+      "image_urls": [
+        "/images/linhkien/cpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9323,
+      "name": "CPU AMD Ryzen 5 9600X (6 Nhân 12 Luồng, 5.4GHz Zen 5, AM5)",
+      "sku": "3D-CPU-R5-9600X",
+      "price": 6890000,
+      "category": "linhkien",
+      "stock": 25,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/amd_9600x_cpu_-_low_poly.glb)",
+      "product_type": "component",
+      "component_type": "cpu",
+      "technical_attributes": {
+        "brand": "AMD",
+        "socket": "LGA1700 / AM5 / AM4",
+        "series": "Ryzen 5 9000",
+        "cores": 6,
+        "threads": 12,
+        "baseClock": 3900,
+        "boostClock": 5400,
+        "tdp": 65,
+        "ramSupport": "DDR5 / DDR4",
+        "model3d": {
+          "modelId": "amd_9600x",
+          "modelKey": "amd9600",
+          "modelLabel": "AMD Ryzen 5 9600X (AM5)",
+          "glbUrl": "/models/real/amd_9600x_cpu_-_low_poly.glb",
+          "fitAxis": "x",
+          "fitSize": 0.215,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 3,
+          "fileSizeKb": 105.6,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 65,
+      "image_urls": [
+        "/images/linhkien/cpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9324,
+      "name": "CPU AMD Ryzen 7 5700X3D (8 Nhân 16 Luồng, 3D V-Cache, AM4)",
+      "sku": "3D-CPU-R7-5700X3D",
+      "price": 5590000,
+      "category": "linhkien",
+      "stock": 18,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/amd_ryzen_7_5700x3d.glb)",
+      "product_type": "component",
+      "component_type": "cpu",
+      "technical_attributes": {
+        "brand": "AMD",
+        "socket": "LGA1700 / AM5 / AM4",
+        "series": "Ryzen 7",
+        "cores": 8,
+        "threads": 16,
+        "baseClock": 3000,
+        "boostClock": 4100,
+        "tdp": 105,
+        "ramSupport": "DDR4 / DDR5",
+        "model3d": {
+          "modelId": "amd_5700x3d",
+          "modelKey": "amd5700",
+          "modelLabel": "AMD Ryzen 7 5700X3D (AM4)",
+          "glbUrl": "/models/real/amd_ryzen_7_5700x3d.glb",
+          "fitAxis": "x",
+          "fitSize": 0.215,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              29.29
+            ],
+            [
+              "y",
+              -27.11
+            ],
+            [
+              "z",
+              13.44
+            ]
+          ],
+          "loadPriority": 3,
+          "fileSizeKb": 1927.9,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 105,
+      "image_urls": [
+        "/images/linhkien/cpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9325,
+      "name": "CPU AMD Ryzen 5 5600X (6 Nhân 12 Luồng, 4.6GHz, Socket AM4)",
+      "sku": "3D-CPU-R5-5600X-AM4",
+      "price": 3490000,
+      "category": "linhkien",
+      "stock": 30,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/am4_cpu__free.glb)",
+      "product_type": "component",
+      "component_type": "cpu",
+      "technical_attributes": {
+        "brand": "AMD",
+        "socket": "LGA1700 / AM5 / AM4",
+        "series": "Ryzen 5",
+        "cores": 6,
+        "threads": 12,
+        "baseClock": 3700,
+        "boostClock": 4600,
+        "tdp": 65,
+        "ramSupport": "DDR4 / DDR5",
+        "model3d": {
+          "modelId": "am4_cpu",
+          "modelKey": "am4",
+          "modelLabel": "AMD Ryzen AM4 Processor (PGA Socket)",
+          "glbUrl": "/models/real/am4_cpu__free.glb",
+          "fitAxis": "x",
+          "fitSize": 0.215,
+          "anchor": "backCenter",
+          "orient": [],
+          "loadPriority": 3,
+          "fileSizeKb": 3558.0,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 65,
+      "image_urls": [
+        "/images/linhkien/cpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9326,
+      "name": "CPU Intel Core i5-13400F / i5-661 Processor (10 Nhân 16 Luồng)",
+      "sku": "3D-CPU-I5-13400F",
+      "price": 4690000,
+      "category": "linhkien",
+      "stock": 28,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/intel_processor_core_i5-661.glb)",
+      "product_type": "component",
+      "component_type": "cpu",
+      "technical_attributes": {
+        "brand": "Intel",
+        "socket": "LGA1700 / AM5 / AM4",
+        "series": "Core i5",
+        "cores": 10,
+        "threads": 16,
+        "baseClock": 2500,
+        "boostClock": 4600,
+        "tdp": 65,
+        "ramSupport": "DDR5 / DDR4",
+        "model3d": {
+          "modelId": "intel_core_i5",
+          "modelKey": "intelI5",
+          "modelLabel": "Intel Core i5 Processor PBR",
+          "glbUrl": "/models/real/intel_processor_core_i5-661.glb",
+          "fitAxis": "x",
+          "fitSize": 0.22,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 3,
+          "fileSizeKb": 3544.3,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 65,
+      "image_urls": [
+        "/images/linhkien/cpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9327,
+      "name": "CPU Intel Core i7-4820K Extreme Edition (LGA2011 Collector)",
+      "sku": "3D-CPU-I7-4820K",
+      "price": 6290000,
+      "category": "linhkien",
+      "stock": 12,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/old_intel_core_i7-4820k_lga2011.glb)",
+      "product_type": "component",
+      "component_type": "cpu",
+      "technical_attributes": {
+        "brand": "Intel",
+        "socket": "LGA1700 / AM5 / AM4",
+        "series": "Core i7 Extreme",
+        "cores": 8,
+        "threads": 16,
+        "baseClock": 3700,
+        "boostClock": 4900,
+        "tdp": 130,
+        "ramSupport": "DDR5 / DDR4",
+        "model3d": {
+          "modelId": "intel_core_i7",
+          "modelKey": "intelI7",
+          "modelLabel": "Intel Core i7 LGA2011 Extreme Edition",
+          "glbUrl": "/models/real/old_intel_core_i7-4820k_lga2011.glb",
+          "fitAxis": "x",
+          "fitSize": 0.225,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 3,
+          "fileSizeKb": 13641.6,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 130,
+      "image_urls": [
+        "/images/linhkien/cpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9328,
+      "name": "CPU Intel Core i7-860 Performance Edition (LGA1156)",
+      "sku": "3D-CPU-I7-860",
+      "price": 3990000,
+      "category": "linhkien",
+      "stock": 14,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/old_intel_core_i7-860_lga1156.glb)",
+      "product_type": "component",
+      "component_type": "cpu",
+      "technical_attributes": {
+        "brand": "Intel",
+        "socket": "LGA1700 / AM5 / AM4",
+        "series": "Core i7",
+        "cores": 8,
+        "threads": 16,
+        "baseClock": 2800,
+        "boostClock": 4500,
+        "tdp": 95,
+        "ramSupport": "DDR4 / DDR5",
+        "model3d": {
+          "modelId": "intel_i7_860",
+          "modelKey": "intelI7_860",
+          "modelLabel": "Intel Core i7-860 LGA1156 Processor",
+          "glbUrl": "/models/real/old_intel_core_i7-860_lga1156.glb",
+          "fitAxis": "x",
+          "fitSize": 0.22,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 3,
+          "fileSizeKb": 9575.4,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 95,
+      "image_urls": [
+        "/images/linhkien/cpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9329,
+      "name": "CPU Intel Xeon Silver 4114 Scalable Workstation (10 Nhân 20 Luồng)",
+      "sku": "3D-CPU-XEON-4114",
+      "price": 7890000,
+      "category": "linhkien",
+      "stock": 10,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/old_intel_xeon_silver_4114_lga3647.glb)",
+      "product_type": "component",
+      "component_type": "cpu",
+      "technical_attributes": {
+        "brand": "Intel",
+        "socket": "LGA1700 / AM5 / AM4",
+        "series": "Xeon Scalable",
+        "cores": 10,
+        "threads": 20,
+        "baseClock": 2200,
+        "boostClock": 3000,
+        "tdp": 85,
+        "ramSupport": "DDR5 / DDR4",
+        "model3d": {
+          "modelId": "intel_xeon",
+          "modelKey": "intelXeon",
+          "modelLabel": "Intel Xeon Scalable Processor",
+          "glbUrl": "/models/real/old_intel_xeon_silver_4114_lga3647.glb",
+          "fitAxis": "x",
+          "fitSize": 0.23,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 3,
+          "fileSizeKb": 21857.3,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 85,
+      "image_urls": [
+        "/images/linhkien/cpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9330,
+      "name": "CPU Intel Xeon E7-4870 Server Workstation (10 Nhân 20 Luồng)",
+      "sku": "3D-CPU-XEON-4870",
+      "price": 8490000,
+      "category": "linhkien",
+      "stock": 8,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/old_intel_xeon_e7-4870_lga1567.glb)",
+      "product_type": "component",
+      "component_type": "cpu",
+      "technical_attributes": {
+        "brand": "Intel",
+        "socket": "LGA1700 / AM5 / AM4",
+        "series": "Xeon E7",
+        "cores": 10,
+        "threads": 20,
+        "baseClock": 2400,
+        "boostClock": 3600,
+        "tdp": 130,
+        "ramSupport": "DDR5 / DDR4",
+        "model3d": {
+          "modelId": "intel_xeon_4870",
+          "modelKey": "intelXeon4870",
+          "modelLabel": "Intel Xeon E7-4870 LGA1567 Server Processor",
+          "glbUrl": "/models/real/old_intel_xeon_e7-4870_lga1567.glb",
+          "fitAxis": "x",
+          "fitSize": 0.23,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 3,
+          "fileSizeKb": 11245.3,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 130,
+      "image_urls": [
+        "/images/linhkien/cpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9331,
+      "name": "CPU Intel Pentium 4 PGA478 Collector Edition",
+      "sku": "3D-CPU-PENTIUM-4",
+      "price": 1990000,
+      "category": "linhkien",
+      "stock": 10,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/old_intel_pentium_4_pga478.glb)",
+      "product_type": "component",
+      "component_type": "cpu",
+      "technical_attributes": {
+        "brand": "Intel",
+        "socket": "LGA1700 / AM5 / AM4",
+        "series": "Pentium Legacy",
+        "cores": 4,
+        "threads": 8,
+        "baseClock": 3000,
+        "boostClock": 3800,
+        "tdp": 65,
+        "ramSupport": "DDR4 / DDR5",
+        "model3d": {
+          "modelId": "intel_pentium_4",
+          "modelKey": "intelPentium4",
+          "modelLabel": "Intel Pentium 4 PGA478 Extreme Edition",
+          "glbUrl": "/models/real/old_intel_pentium_4_pga478.glb",
+          "fitAxis": "x",
+          "fitSize": 0.215,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 3,
+          "fileSizeKb": 1288.4,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 65,
+      "image_urls": [
+        "/images/linhkien/cpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9332,
+      "name": "CPU Multi-Core Standard Processor (8 Nhân 16 Luồng)",
+      "sku": "3D-CPU-GENERIC-STD",
+      "price": 4290000,
+      "category": "linhkien",
+      "stock": 20,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/cpu.glb)",
+      "product_type": "component",
+      "component_type": "cpu",
+      "technical_attributes": {
+        "brand": "Intel / AMD",
+        "socket": "LGA1700 / AM5 / AM4",
+        "series": "Multi-Core Standard",
+        "cores": 8,
+        "threads": 16,
+        "baseClock": 3400,
+        "boostClock": 4700,
+        "tdp": 65,
+        "ramSupport": "DDR5 / DDR4",
+        "model3d": {
+          "modelId": "generic_cpu",
+          "modelKey": "genericCpu",
+          "modelLabel": "CPU Multi-Core Processor Standard",
+          "glbUrl": "/models/real/cpu.glb",
+          "fitAxis": "x",
+          "fitSize": 0.215,
+          "anchor": "backCenter",
+          "orient": [],
+          "loadPriority": 3,
+          "fileSizeKb": 3557.9,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 65,
+      "image_urls": [
+        "/images/linhkien/cpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9341,
+      "name": "Tản nhiệt nước AIO Corsair iCUE H150i Elite Capellix XT 360mm",
+      "sku": "3D-COOLER-CORSAIR-H150I",
+      "price": 4990000,
+      "category": "linhkien",
+      "stock": 18,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/corsair_h150i_elitie_cpu_liquid_cooler.glb)",
+      "product_type": "component",
+      "component_type": "cooler",
+      "technical_attributes": {
+        "brand": "Corsair",
+        "coolerType": "AIO Liquid Cooler",
+        "supportedSockets": "LGA1700, AM5, AM4, LGA1200",
+        "radiatorMm": 360,
+        "fanSizeMm": 120,
+        "ledRgb": "ARGB iCUE",
+        "hasLcd": true,
+        "model3d": {
+          "modelId": "corsair_h150i",
+          "modelKey": "corsairH150i",
+          "modelLabel": "Tản nhiệt nước AIO Corsair iCUE H150i Elite 360mm",
+          "glbUrl": "/models/real/corsair_h150i_elitie_cpu_liquid_cooler.glb",
+          "fitAxis": "x",
+          "fitSize": 1.42,
+          "anchor": "center",
+          "orient": [
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 5,
+          "fileSizeKb": 19252.2,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 25,
+      "image_urls": [
+        "/images/linhkien/cooler.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9342,
+      "name": "Tản nhiệt khí Cooler Master Hyper 212 Spectrum V3 ARGB",
+      "sku": "3D-COOLER-HYPER-212",
+      "price": 790000,
+      "category": "linhkien",
+      "stock": 35,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/hyper_212_spectrum.glb)",
+      "product_type": "component",
+      "component_type": "cooler",
+      "technical_attributes": {
+        "brand": "Cooler Master",
+        "coolerType": "Air Tower Cooler",
+        "supportedSockets": "LGA1700, AM5, AM4, LGA1200",
+        "radiatorMm": 120,
+        "fanSizeMm": 120,
+        "ledRgb": "Spectrum ARGB",
+        "hasLcd": false,
+        "model3d": {
+          "modelId": "hyper_212",
+          "modelKey": "hyper212",
+          "modelLabel": "Tản nhiệt khí Cooler Master Hyper 212 Spectrum ARGB",
+          "glbUrl": "/models/real/hyper_212_spectrum.glb",
+          "fitAxis": "z",
+          "fitSize": 0.56,
+          "anchor": "baseSlab",
+          "orient": [
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 5,
+          "fileSizeKb": 2565.0,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 10,
+      "image_urls": [
+        "/images/linhkien/cooler.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9343,
+      "name": "Tản nhiệt tháp Cooler Master MasterAir MA612 Stealth (6 Ống đồng)",
+      "sku": "3D-COOLER-CM-MASTERAIR",
+      "price": 1890000,
+      "category": "linhkien",
+      "stock": 20,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/cooler_master_cpu_cooler.glb)",
+      "product_type": "component",
+      "component_type": "cooler",
+      "technical_attributes": {
+        "brand": "Cooler Master",
+        "coolerType": "Air Tower 6 Heatpipes",
+        "supportedSockets": "LGA1700, AM5, AM4, LGA1200",
+        "radiatorMm": 120,
+        "fanSizeMm": 120,
+        "ledRgb": "Stealth ARGB",
+        "hasLcd": false,
+        "model3d": {
+          "modelId": "cooler_master_tower",
+          "modelKey": "cmTower",
+          "modelLabel": "Tản nhiệt tháp Cooler Master MasterAir 6 ống đồng",
+          "glbUrl": "/models/real/cooler_master_cpu_cooler.glb",
+          "fitAxis": "z",
+          "fitSize": 0.56,
+          "anchor": "baseSlab",
+          "orient": [
+            [
+              "x",
+              90
+            ],
+            [
+              "z",
+              -90
+            ]
+          ],
+          "loadPriority": 5,
+          "fileSizeKb": 3017.8,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 12,
+      "image_urls": [
+        "/images/linhkien/cooler.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9344,
+      "name": "Tản nhiệt tháp ARGB Dual-Fan Tower Edition",
+      "sku": "3D-COOLER-RGB-DUAL",
+      "price": 1250000,
+      "category": "linhkien",
+      "stock": 25,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/cooler_rbg.glb)",
+      "product_type": "component",
+      "component_type": "cooler",
+      "technical_attributes": {
+        "brand": "Thermalright",
+        "coolerType": "Dual-Fan Air Tower",
+        "supportedSockets": "LGA1700, AM5, AM4, LGA1200",
+        "radiatorMm": 120,
+        "fanSizeMm": 120,
+        "ledRgb": "Dual Ring RGB",
+        "hasLcd": false,
+        "model3d": {
+          "modelId": "cooler_rgb_tower",
+          "modelKey": "coolerRgb",
+          "modelLabel": "Tản nhiệt tháp ARGB Dual Fan Tower Edition",
+          "glbUrl": "/models/real/cooler_rbg.glb",
+          "fitAxis": "x",
+          "fitSize": 0.48,
+          "anchor": "baseSlab",
+          "orient": [],
+          "loadPriority": 5,
+          "fileSizeKb": 1820.9,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 12,
+      "image_urls": [
+        "/images/linhkien/cooler.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9345,
+      "name": "Tản nhiệt tháp đôi DeepCool AK620 Twin-Tower (6 Heatpipe)",
+      "sku": "3D-COOLER-TWIN-TOWER",
+      "price": 1650000,
+      "category": "linhkien",
+      "stock": 22,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/pc_cooler_2.glb)",
+      "product_type": "component",
+      "component_type": "cooler",
+      "technical_attributes": {
+        "brand": "DeepCool",
+        "coolerType": "Twin-Tower Air Cooler",
+        "supportedSockets": "LGA1700, AM5, AM4, LGA1200",
+        "radiatorMm": 120,
+        "fanSizeMm": 120,
+        "ledRgb": "Non-RGB Pro",
+        "hasLcd": false,
+        "model3d": {
+          "modelId": "pc_cooler_twin",
+          "modelKey": "pcCooler2",
+          "modelLabel": "Tản nhiệt tháp đôi Twin-Tower 6 Heatpipe",
+          "glbUrl": "/models/real/pc_cooler_2.glb",
+          "fitAxis": "y",
+          "fitSize": 0.48,
+          "anchor": "baseSlab",
+          "orient": [],
+          "loadPriority": 5,
+          "fileSizeKb": 6800.8,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 15,
+      "image_urls": [
+        "/images/linhkien/cooler.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9346,
+      "name": "Tản nhiệt nước Compact Liquid Cooler 120mm Edition",
+      "sku": "3D-COOLER-LIQUID-120",
+      "price": 1390000,
+      "category": "linhkien",
+      "stock": 16,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/liquid-cooler.glb)",
+      "product_type": "component",
+      "component_type": "cooler",
+      "technical_attributes": {
+        "brand": "ID-Cooling",
+        "coolerType": "Compact Cooler",
+        "supportedSockets": "LGA1700, AM5, AM4, LGA1200",
+        "radiatorMm": 120,
+        "fanSizeMm": 120,
+        "ledRgb": "Blue / Cyan LED",
+        "hasLcd": false,
+        "model3d": {
+          "modelId": "liquid_cooler_compact",
+          "modelKey": "liquidCooler",
+          "modelLabel": "Tản nhiệt nước AIO 120 Compact Liquid Cooler",
+          "glbUrl": "/models/real/liquid-cooler.glb",
+          "fitAxis": "y",
+          "fitSize": 0.5,
+          "anchor": "baseSlab",
+          "orient": [
+            [
+              "y",
+              90
+            ]
+          ],
+          "loadPriority": 5,
+          "fileSizeKb": 382.3,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 15,
+      "image_urls": [
+        "/images/linhkien/cooler.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9347,
+      "name": "Tản nhiệt khí PC Cooler Standard 4 Heatpipe Mini",
+      "sku": "3D-COOLER-MINI-4HP",
+      "price": 550000,
+      "category": "linhkien",
+      "stock": 30,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/pc_cooler.glb)",
+      "product_type": "component",
+      "component_type": "cooler",
+      "technical_attributes": {
+        "brand": "PC Cooler",
+        "coolerType": "Compact Air Tower",
+        "supportedSockets": "LGA1700, AM5, AM4, LGA1200",
+        "radiatorMm": 120,
+        "fanSizeMm": 120,
+        "ledRgb": "Standard",
+        "hasLcd": false,
+        "model3d": {
+          "modelId": "pc_cooler_mini",
+          "modelKey": "pcCoolerMini",
+          "modelLabel": "Tản nhiệt khí PC Cooler Standard 4 Heatpipe",
+          "glbUrl": "/models/real/pc_cooler.glb",
+          "fitAxis": "x",
+          "fitSize": 0.46,
+          "anchor": "baseSlab",
+          "orient": [
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 5,
+          "fileSizeKb": 142.9,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 8,
+      "image_urls": [
+        "/images/linhkien/cooler.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9351,
+      "name": "RAM Corsair Dominator Platinum RGB 32GB (2x16GB) DDR5 6200MHz",
+      "sku": "3D-RAM-CORSAIR-DOMINATOR",
+      "price": 4690000,
+      "category": "linhkien",
+      "stock": 25,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/corsair_dominator_rgb_ram.glb)",
+      "product_type": "component",
+      "component_type": "ram",
+      "technical_attributes": {
+        "brand": "Corsair",
+        "ramType": "DDR5 / DDR4",
+        "capacityGb": 32,
+        "busMhz": 6200,
+        "formFactor": "DIMM",
+        "casLatency": "CL36",
+        "ledRgb": "Capellix RGB",
+        "color": "Black / Gold",
+        "model3d": {
+          "modelId": "corsair_dominator",
+          "modelKey": "dominator",
+          "modelLabel": "Corsair Dominator Platinum RGB DDR5",
+          "glbUrl": "/models/real/corsair_dominator_rgb_ram.glb",
+          "fitAxis": "y",
+          "fitSize": 0.56,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 4,
+          "fileSizeKb": 4460.0,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 12,
+      "image_urls": [
+        "/images/linhkien/ram.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9352,
+      "name": "RAM G.Skill Trident Z5 RGB 32GB (2x16GB) DDR5 6400MHz",
+      "sku": "3D-RAM-GSKILL-TRIDENTZ",
+      "price": 4390000,
+      "category": "linhkien",
+      "stock": 28,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/ram_g-radient_totally_not_tridentz.glb)",
+      "product_type": "component",
+      "component_type": "ram",
+      "technical_attributes": {
+        "brand": "G.Skill",
+        "ramType": "DDR5 / DDR4",
+        "capacityGb": 32,
+        "busMhz": 6400,
+        "formFactor": "DIMM",
+        "casLatency": "CL32",
+        "ledRgb": "Trident Lightbar RGB",
+        "color": "Metallic Silver / Black",
+        "model3d": {
+          "modelId": "gradient_rgb",
+          "modelKey": "gradient",
+          "modelLabel": "G.Skill TridentZ RGB DDR5",
+          "glbUrl": "/models/real/ram_g-radient_totally_not_tridentz.glb",
+          "fitAxis": "y",
+          "fitSize": 0.56,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              -90
+            ]
+          ],
+          "loadPriority": 4,
+          "fileSizeKb": 367.5,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 12,
+      "image_urls": [
+        "/images/linhkien/ram.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9353,
+      "name": "RAM ADATA XPG SPECTRIX D41 RGB 16GB (2x8GB) DDR4 3600MHz Dual Kit",
+      "sku": "3D-RAM-XPG-D41",
+      "price": 1790000,
+      "category": "linhkien",
+      "stock": 30,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/xpg_d41_dual_kit_ram.glb)",
+      "product_type": "component",
+      "component_type": "ram",
+      "technical_attributes": {
+        "brand": "ADATA XPG",
+        "ramType": "DDR4 / DDR5",
+        "capacityGb": 16,
+        "busMhz": 3600,
+        "formFactor": "DIMM",
+        "casLatency": "CL18",
+        "ledRgb": "Spectrix RGB",
+        "color": "Crimson / Titanium",
+        "model3d": {
+          "modelId": "xpg_d41",
+          "modelKey": "xpg",
+          "modelLabel": "ADATA XPG SPECTRIX D41 RGB",
+          "glbUrl": "/models/real/xpg_d41_dual_kit_ram.glb",
+          "fitAxis": "y",
+          "fitSize": 0.56,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              77.34
+            ],
+            [
+              "y",
+              45.58
+            ],
+            [
+              "z",
+              -119.78
+            ]
+          ],
+          "loadPriority": 4,
+          "fileSizeKb": 271.4,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 10,
+      "image_urls": [
+        "/images/linhkien/ram.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9354,
+      "name": "RAM Crucial Pro 16GB (2x8GB) DDR4 3200MHz Standard",
+      "sku": "3D-RAM-CRUCIAL-16G",
+      "price": 1190000,
+      "category": "linhkien",
+      "stock": 40,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/ram_crucial_ddr4_16gb.glb)",
+      "product_type": "component",
+      "component_type": "ram",
+      "technical_attributes": {
+        "brand": "Crucial",
+        "ramType": "DDR4 / DDR5",
+        "capacityGb": 16,
+        "busMhz": 3200,
+        "formFactor": "DIMM",
+        "casLatency": "CL22",
+        "ledRgb": "Non-RGB",
+        "color": "Green PCB",
+        "model3d": {
+          "modelId": "crucial_ddr4",
+          "modelKey": "crucial",
+          "modelLabel": "Crucial DDR4 16GB (PCB trần)",
+          "glbUrl": "/models/real/ram_crucial_ddr4_16gb.glb",
+          "fitAxis": "y",
+          "fitSize": 0.56,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "z",
+              90
+            ]
+          ],
+          "loadPriority": 4,
+          "fileSizeKb": 272.6,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 8,
+      "image_urls": [
+        "/images/linhkien/ram.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9355,
+      "name": "RAM Kingston Fury Beast BuildCores Edition 32GB DDR5 6000MHz",
+      "sku": "3D-RAM-BUILDCORES-DDR5",
+      "price": 3290000,
+      "category": "linhkien",
+      "stock": 26,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/buildcores/ghost_ddr5.glb)",
+      "product_type": "component",
+      "component_type": "ram",
+      "technical_attributes": {
+        "brand": "Kingston",
+        "ramType": "DDR5 / DDR4",
+        "capacityGb": 32,
+        "busMhz": 6000,
+        "formFactor": "DIMM",
+        "casLatency": "CL36",
+        "ledRgb": "Heatspreader Pro",
+        "color": "Matte Black",
+        "model3d": {
+          "modelId": "buildcores_ddr5",
+          "modelKey": "buildcores_ddr5",
+          "modelLabel": "RAM DDR5 BuildCores Heatspreader Edition",
+          "glbUrl": "/models/real/buildcores/ghost_ddr5.glb",
+          "fitAxis": "y",
+          "fitSize": 0.56,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "y",
+              90
+            ]
+          ],
+          "loadPriority": 4,
+          "fileSizeKb": 95.0,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 10,
+      "image_urls": [
+        "/images/linhkien/ram.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9361,
+      "name": "VGA ASUS ROG Strix GeForce RTX 4090 24GB GDDR6X OC Edition",
+      "sku": "3D-GPU-ROG-RTX4090",
+      "price": 56990000,
+      "category": "linhkien",
+      "stock": 10,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/asus_rog_geforce_rtx_4090_v2.0.glb)",
+      "product_type": "component",
+      "component_type": "gpu",
+      "technical_attributes": {
+        "brand": "ASUS ROG",
+        "gpuBrand": "NVIDIA",
+        "gpuSeries": "GeForce RTX 4090",
+        "vramGb": 24,
+        "vramType": "GDDR6X",
+        "busBit": 384,
+        "pcieVersion": "PCIe 4.0 x16",
+        "tdp": 450,
+        "recommendedPsu": 850,
+        "model3d": {
+          "modelId": "asus_rog_4090",
+          "modelKey": "asus4090",
+          "modelLabel": "ASUS ROG Strix GeForce RTX 4090 24GB OC",
+          "glbUrl": "/models/real/asus_rog_geforce_rtx_4090_v2.0.glb",
+          "fitAxis": "x",
+          "fitSize": 1.56,
+          "anchor": "backCenter",
+          "orient": [],
+          "loadPriority": 6,
+          "fileSizeKb": 6626.7,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 450,
+      "image_urls": [
+        "/images/linhkien/gpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9362,
+      "name": "VGA ASUS ROG Strix GeForce RTX 5070 12GB GDDR7 OC Edition",
+      "sku": "3D-GPU-ROG-RTX5070",
+      "price": 22990000,
+      "category": "linhkien",
+      "stock": 16,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/asus_rog_rtx_5070_oc__pbr.glb)",
+      "product_type": "component",
+      "component_type": "gpu",
+      "technical_attributes": {
+        "brand": "ASUS ROG",
+        "gpuBrand": "NVIDIA",
+        "gpuSeries": "GeForce RTX 5070",
+        "vramGb": 12,
+        "vramType": "GDDR7",
+        "busBit": 192,
+        "pcieVersion": "PCIe 5.0 x16",
+        "tdp": 250,
+        "recommendedPsu": 750,
+        "model3d": {
+          "modelId": "asus_rog_rtx5070",
+          "modelKey": "rtx5070",
+          "modelLabel": "ASUS ROG Strix GeForce RTX 5070 12GB OC GDDR7",
+          "glbUrl": "/models/real/asus_rog_rtx_5070_oc__pbr.glb",
+          "fitAxis": "x",
+          "fitSize": 1.52,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "y",
+              -90
+            ],
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 6,
+          "fileSizeKb": 253.5,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 250,
+      "image_urls": [
+        "/images/linhkien/gpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9363,
+      "name": "VGA MSI GeForce RTX 5070 VENTUS 3X OC 12GB GDDR7",
+      "sku": "3D-GPU-MSI-RTX5070-VENTUS",
+      "price": 19890000,
+      "category": "linhkien",
+      "stock": 20,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/msi_geforce_rtx_5070_ventus_3x_oc.glb)",
+      "product_type": "component",
+      "component_type": "gpu",
+      "technical_attributes": {
+        "brand": "MSI",
+        "gpuBrand": "NVIDIA",
+        "gpuSeries": "GeForce RTX 5070",
+        "vramGb": 12,
+        "vramType": "GDDR7",
+        "busBit": 192,
+        "pcieVersion": "PCIe 5.0 x16",
+        "tdp": 240,
+        "recommendedPsu": 700,
+        "model3d": {
+          "modelId": "msi_rtx5070_ventus",
+          "modelKey": "msi5070",
+          "modelLabel": "MSI GeForce RTX 5070 VENTUS 3X OC 12GB GDDR7",
+          "glbUrl": "/models/real/msi_geforce_rtx_5070_ventus_3x_oc.glb",
+          "fitAxis": "x",
+          "fitSize": 1.52,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "y",
+              -90
+            ],
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 6,
+          "fileSizeKb": 236.1,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 240,
+      "image_urls": [
+        "/images/linhkien/gpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9364,
+      "name": "VGA NVIDIA GeForce RTX 4090 Gold Dragon Hoàng Kim 24GB",
+      "sku": "3D-GPU-GOLD-EXTREME",
+      "price": 62990000,
+      "category": "linhkien",
+      "stock": 6,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/gold_graphics_card.glb)",
+      "product_type": "component",
+      "component_type": "gpu",
+      "technical_attributes": {
+        "brand": "ASUS / NVIDIA",
+        "gpuBrand": "NVIDIA",
+        "gpuSeries": "GeForce RTX 4090 Gold",
+        "vramGb": 24,
+        "vramType": "GDDR6X",
+        "busBit": 384,
+        "pcieVersion": "PCIe 4.0 x16",
+        "tdp": 450,
+        "recommendedPsu": 850,
+        "model3d": {
+          "modelId": "gold_gpu_flagship",
+          "modelKey": "gold_gpu",
+          "modelLabel": "NVIDIA GeForce Gold Edition Extreme GPU",
+          "glbUrl": "/models/real/gold_graphics_card.glb",
+          "fitAxis": "x",
+          "fitSize": 1.54,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 6,
+          "fileSizeKb": 3278.9,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 450,
+      "image_urls": [
+        "/images/linhkien/gpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9365,
+      "name": "VGA AMD Radeon RX 7900 XTX / Radeon VII Triple-Fan 24GB GDDR6",
+      "sku": "3D-GPU-RADEON-7900XTX",
+      "price": 27490000,
+      "category": "linhkien",
+      "stock": 14,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/radeon_xvii_-_non_existing_fanmade_gpu_model.glb)",
+      "product_type": "component",
+      "component_type": "gpu",
+      "technical_attributes": {
+        "brand": "AMD Radeon",
+        "gpuBrand": "AMD",
+        "gpuSeries": "Radeon RX 7900 XTX",
+        "vramGb": 24,
+        "vramType": "GDDR6",
+        "busBit": 384,
+        "pcieVersion": "PCIe 4.0 x16",
+        "tdp": 355,
+        "recommendedPsu": 800,
+        "model3d": {
+          "modelId": "radeon_vii",
+          "modelKey": "radeon_vii",
+          "modelLabel": "AMD Radeon VII / RX 7900 Triple-Fan Gaming OC",
+          "glbUrl": "/models/real/radeon_xvii_-_non_existing_fanmade_gpu_model.glb",
+          "fitAxis": "x",
+          "fitSize": 1.52,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              90
+            ]
+          ],
+          "loadPriority": 6,
+          "fileSizeKb": 8853.4,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 355,
+      "image_urls": [
+        "/images/linhkien/gpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9366,
+      "name": "VGA Sapphire Nitro+ AMD Radeon RX 480 / RX 6700 XT 12GB",
+      "sku": "3D-GPU-SAPPHIRE-RX480",
+      "price": 8990000,
+      "category": "linhkien",
+      "stock": 18,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/rx_480_gpu.glb)",
+      "product_type": "component",
+      "component_type": "gpu",
+      "technical_attributes": {
+        "brand": "Sapphire",
+        "gpuBrand": "AMD",
+        "gpuSeries": "Radeon RX Nitro+",
+        "vramGb": 12,
+        "vramType": "GDDR6",
+        "busBit": 192,
+        "pcieVersion": "PCIe 4.0 x16",
+        "tdp": 180,
+        "recommendedPsu": 650,
+        "model3d": {
+          "modelId": "sapphire_nitro",
+          "modelKey": "rx480",
+          "modelLabel": "Sapphire Nitro+ Radeon RX 480 8GB",
+          "glbUrl": "/models/real/rx_480_gpu.glb",
+          "fitAxis": "x",
+          "fitSize": 1.45,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "z",
+              180
+            ],
+            [
+              "y",
+              -90
+            ]
+          ],
+          "loadPriority": 6,
+          "fileSizeKb": 3035.2,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 180,
+      "image_urls": [
+        "/images/linhkien/gpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9367,
+      "name": "VGA ASUS Dual GeForce RTX 4060 Ti EVO 16GB (2-Slot Compact)",
+      "sku": "3D-GPU-DUAL-RTX4060",
+      "price": 11890000,
+      "category": "linhkien",
+      "stock": 25,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/buildcores/two_slot_ghost_gpu.glb)",
+      "product_type": "component",
+      "component_type": "gpu",
+      "technical_attributes": {
+        "brand": "ASUS",
+        "gpuBrand": "NVIDIA",
+        "gpuSeries": "GeForce RTX 4060 Ti",
+        "vramGb": 16,
+        "vramType": "GDDR6",
+        "busBit": 128,
+        "pcieVersion": "PCIe 4.0 x16",
+        "tdp": 165,
+        "recommendedPsu": 600,
+        "model3d": {
+          "modelId": "buildcores_2slot",
+          "modelKey": "buildcores_2slot",
+          "modelLabel": "Card VGA 2-Slot BuildCores Official CAD",
+          "glbUrl": "/models/real/buildcores/two_slot_ghost_gpu.glb",
+          "fitAxis": "x",
+          "fitSize": 1.35,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "y",
+              90
+            ]
+          ],
+          "loadPriority": 6,
+          "fileSizeKb": 513.6,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 165,
+      "image_urls": [
+        "/images/linhkien/gpu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9371,
+      "name": "Ổ cứng SSD Samsung 990 PRO 2TB M.2 NVMe PCIe Gen4 x4 Heatsink",
+      "sku": "3D-SSD-SAMSUNG-990PRO",
+      "price": 4590000,
+      "category": "linhkien",
+      "stock": 30,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/ssd_kit_-_samsung.glb)",
+      "product_type": "component",
+      "component_type": "storage",
+      "technical_attributes": {
+        "brand": "Samsung",
+        "storageType": "SSD M.2 NVMe",
+        "capacityGb": 2000,
+        "interface": "PCIe 4.0 x4 NVMe M.2",
+        "formFactor": "M.2 2280 Heatsink",
+        "readSpeed": 7450,
+        "writeSpeed": 6900,
+        "model3d": {
+          "modelId": "samsung_ssd_kit",
+          "modelKey": "samsung_kit",
+          "modelLabel": "SSD Samsung 990 PRO M.2 NVMe PCIe 4.0 Heatsink",
+          "glbUrl": "/models/real/ssd_kit_-_samsung.glb",
+          "fitAxis": "x",
+          "fitSize": 0.36,
+          "anchor": "backCenter",
+          "orient": [
+            [
+              "x",
+              90
+            ],
+            [
+              "z",
+              90
+            ]
+          ],
+          "loadPriority": 7,
+          "fileSizeKb": 119.2,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 8,
+      "image_urls": [
+        "/images/linhkien/ssd.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9372,
+      "name": "Ổ cứng SSD Samsung 860 EVO 1TB 2.5\" SATA III & M.2 SuperSpeed",
+      "sku": "3D-SSD-SAMSUNG-860EVO",
+      "price": 2190000,
+      "category": "linhkien",
+      "stock": 28,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/storage_ssd_hdd_m.2.glb)",
+      "product_type": "component",
+      "component_type": "storage",
+      "technical_attributes": {
+        "brand": "Samsung",
+        "storageType": "SSD 2.5\" SATA",
+        "capacityGb": 1000,
+        "interface": "SATA III 6Gb/s",
+        "formFactor": "2.5 inch",
+        "readSpeed": 550,
+        "writeSpeed": 520,
+        "model3d": {
+          "modelId": "samsung_evo_860",
+          "modelKey": "samsung_evo",
+          "modelLabel": "Ổ cứng SSD Samsung 860 EVO & M.2 SuperSpeed",
+          "glbUrl": "/models/real/storage_ssd_hdd_m.2.glb",
+          "fitAxis": "x",
+          "fitSize": 0.42,
+          "anchor": "bottomCenter",
+          "orient": [],
+          "loadPriority": 7,
+          "fileSizeKb": 5907.7,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 5,
+      "image_urls": [
+        "/images/linhkien/ssd.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9373,
+      "name": "Ổ cứng HDD Western Digital Green 1TB 3.5\" SATA3 (Khoang đáy)",
+      "sku": "3D-HDD-WD-GREEN-1TB",
+      "price": 1150000,
+      "category": "linhkien",
+      "stock": 25,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/wd_green_1tb_hard_disk_hdd.glb)",
+      "product_type": "component",
+      "component_type": "storage",
+      "technical_attributes": {
+        "brand": "Western Digital",
+        "storageType": "HDD 3.5\"",
+        "capacityGb": 1000,
+        "interface": "SATA III 6Gb/s",
+        "formFactor": "3.5 inch",
+        "readSpeed": 180,
+        "writeSpeed": 170,
+        "model3d": {
+          "modelId": "wd_green_hdd",
+          "modelKey": "wd_green",
+          "modelLabel": "Ổ cứng HDD Western Digital Green 1TB (Khoang đáy 3.5\")",
+          "glbUrl": "/models/real/wd_green_1tb_hard_disk_hdd.glb",
+          "fitAxis": "x",
+          "fitSize": 0.45,
+          "anchor": "center",
+          "orient": [
+            [
+              "y",
+              90
+            ]
+          ],
+          "loadPriority": 7,
+          "fileSizeKb": 7255.9,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 12,
+      "image_urls": [
+        "/images/linhkien/ssd.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9381,
+      "name": "Nguồn Corsair HX1000i 1000W 80 Plus Platinum Full Modular ATX 3.0",
+      "sku": "3D-PSU-CORSAIR-HX1000",
+      "price": 5490000,
+      "category": "linhkien",
+      "stock": 22,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/m1000_inspired_by_corsair_hx1000_free.glb)",
+      "product_type": "component",
+      "component_type": "psu",
+      "technical_attributes": {
+        "brand": "Corsair",
+        "wattage": 1000,
+        "efficiency": "80 Plus Platinum",
+        "modularity": "Full Modular",
+        "formFactor": "ATX 3.0 PCIe 5.0",
+        "model3d": {
+          "modelId": "corsair_hx1000",
+          "modelKey": "hx1000",
+          "modelLabel": "Corsair HX1000 Platinum 1000W Modular",
+          "glbUrl": "/models/real/m1000_inspired_by_corsair_hx1000_free.glb",
+          "fitAxis": "y",
+          "fitSize": 0.42,
+          "anchor": "center",
+          "orient": [
+            [
+              "y",
+              -90
+            ]
+          ],
+          "loadPriority": 8,
+          "fileSizeKb": 1694.6,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 0,
+      "image_urls": [
+        "/images/linhkien/psu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9382,
+      "name": "Nguồn BuildCores Official RM850e 850W 80 Plus Gold Full Modular",
+      "sku": "3D-PSU-BUILDCORES-850W",
+      "price": 3290000,
+      "category": "linhkien",
+      "stock": 30,
+      "description": "Linh kiện gắn mô hình 3D thực tế (/models/real/buildcores/atx_ghost_psu.glb)",
+      "product_type": "component",
+      "component_type": "psu",
+      "technical_attributes": {
+        "brand": "BuildCores / Corsair",
+        "wattage": 850,
+        "efficiency": "80 Plus Gold",
+        "modularity": "Full Modular",
+        "formFactor": "ATX 3.0",
+        "model3d": {
+          "modelId": "buildcores_psu",
+          "modelKey": "buildcores_psu",
+          "modelLabel": "Nguồn ATX BuildCores Official 850W/1000W Modular",
+          "glbUrl": "/models/real/buildcores/atx_ghost_psu.glb",
+          "fitAxis": "y",
+          "fitSize": 0.42,
+          "anchor": "center",
+          "orient": [
+            [
+              "y",
+              -90
+            ]
+          ],
+          "loadPriority": 8,
+          "fileSizeKb": 177.5,
+          "fileExistsOnDisk": true
+        }
+      },
+      "estimated_wattage": 0,
+      "image_urls": [
+        "/images/linhkien/psu.jpg"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 906,
+      "name": "hungne",
+      "sku": "LT01",
+      "price": 10000,
+      "category": "laptop",
+      "stock": 11,
+      "description": "test",
+      "product_type": "laptop",
+      "component_type": null,
+      "technical_attributes": {
+        "brand": "ASUS"
+      },
+      "estimated_wattage": 0,
+      "image_urls": [
+        "https://lh3.googleusercontent.com/5-wE1f_yakBOKJ11Xog_-suzBWFiV_kJ-2jenc0ZkW_0qdN0oDqhK8invymD14fwC6MjB0o1JPaYCXAAyyJ-45EuQ0-BIR4=s0"
+      ],
+      "source_url": null,
+      "source": null
+    },
+    {
+      "id": 9383,
+      "name": "hung",
+      "sku": "LP",
+      "price": 10000,
+      "category": "laptop",
+      "stock": 11,
+      "description": "test",
+      "product_type": "laptop",
+      "component_type": null,
+      "technical_attributes": {
+        "brand": "ASUS"
+      },
+      "estimated_wattage": 10,
+      "image_urls": [
+        "/images/products/prod_2da59b361a1b.jpeg"
+      ],
+      "source_url": null,
+      "source": null
     }
   ],
   "orders": [
@@ -38102,7 +40251,7 @@
       "action": "ignore_duplicate_sepay_id",
       "reason": "Giao dịch SePay #9101382 đã được xử lý trước đó (matched_paid)",
       "metadata": {},
-      "created_at": "2026-11-30T10:16:06.724329"
+      "created_at": "2026-11-29T08:28:47.249192"
     },
     {
       "id": 104,
@@ -38113,7 +40262,7 @@
       "action": "ignore_duplicate_sepay_id",
       "reason": "Giao dịch SePay #9101392 đã được xử lý trước đó (overpaid_review)",
       "metadata": {},
-      "created_at": "2026-11-30T10:16:09.864285"
+      "created_at": "2026-11-29T08:28:50.342764"
     },
     {
       "id": 105,
@@ -38124,7 +40273,7 @@
       "action": "ignore_duplicate_sepay_id",
       "reason": "Giao dịch SePay #9101402 đã được xử lý trước đó (overpaid_review)",
       "metadata": {},
-      "created_at": "2026-11-30T10:16:13.002393"
+      "created_at": "2026-11-29T08:28:53.441730"
     },
     {
       "id": 106,
@@ -38135,7 +40284,7 @@
       "action": "ignore_duplicate_sepay_id",
       "reason": "Giao dịch SePay #9101383 đã được xử lý trước đó (overpaid_review)",
       "metadata": {},
-      "created_at": "2026-11-30T10:43:54.744711"
+      "created_at": "2026-11-29T18:21:26.000067"
     },
     {
       "id": 107,
@@ -38146,7 +40295,7 @@
       "action": "ignore_duplicate_sepay_id",
       "reason": "Giao dịch SePay #9101393 đã được xử lý trước đó (overpaid_review)",
       "metadata": {},
-      "created_at": "2026-11-30T10:43:55.020877"
+      "created_at": "2026-11-29T18:21:26.238467"
     },
     {
       "id": 108,
@@ -38157,7 +40306,7 @@
       "action": "ignore_duplicate_sepay_id",
       "reason": "Giao dịch SePay #9101403 đã được xử lý trước đó (overpaid_review)",
       "metadata": {},
-      "created_at": "2026-11-30T10:43:55.689920"
+      "created_at": "2026-11-29T18:21:26.601080"
     },
     {
       "id": 109,
@@ -38168,7 +40317,7 @@
       "action": "ignore_duplicate_sepay_id",
       "reason": "Giao dịch SePay #9101383 đã được xử lý trước đó (overpaid_review)",
       "metadata": {},
-      "created_at": "2026-11-30T10:53:42.125933"
+      "created_at": "2026-11-30T15:11:52.606710"
     },
     {
       "id": 110,
@@ -38179,7 +40328,7 @@
       "action": "ignore_duplicate_sepay_id",
       "reason": "Giao dịch SePay #9101393 đã được xử lý trước đó (overpaid_review)",
       "metadata": {},
-      "created_at": "2026-11-30T10:53:42.396468"
+      "created_at": "2026-11-30T15:11:52.928889"
     },
     {
       "id": 111,
@@ -38190,7 +40339,7 @@
       "action": "ignore_duplicate_sepay_id",
       "reason": "Giao dịch SePay #9101403 đã được xử lý trước đó (overpaid_review)",
       "metadata": {},
-      "created_at": "2026-11-30T10:53:42.617208"
+      "created_at": "2026-11-30T15:11:53.260016"
     },
     {
       "id": 112,
@@ -38201,7 +40350,7 @@
       "action": "ignore_duplicate_sepay_id",
       "reason": "Giao dịch SePay #9101383 đã được xử lý trước đó (overpaid_review)",
       "metadata": {},
-      "created_at": "2026-11-30T12:15:39.780493"
+      "created_at": "2026-11-30T18:58:03.484905"
     },
     {
       "id": 113,
@@ -38212,7 +40361,7 @@
       "action": "ignore_duplicate_sepay_id",
       "reason": "Giao dịch SePay #9101393 đã được xử lý trước đó (overpaid_review)",
       "metadata": {},
-      "created_at": "2026-11-30T12:15:40.128147"
+      "created_at": "2026-11-30T18:58:03.795952"
     },
     {
       "id": 114,
@@ -38223,7 +40372,172 @@
       "action": "ignore_duplicate_sepay_id",
       "reason": "Giao dịch SePay #9101403 đã được xử lý trước đó (overpaid_review)",
       "metadata": {},
-      "created_at": "2026-11-30T12:15:40.458906"
+      "created_at": "2026-11-30T18:58:04.140457"
+    },
+    {
+      "id": 115,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101383,
+      "order_id": 138,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101383 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-11-30T20:30:52.390683"
+    },
+    {
+      "id": 116,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101393,
+      "order_id": 139,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101393 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-11-30T20:30:52.901595"
+    },
+    {
+      "id": 117,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101403,
+      "order_id": 140,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101403 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-11-30T20:30:53.283298"
+    },
+    {
+      "id": 118,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101383,
+      "order_id": 138,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101383 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-11-30T20:36:07.875815"
+    },
+    {
+      "id": 119,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101393,
+      "order_id": 139,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101393 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-11-30T20:36:08.107902"
+    },
+    {
+      "id": 120,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101403,
+      "order_id": 140,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101403 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-11-30T20:36:08.457868"
+    },
+    {
+      "id": 121,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101383,
+      "order_id": 138,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101383 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-11-30T20:54:22.411826"
+    },
+    {
+      "id": 122,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101393,
+      "order_id": 139,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101393 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-11-30T20:54:22.789607"
+    },
+    {
+      "id": 123,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101403,
+      "order_id": 140,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101403 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-11-30T20:54:23.163295"
+    },
+    {
+      "id": 124,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101383,
+      "order_id": 138,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101383 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-11-30T20:55:36.596712"
+    },
+    {
+      "id": 125,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101393,
+      "order_id": 139,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101393 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-11-30T20:55:36.950818"
+    },
+    {
+      "id": 126,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101403,
+      "order_id": 140,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101403 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-11-30T20:55:37.230873"
+    },
+    {
+      "id": 127,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101383,
+      "order_id": 138,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101383 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-12-01T15:58:39.065265"
+    },
+    {
+      "id": 128,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101393,
+      "order_id": 139,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101393 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-12-01T15:58:39.582128"
+    },
+    {
+      "id": 129,
+      "event_type": "webhook_duplicate_ignored",
+      "sepay_id": 9101403,
+      "order_id": 140,
+      "actor": "sepay_webhook",
+      "action": "ignore_duplicate_sepay_id",
+      "reason": "Giao dịch SePay #9101403 đã được xử lý trước đó (overpaid_review)",
+      "metadata": {},
+      "created_at": "2026-12-01T15:58:40.011075"
     }
   ],
   "subscribers": [
@@ -38345,7 +40659,7 @@
       "type": "promo",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-28T20:10:10.266444"
     },
@@ -38358,7 +40672,7 @@
       "type": "order",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-28T20:07:26.369457"
     },
@@ -38371,7 +40685,7 @@
       "type": "order",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-28T20:04:58.137225"
     },
@@ -38436,7 +40750,7 @@
       "type": "order",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-27T05:59:36.698244"
     },
@@ -38449,7 +40763,7 @@
       "type": "order",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-25T04:34:52.486392"
     },
@@ -38462,7 +40776,7 @@
       "type": "promo",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-24T18:13:11.147566"
     },
@@ -38475,7 +40789,7 @@
       "type": "order",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-24T15:11:14.922153"
     },
@@ -38501,7 +40815,7 @@
       "type": "order",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-24T15:10:53.647165"
     },
@@ -38514,7 +40828,7 @@
       "type": "order",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-24T14:34:21.657128"
     },
@@ -38527,7 +40841,7 @@
       "type": "order",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-24T14:30:04.362358"
     },
@@ -38540,7 +40854,7 @@
       "type": "order",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-24T14:20:20.253676"
     },
@@ -38553,7 +40867,7 @@
       "type": "order",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-24T14:20:20.038917"
     },
@@ -38566,7 +40880,7 @@
       "type": "order",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-24T14:20:19.801184"
     },
@@ -38579,7 +40893,7 @@
       "type": "order",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-24T14:20:19.573467"
     },
@@ -38592,7 +40906,7 @@
       "type": "order",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-24T14:02:46.521731"
     },
@@ -38605,7 +40919,7 @@
       "type": "order",
       "target_type": "user",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-11-24T10:11:18.479008"
     },
@@ -38696,7 +41010,7 @@
       "type": "reward",
       "target_type": "all",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-09-24T14:02:28.556720"
     },
@@ -38709,7 +41023,7 @@
       "type": "promo",
       "target_type": "all",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-09-24T14:02:28.556717"
     },
@@ -38722,7 +41036,7 @@
       "type": "system",
       "target_type": "all",
       "link": "",
-      "is_read": false,
+      "is_read": true,
       "created_by": "admin@techshop.vn",
       "created_at": "2026-09-24T14:02:28.556686"
     }
@@ -38775,7 +41089,7 @@
     {
       "id": "session_1795768458697_0j8lu",
       "user_id": 1,
-      "title": "tôi muốn bàn phím cơ dưới 2 triệu có bán không",
+      "title": "Tư vấn cho tôi bộ PC 50 triệu live steam và làm ",
       "messages": [
         {
           "role": "bot",
@@ -38783,74 +41097,16 @@
         },
         {
           "role": "user",
-          "text": "tôi muốn bàn phím cơ dưới 2 triệu có bán không",
+          "text": "Tư vấn cho tôi bộ PC 50 triệu live steam và làm đồ họa 4K",
           "image": null
         },
         {
           "role": "bot",
-          "text": "### 🚀 TƯ VẤN KEYBOARD\n\n#### 🔍 1. Phân tích nhu cầu & Phân khúc ngân sách  \nBạn đang tìm một bàn phím cơ **giá dưới 2 triệu đồng**. Với mức giá này, chúng ta có thể lựa chọn được các mẫu bàn phím cơ chất lượng tốt, thiết kế gọn gàng, đáp ứng nhu cầu gõ phím thoải mái và thẩm mỹ (RGB, switch đa dạng). Nếu bạn ưu tiên:  \n\n* **Cảm giác gõ** – có thể chọn switch linear (mượt), tactile (có cảm giác “đánh”) hoặc clicky (âm thanh “click”).  \n* **Kích thước** – Full‑size (104 phím), Tenkeyless (TKL, 87 phím) hoặc 68‑key, 84‑key gọn nhẹ, phù hợp không gian làm việc/gaming.  \n* **Kết nối** – có mẫu có khả năng không dây (Bluetooth) nếu muốn giảm dây cáp.  \n\nDưới 2 triệu, các mẫu trong danh sách Neo4j đều đáp ứng tốt các tiêu chí trên, vì vậy chúng ta sẽ so sánh chi tiết để bạn dễ quyết định.\n\n#### 📦 2. Các phương án sáng giá nhất trong ngân sách  \n\n| Phương án | Giá bán | Điểm chuyên gia | Điểm nổi bật & Phân tích |\n|-----------|---------|----------------|---------------------------|\n| **Phương án 1: Bàn phím cơ Akko 3068B Plus Black & Gold (Akko CS Jelly Pink Switch)** | 1,690,000 VND | 9.1/10 | - **Switch Jelly Pink**: linear, mượt, lực actuation nhẹ, phù hợp cho cả gõ văn bản và game.<br>- **Thiết kế 68‑key** (compact) giúp tiết kiệm không gian bàn làm việc.<br>- **RGB per‑key** và khung nhôm sang trọng, màu Black & Gold tạo cảm giác cao cấp.<br>- **Keycap PBT** chất lượng, bền màu, không bị bóng sau thời gian dài sử dụng.<br>- **Kết nối**: USB‑C, plug‑and‑play, không cần driver. |\n| **Phương án 2: Bàn phím cơ MSI Vigor GK50 Elite Box White Switch** | 1,490,000 VND | 8.3/10 | - **Box White Switch**: clicky, âm thanh “click” rõ ràng, thích hợp cho người thích cảm giác phản hồi mạnh.<br>- **Full‑size 104 phím** với numpad, phù hợp công việc văn phòng + gaming.<br>- **RGB 16.8 triệu màu**, chế độ ánh sáng đa dạng.<br>- **Khung kim loại** chắc chắn, cảm giác bền bỉ.<br>- **Phần mềm MSI Dragon Center** hỗ trợ tùy chỉnh ánh sáng và macro. |\n| **Phương án 3: Bàn phím cơ Royal Kludge RK84 RGB Wireless 84 Keys (Brown Switch)** | 1,190,000 VND | 8.3/10 | - **Switch Brown**: tactile nhẹ, cung cấp cảm giác “đánh” mà không quá ồn, cân bằng giữa gõ văn bản và game.<br>- **84‑key layout** (compact, có arrow keys, không có numpad) rất tiện cho không gian hẹp.<br>- **Khả năng không dây**: Bluetooth 5.0 + 2.4 GHz dongle, chuyển đổi linh hoạt giữa PC, laptop, tablet.<br>- **RGB per‑key** và pin dung lượng tốt (khoảng 30 h sử dụng liên tục). |\n| **Phương án 4: Bàn phím cơ E‑Dra EK387 RGB Tenkeyless (Blue Switch)** | 690,000 VND | 8.3/10 | - **Switch Blue**: clicky, âm thanh “click” mạnh, thích hợp cho người thích cảm giác phản hồi rõ ràng.<br>- **TKL 87 phím**: không có numpad, giúp bàn gọn hơn nhưng vẫn đầy đủ các phím chức năng.<br>- **RGB đa chế độ**, ánh sáng đồng bộ hoặc tùy chỉnh.<br>- **Giá cực kỳ hợp lý** so với chất lượng, phù hợp ngân sách chặt chẽ.<br>- **Keycap ABS** tiêu chuẩn, phù hợp cho người mới bắt đầu. |\n\n#### 🏆 3. Lời khuyên chốt (Verdict)  \n- **Nếu bạn ưu tiên cảm giác gõ mượt, thiết kế sang trọng và không gian bàn gọn** → **Akko 3068B Plus** là lựa chọn hàng đầu (điểm 9.1, chất lượng cao, giá vẫn dưới 2 triệu).  \n- **Nếu bạn cần bàn phím full‑size với âm thanh clicky mạnh mẽ** → **MSI Vigor GK50 Elite** đáp ứng tốt, đồng thời có phần mềm tùy chỉnh mạnh.  \n- **Nếu bạn muốn khả năng không dây và layout 84‑key tiện lợi** → **Royal Kludge RK84** là giải pháp linh hoạt, giá thấp nhất trong các mẫu có tính năng không dây.  \n- **Nếu ngân sách rất hạn chế nhưng vẫn muốn trải nghiệm switch clicky** → **E‑Dra EK387** là lựa chọn hợp lý nhất, giá dưới 1 triệu, vẫn có RGB và cảm giác click.  \n\n**Khuyến nghị cá nhân:**  \nVới mức ngân sách < 2 triệu và mong muốn có trải nghiệm chất lượng, **Akko 3068B Plus** là gợi ý ưu tiên. Nó cân bằng giữa thiết kế, switch, chất liệu và tính năng RGB, đồng thời vẫn nằm trong giới hạn tài chính của bạn. Nếu bạn cần tính năng không dây, hãy cân nhắc **Royal Kludge RK84** – giá rẻ hơn và tiện lợi cho môi trường làm việc di động.\n\nHy vọng những thông tin trên giúp bạn lựa chọn được bàn phím ưng ý! Nếu còn thắc mắc nào khác (ví dụ: phụ kiện, bảo hành, cách bảo quản), cứ thoải mái hỏi nhé. 🌟"
+          "text": "Dạ chào bạn, dựa trên mức ngân sách và yêu cầu tác vụ của bạn, chuyên gia hệ thống đã tính toán và xây dựng phương án cấu hình PC tối ưu nhất có sẵn tại cửa hàng:\n\n# 🖥️ TƯ VẤN CẤU HÌNH PC — THIẾT KẾ ĐỒ HỌA & DỰNG HÌNH (GRAPHIC DESIGN / 3D / VIDEO EDITING)\n\n---\n\n## 🏆 CẤU HÌNH KHUYÊN DÙNG — Tối Ưu Chi Phí (Value-Focused)\n**Tổng chi phí ước tính:** **46,019,000 VND** *(Tiết kiệm **3,981,000 VND** so với trần ngân sách 50,000,000 VND)*\n\n| STT | Linh kiện | Tên sản phẩm chính xác | Đơn giá (VND) | Tình trạng |\n| :---: | :--- | :--- | :---: | :---: |\n| 1 | 🔲 **CPU** | CPU Intel Core i9-13900KS | 18,499,000 VND | ✅ Chính hãng |\n| 2 | 🔌 **Mainboard** | ASRock B760M Pro RS DDR4 | 3,190,000 VND | ✅ Chính hãng |\n| 3 | 💾 **RAM** | 2 x Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2 | 3,780,000 VND | ✅ Chính hãng |\n| 4 | 🎮 **GPU** | Gigabyte GeForce RTX 3060 WINDFORCE OC 12G | 7,190,000 VND | ✅ Chính hãng |\n| 5 | 💽 **Storage** | Ổ cứng SSD Kingston NV3 M.2 2280 PCIe Gen 4.0 NVMe 1TB | 4,890,000 VND | ✅ Chính hãng |\n| 6 | ⚡ **PSU** | Nguồn máy tính NZXT C850 Gold 850W 80 Plus Gold ATX 3.0 | 3,590,000 VND | ✅ Chính hãng |\n| 7 | 🖥️ **Case** | Case Deepcool CC560 ARGB Black | 1,390,000 VND | ✅ Chính hãng |\n| 8 | ❄️ **Cooler** | Tản nhiệt khí Noctua NH-U12A CH.BK Black | 3,490,000 VND | ✅ Chính hãng |\n| 💰 | **TỔNG CỘNG** | **8 linh kiện hoàn chỉnh (8 bộ phận)** | **46,019,000 VND** | ✅ Đạt chuẩn ngân sách |\n\n### 📝 NHẬN XÉT KỸ THUẬT & TỐI ƯU HÓA TÁC VỤ\nCấu hình 8 món này được thiết kế để tối ưu hóa hiệu năng cho các tác vụ đồ họa chuyên sâu, dựng hình 3D và biên tập video trong ngân sách 50 triệu đồng. CPU Intel Core i9‑13900KS mang 24 nhân (8 C + 16 P) và tốc độ tối đa 5,8 GHz, cung cấp sức mạnh xử lý đa luồng vượt trội cho các công cụ dựng hình như Blender, Maya hay Adobe After Effects. GPU Gigabyte GeForce RTX 3060 WINDFORCE OC 12 GB cho phép chạy các mô hình 3D phức tạp và xử lý video 4K với tốc độ khung hình ổn định, đồng thời hỗ trợ ray‑tracing và DLSS giúp giảm tải CPU khi render. Bộ nhớ 32 GB DDR4 3200 MHz (2 × 16 GB) đủ lớn để mở rộng nhiều ứng dụng cùng lúc mà không gặp hiện tượng swap, trong khi SSD Kingston NV3 Gen 4 NVMe 1 TB cung cấp tốc độ đọc/ghi nhanh hơn 3 GB/s, giúp giảm thời gian tải dự án và lưu trữ dữ liệu lớn. Nguồn NZXT C850 Gold 850 W 80 Plus Gold ATX 3.0 đảm bảo cung cấp điện ổn định, bảo vệ linh kiện và mang lại khả năng mở rộng cho các thành phần cao cấp hơn trong tương lai. Case Deepcool CC560 ARGB Black kết hợp thiết kế gọn gàng với luồng khí mạnh, trong khi tản nhiệt khí Noctua NH‑U12A CH.BK Black giữ nhiệt độ CPU luôn ở mức an toàn, tránh hiện tượng throttling khi làm việc nặng.\n\nViệc lựa chọn mainboard ASRock B760M Pro RS DDR4 là một quyết định chiến lược: mặc dù là phiên bản “básico”, board này vẫn hỗ trợ đầy đủ các cổng cần thiết (PCI‑e x16, M.2 Gen 4, USB 3.2, SATA) và tương thích hoàn toàn với CPU i9‑13900KS, đồng thời giảm chi phí đáng kể so với các mẫu DDR5. Điều này cho phép chuyển ngân sách từ phần cứng “básico” sang các thành phần quan trọng hơn như CPU, GPU và bộ nhớ, tối đa hóa hiệu suất/giá thành (P/P). Nhờ vậy, cấu hình không chỉ đáp ứng ngay các nhu cầu thiết kế đồ họa và dựng hình hiện nay mà còn có khả năng mở rộng, bảo đảm độ bền và hiệu năng ổn định trong thời gian dài.\n\n\n**Tình trạng tương thích:** ✅ Tương thích hoàn toàn (Passed Graph Rules)\n\n---\n\n## ⚡ PHÂN TÍCH AN TOÀN ĐIỆN NĂNG & TRÁNH NGHẼN\n- **Công suất nguồn thực tế:** **850W** (P_Chuan chuẩn chống sốc điện tải đỉnh: `550W`, khuyến nghị chuẩn ATX 3.0 / PCIe 5.0).\n- **Mức Headroom an toàn:** **62%** (Tổng tải CPU + GPU ước tính: `320W`, an toàn trước Transient Spikes).\n- **Khả năng đáp ứng tác vụ:** Hệ thống triệt tiêu hoàn toàn nghẽn cổ chai cho **Thiết kế Đồ họa & Dựng hình (Graphic Design / 3D / Video Editing)**, cân đối xung nhịp đơn nhân/đa nhân và không lo tràn VRAM.\n- **Đánh giá chuyên sâu theo tác vụ:**\n  + **Vận hành & "
         }
       ],
       "created_at": "2026-11-27T15:34:35.114718",
-      "updated_at": "2026-11-27T17:04:00.355699"
-    },
-    {
-      "id": "session_1795615909555_9i10n",
-      "user_id": 39,
-      "title": "i5 13400F cắm được main B760 không?",
-      "messages": [
-        {
-          "role": "bot",
-          "text": "Xin chào! Tôi là trợ lý AI của TechShop 👋\nBạn cần tư vấn laptop, ráp cấu hình PC hay phụ kiện (chuột, phím, tai nghe, màn hình...) nào?"
-        },
-        {
-          "role": "user",
-          "text": "i5 13400F cắm được main B760 không?",
-          "image": null
-        },
-        {
-          "role": "bot",
-          "text": "### ⚙️ KẾT QUẢ KIỂM TRA TƯƠNG THÍCH PHẦN CỨNG\n- **Trạng thái:** ✅ TƯƠNG THÍCH HOÀN TOÀN\n- **CPU:** CPU Intel Core i5-13400F (Socket: LGA1700)\n- **Mainboard:** ASUS PRIME B760M-K D4 (Socket: LGA1700)\n- **Đánh giá Socket:** Cả CPU (CPU Intel Core i5-13400F) và Mainboard (ASUS PRIME B760M-K D4) đều sử dụng chuẩn Socket LGA1700.\n"
-        },
-        {
-          "role": "user",
-          "text": "CPU i5 13400F có lắp được vào main A520M không?",
-          "image": null
-        },
-        {
-          "role": "bot",
-          "text": "### ⚙️ KẾT QUẢ KIỂM TRA TƯƠNG THÍCH PHẦN CỨNG\n- **Trạng thái:** ❌ KHÔNG TƯƠNG THÍCH\n- **CPU:** CPU Intel Core i5-13400F (Socket: LGA1700)\n- **Mainboard:** Gigabyte A520M K V2 DDR4 (Socket: AM4)\n- **Đánh giá Socket:** Lỗi Socket không tương thích! CPU dùng Socket 'LGA1700' nhưng Mainboard dùng Socket 'AM4'. Không thể lắp vừa!\n"
-        },
-        {
-          "role": "user",
-          "text": "Tìm vỏ case bể cá màu trắng lắp vừa main ATX",
-          "image": null
-        },
-        {
-          "role": "bot",
-          "text": "Dạ chào bạn, dưới đây là bảng thông số kỹ thuật chi tiết và đánh giá chuyên môn cho các linh kiện bạn yêu cầu (**Vỏ máy tính Thermalright Prism 360 White**, **Vỏ máy tính Phanteks NV5 Black Panoramic Glass**):\n\n\n---\n\n### 📋 THÔNG TIN CHI TIẾT LINH KIỆN #1: Vỏ máy tính Thermalright Prism 360 White\n\n#### ⚙️ Thông số kỹ thuật chính:\n- **Loại linh kiện:** `Case`\n- **Tình trạng:** 🟢 **Còn hàng** *(Sẵn kho 20 sản phẩm)*\n- **Giá niêm yết tham chiếu:** **1,690,000 VND**\n- **Điểm chuyên gia (Expert Score):** `8.8/10`\n\n#### 🌟 Đánh giá tổng quan:\nThermalright Prism 360 White (Case) - 8.8/10 - 1,690,000đ. Bể cá 3 mặt kính giá tốt nhất.\n\n#### ✅ Ưu điểm:\n- Bể cá 3 mặt kính; Thermalright cao cấp; Giá tốt nhất phân khúc.\n\n#### ⚠️ Nhược điểm & Lưu ý:\n- Kiểm tra chiều dài PSU và VGA trước khi lắp.\n\n---\n\n### 📋 THÔNG TIN CHI TIẾT LINH KIỆN #2: Vỏ máy tính Phanteks NV5 Black Panoramic Glass\n\n#### ⚙️ Thông số kỹ thuật chính:\n- **Loại linh kiện:** `Case`\n- **Tình trạng:** 🟢 **Còn hàng** *(Sẵn kho 20 sản phẩm)*\n- **Giá niêm yết tham chiếu:** **2,990,000 VND**\n- **Điểm chuyên gia (Expert Score):** `8.7/10`\n\n#### 🌟 Đánh giá tổng quan:\nPhanteks NV5 Black (Case) - 8.7/10 - 2,990,000đ. Bể cá panoramic cao cấp.\n\n#### ✅ Ưu điểm:\n- Kính cường lực panoramic Phanteks; Cao cấp; Showcase PC đỉnh.\n\n#### ⚠️ Nhược điểm & Lưu ý:\n- Kiểm tra chiều dài PSU và VGA trước khi lắp.\n\n---\n\n> 💡 **Gợi ý tiếp theo:** Bạn có thể nhắn tiếp:\n> - *'So sánh các linh kiện trên'* để xem bảng so sánh đối đầu trực diện.\n> - Hoặc hỏi kiểm tra tương thích (ví dụ: *'CPU và Mainboard ở trên có lắp vừa nhau không?'*)."
-        },
-        {
-          "role": "user",
-          "text": "So sánh các linh kiện trên",
-          "image": null
-        },
-        {
-          "role": "bot",
-          "text": "Dạ chào bạn, dưới đây là bảng so sánh trực diện các thông số kỹ thuật và hiệu năng giữa **Vỏ máy tính Thermalright Prism 360 White vs Vỏ máy tính Phanteks NV5 Black Panoramic Glass**:\n\n### ⚖️ BẢNG SO SÁNH TRỰC DIỆN THÔNG SỐ VÀ HIỆU NĂNG CHI TIẾT\n\n| Tiêu chí so sánh | **Vỏ máy tính Thermalright Prism 360 White** | **Vỏ máy tính Phanteks NV5 Black Panoramic Glass** |\n| :--- | :--- | :--- |\n| **Phân loại** | `Case` | `Case` |\n| **Giá bán tham chiếu** | **1,690,000 VND** | **2,990,000 VND** |\n| **Điểm chuyên gia** | `8.8/10` | `8.7/10` |\n\n#### 🔍 Phân tích chi tiết từng lựa chọn:\n- **Vỏ máy tính Thermalright Prism 360 White:**\n  + **Ưu điểm:** Bể cá 3 mặt kính; Thermalright cao cấp; Giá tốt nhất phân khúc.\n  + **Nhược điểm:** Kiểm tra chiều dài PSU và VGA trước khi lắp.\n\n- **Vỏ máy tính Phanteks NV5 Black Panoramic Glass:**\n  + **Ưu điểm:** Kính cường lực panoramic Phanteks; Cao cấp; Showcase PC đỉnh.\n  + **Nhược điểm:** Kiểm tra chiều dài PSU và VGA trước khi lắp.\n\n#### 💡 Lời khuyên lựa chọn & Đánh giá (Verdict):\n- 🏆 **Lựa chọn hiệu năng cao nhất:** **Vỏ máy tính Thermalright Prism 360 White** là lựa chọn số 1 về hiệu năng tổng thể và công nghệ mới.\n\n> 💡 *Gợi ý:* Bạn có thể nhắn tiếp: *'chọn cho mình 1 cái hợp lý nhất'* để mình phân tích sâu và chốt phương án mua tối ưu nhất nhé!"
-        },
-        {
-          "role": "user",
-          "text": "Tư vấn build dàn PC 25 triệu vừa chơi game 2K vừa stream OBS",
-          "image": null
-        },
-        {
-          "role": "bot",
-          "text": "# 🖥️ TƯ VẤN CẤU HÌNH PC — GAMING 2K / 1440P\n\n---\n\n## 🏆 CẤU HÌNH KHUYÊN DÙNG — Hiệu Năng Tối Đa (Performance-Focused)\n**Tổng chi phí ước tính:** **24,870,000 VND** *(Trong phạm vi trần ngân sách 25,000,000 VND)*\n\n| STT | Linh kiện | Tên sản phẩm chính xác | Đơn giá (VND) | Tình trạng |\n| :---: | :--- | :--- | :---: | :---: |\n| 1 | 🔲 **CPU** | CPU Intel Core i5-13400F | 5,090,000 VND | ✅ Chính hãng |\n| 2 | 🔌 **Mainboard** | Gigabyte B760M AORUS ELITE AX DDR4 | 4,390,000 VND | ✅ Chính hãng |\n| 3 | 💾 **RAM** | 2 x Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2 | 3,780,000 VND | ✅ Chính hãng |\n| 4 | 🎮 **GPU** | Gigabyte GeForce RTX 3060 WINDFORCE OC 12G | 7,190,000 VND | ✅ Chính hãng |\n| 5 | 💽 **Storage** | Ổ cứng gắn trong/ SSD WD GREEN 1TB SN350 NVMe M.2-2280 PCIe Gen3x4 | 1,690,000 VND | ✅ Chính hãng |\n| 6 | ⚡ **PSU** | Nguồn máy tính Mik C650B 650W 80 Plus Bronze | 950,000 VND | ✅ Chính hãng |\n| 7 | 🖥️ **Case** | Vỏ máy tính Xigmatek Gaming X 3FX 3 fan LED | 890,000 VND | ✅ Chính hãng |\n| 8 | ❄️ **Cooler** | Tản nhiệt CPU Cooler Master Hyper 620S | 890,000 VND | ✅ Chính hãng |\n| 💰 | **TỔNG CỘNG** | **8 linh kiện hoàn chỉnh (8 bộ phận)** | **24,870,000 VND** | ✅ Đạt chuẩn ngân sách |\n\n### 📝 NHẬN XÉT KỸ THUẬT & TỐI ƯU HÓA TÁC VỤ\nCấu hình 8 món này được cân bằng một cách tối ưu để đáp ứng nhu cầu chơi game 2K/1440p với ngân sách chặt chẽ, nhờ việc tập trung nguồn lực vào ba yếu tố quyết định hiệu năng: CPU, GPU và RAM. CPU Intel Core i5‑13400F sở hữu 10 nhân (6 Performance + 4 Efficient) và khả năng boost lên tới 4,6 GHz, cung cấp sức mạnh đa luồng đủ để xử lý các tựa game hiện đại và các tác vụ phụ như streaming hay render nhẹ mà không gây nghẽn cổ chai. GPU Gigabyte RTX 3060 WINDFORCE OC 12 GB, với bộ nhớ GDDR6 12 GB và kiến trúc Ampere, cho phép duy trì khung hình ổn định trên mức 60‑70 FPS ở cài đặt trung‑cao tới cao trong hầu hết tựa game 1440p, đồng thời hỗ trợ Ray Tracing và DLSS để nâng cao chất lượng hình ảnh mà không làm giảm hiệu suất đáng kể. Hai thanh RAM DDR4 16 GB × 2 (3200 MHz) mang tổng dung lượng 32 GB, đáp ứng đầy đủ yêu cầu bộ nhớ của các tựa game mới và các ứng dụng đa nhiệm, đồng thời tốc độ 3200 MHz giúp giảm độ trễ và tăng băng thông cho CPU và GPU.\n\nCác thành phần còn lại được lựa chọn một cách chiến lược để tối đa hoá “price‑performance” mà không ảnh hưởng tới độ ổn định: bo mạch Gigabyte B760M AORUS ELITE AX DDR4 cung cấp đầy đủ các tính năng cần thiết (PCIe 4.0 cho GPU, hỗ trợ Wi‑Fi 6, và các khe M.2 tốc độ cao) trong một thiết kế micro‑ATX gọn gàng, cho phép dành ngân sách cho các linh kiện quan trọng hơn. Nguồn Mik C650B 650 W 80 Plus Bronze đáp ứng tiêu chuẩn công suất và hiệu suất đủ để vận hành ổn định cả hệ thống trong các tải nặng, đồng thời giữ chi phí ở mức hợp lý. SSD WD GREEN 1 TB NVMe Gen3x4 mang lại tốc độ khởi động và tải game nhanh chóng, giảm thời gian chờ mà không cần chi trả cho các mẫu PCIe 4.0 cao cấp. Vỏ Xigmatek Gaming X 3FX với ba quạt LED cung cấp luồng không khí tốt, kết hợp với tản nhiệt CPU Cooler Master Hyper 620S đủ khả năng duy trì nhiệt độ CPU dưới mức an toàn ngay cả khi boost lâu dài, bảo vệ tuổi thọ linh kiện. Nhờ việc “cắt giảm” ở bo mạch và nguồn nhưng vẫn duy trì tiêu chuẩn chất lượng, cấu hình này dồn đủ ngân sách vào CPU, GPU và RAM – ba trụ cột quyết định hiệu năng – từ đó mang lại trải nghiệm gaming 1440p mượt mà, bền bỉ và giá trị tối đa cho người dùng.\n\n\n**Tình trạng tương thích:** ✅ Tương thích hoàn toàn (Passed Graph Rules)\n\n---\n\n## ⚡ PHÂN TÍCH AN TOÀN ĐIỆN NĂNG & TRÁNH NGHẼN\n- **Công suất nguồn thực tế:** **650W** (P_Chuan chuẩn chống sốc điện tải đỉnh: `550W`, khuyến nghị chuẩn ATX 3.0 / PCIe 5.0).\n- **Mức Headroom an toàn:** **63%** (Tổng tải CPU + GPU ước tính: `235W`, an toàn trước Transient Spikes).\n- **Khả năng đáp ứng tác vụ:** Hệ thống triệt tiêu hoàn toàn nghẽn cổ chai cho **Gaming 2K / 1440p**, cân đối xung nhịp đơn nhân/đa nhân và không lo tràn VRAM.\n- **Đánh giá chuyên sâu theo tác vụ:**\n  + **Vận hành & Ổn định:** Tối ưu hóa hiệu năng vi xử lý kết hợp SSD NVMe tốc độ cao, khởi động và phản hồi ứng dụng tức thì.\n  + **Nhiệt độ & Độ ồn:** Hệ thống vận hành ở ngưỡng nhiệt mát mẻ, tiết kiệm điện năng và êm ái 24/7.\n\n---\n\n## 📊 TẠI SAO CẤU HÌNH NÀY PHÙ HỢP NHẤT?\n\n- **Thành phần trọng tâm:** GPU (VRAM ≥ 8-12GB)\n- **Nguyên tắc phân bổ:** Ở 2K / 1440p, GPU gánh phần lớn tác vụ đồ họa, CPU cân đối để không gây nghẽn cổ chai.\n\n---\n\n## 💰 PHÂN BỔ NGÂN SÁCH & LỢI ÍCH CẬN BIÊN\n\n### 💡 HIỆU QUẢ SỬ DỤNG NGÂN SÁCH:\nNgân sách được phân bổ tiệm cận 100% trần ngân sách cho phép (25,000,000 VND) để tối đa hóa hiệu năng GPU, xung nhịp CPU và dung lượng RAM/SSD theo đúng yêu cầu tác vụ của bạn.\n\n## ⚡ ĐIỂM MẠNH & ƯU ĐIỂM NỔI BẬT\n\n- **CPU Intel Core i5-13400F**: P/P tuyệt vời; 10C/16T Raptor Lake; Boost 4.6GHz; Không iGPU rẻ hơn.\n- **Gigabyte GeForce RTX 3060 WINDFORCE OC 12G**: VRAM 12GB dồi dào; Hỗ trợ NVIDIA DLSS & NVENC Stream; Độ bền ổn định.\n- **Gigabyte B760M AORUS ELITE AX DDR4**: B760 AORUS, LGA1700, DDR4, WiFi.\n- **Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2**: 16GB DDR4 3200MHz; Tản nhôm giải nhiệt; Tương thích rộng; Giá hợp lý.\n- **SSD WD GREEN 1TB SN350 NVMe M.2-2280 PCIe Gen3x4**: 1TB WD Green SN350; Gen3 NVMe; Giá rẻ nhất.\n\n## 📌 LƯU Ý KỸ THUẬT & ĐẶC TÍNH VẬN HÀNH (HARDWARE NOTES)\n*Dưới đây là các đặc tính kỹ thuật cần lưu ý để bạn nắm rõ khi vận hành cấu hình này:*\n\n- **CPU Intel Core i5-13400F**: Không iGPU, cần VGA rời.\n- **Gigabyte GeForce RTX 3060 WINDFORCE OC 12G**: Không hỗ trợ DLSS 3 Frame Generation của Ada Lovelace.\n- **Vỏ máy tính Xigmatek Gaming X 3FX 3 fan LED**: Cần hub ARGB hoặc mainboard có header ARGB.\n- **Tản nhiệt CPU Cooler Master Hyper 620S**: Cần case hỗ trợ 240mm.\n\n---\n\n## 💡 ĐỊNH HƯỚNG NÂNG CẤP VÀ TÙY BIẾN VỀ SAU\n- **Khả năng nâng cấp RAM:** Bo mạch chủ và nền tảng hỗ trợ mở rộng thêm dung lượng RAM khi khối lượng công việc tăng cao.\n- **Khả năng nâng cấp GPU & Nguồn:** Hệ thống nguồn (PSU) và luồng gió vỏ case đã được tính toán công suất an toàn, sẵn sàng cho các đợt nâng cấp card đồ họa mạnh mẽ hơn trong tương lai.\n- **Khả năng mở rộng lưu trữ:** Máy có sẵn các khe cắm M.2 PCIe NVMe và cổng SATA, dễ dàng gắn thêm ổ SSD/HDD chứa dữ liệu khi cần.\n"
-        }
-      ],
-      "created_at": "2026-11-27T20:45:25.031978",
-      "updated_at": "2026-11-27T21:19:36.329047"
+      "updated_at": "2026-11-30T21:01:17.652686"
     },
     {
       "id": "session_1795787969587_jq69k",
@@ -38990,9 +41246,9 @@
       "updated_at": "2026-11-27T22:49:59.420796"
     },
     {
-      "id": "session_1795870546813_29tdi",
-      "user_id": 1,
-      "title": "hi",
+      "id": "session_1795923077814_ixps7",
+      "user_id": 39,
+      "title": "Laptop văn phòng dưới 15 triệu",
       "messages": [
         {
           "role": "bot",
@@ -39000,70 +41256,232 @@
         },
         {
           "role": "user",
-          "text": "hi",
+          "text": "Laptop văn phòng dưới 15 triệu",
           "image": null
         },
         {
           "role": "bot",
-          "text": "Xin chào! Tôi là **PC Advisor Assistant** – trợ lý trí tuệ nhân tạo chuyên sâu về phần cứng máy tính và tối ưu hóa hệ thống của TechShop.\n\nTôi có thể hỗ trợ bạn trực tiếp các yêu cầu sau:\n\n1. 🧠 **Tư vấn Build trọn bộ dàn PC:** Đề xuất cấu hình tối ưu hiệu năng/chi phí (P/P) theo tầm giá và công việc (Gaming 1080p/2K/4K, Đồ họa Render, AI/Deep Learning, Văn phòng).\n2. 🚀 **Nâng cấp linh kiện lẻ:** Tư vấn nâng cấp card đồ họa (VGA), CPU, RAM hoặc SSD tương thích với cấu hình bạn đang dùng mà không cần đổi cả dàn máy.\n3. 🔍 **Tra cứu thông số & Giá linh kiện:** Tra cứu thông số kỹ thuật, giá niêm yết và đánh giá ưu nhược điểm của bất kỳ linh kiện nào trong hệ sinh thái sản phẩm chính hãng của TechShop.\n4. ⚖️ **So sánh 2 linh kiện:** So sánh trực quan thông số, sức mạnh và P/P giữa 2 sản phẩm (ví dụ: *'So sánh RTX 4060 và RX 7600'*).\n5. ⚙️ **Kiểm tra tương thích phần cứng:** Kiểm tra Socket, chuẩn RAM DDR4/DDR5, công suất nguồn PSU theo tiêu chuẩn kỹ thuật phần cứng.\n6. 🛠️ **Bắt bệnh & Chẩn đoán sự cố:** Hướng dẫn xử lý máy không lên hình, sập nguồn, quá nhiệt, màn hình xanh BSOD.\n7. 🏢 **Chính sách cửa hàng:** Tra cứu giờ mở cửa, chính sách bảo hành 1 đổi 1, đổi trả, trả góp 0% và giao hàng.\n\n👉 **Bạn cần mình hỗ trợ cụ thể vấn đề nào? Hãy nhập câu hỏi bên dưới nhé!**"
+          "text": "Dạ chào bạn, dựa trên nhu cầu của bạn với ngân sách khoảng **15,000,000 VNĐ**, đây là các mẫu **Laptop chính hãng sẵn hàng tại kho** được hệ thống đề xuất tối ưu nhất:\n\n\n---\n\n### 💻 Lựa chọn #1: Laptop MSI Modern 15 F13MG-667VN_16G (i5-1334U) (Bạc)\n- 🏷️ **Mã SKU:** `250908240` | 📦 **Tình trạng:** `Còn hàng`\n- 💰 **Giá niêm yết:** **14,990,000 VNĐ**\n- ⭐ **Điểm chuyên gia:** `8.8/10`\n- ⚙️ **Cấu hình:**\n  + **CPU:** Đang cập nhật\n  + **Card đồ họa:** Đang cập nhật\n  + **RAM:** Đang cập nhật\n  + **Ổ cứng:** Đang cập nhật\n  + **Màn hình:** Đang cập nhật\n  + **Trọng lượng:** Tiêu chuẩn\n- ✅ **Điểm nổi bật (Ưu điểm):** Cấu hình vi xử lý Intel® Core™ i5-1334U ( 1.3 GHz - 4.6 GHz / 12MB / 10 nhân, 12 luồng ), Non-EVO của MSI Modern 15 F13MG-667VN_16G (i5-1334U) (Bạc); RAM 2 x 8GB DDR4 3200MHz ( 2 Khe cắm / Hỗ trợ tối đa 64GB ); Ổ cứng 512GB SSD M.2 NVMe ( 1 x M.2 NVMe ); Card đồ họa Intel® Graphics; Màn hình 15.6\" ( 1920 x 1080 ) Full HD IPS , 60Hz , không cảm ứng , 62.5% sRGB , Màn hình chống lóa sắc nét.\n- ⚠️ **Lưu ý kỹ thuật:** Lưu ý nhu cầu với MSI Modern 15 F13MG-667VN_16G (i5-1334U) (Bạc) (SKU 250908240): Lựa chọn cấu hình đúng dung lượng RAM 2 x 8GB DDR4 3200MHz ( 2 Khe cắm / Hỗ trợ tối đa 64GB ) và ổ cứng 512GB SSD M.2 NVMe ( 1 x M.2 NVMe ) theo nhu cầu công việc.\n\n---\n\n### 💻 Lựa chọn #2: Laptop HP 240R G9 - AX3C6AT (i3-1315U) (Bạc)\n- 🏷️ **Mã SKU:** `260302235` | 📦 **Tình trạng:** `Còn hàng`\n- 💰 **Giá niêm yết:** **14,990,000 VNĐ**\n- ⭐ **Điểm chuyên gia:** `8.8/10`\n- ⚙️ **Cấu hình:**\n  + **CPU:** Đang cập nhật\n  + **Card đồ họa:** Đang cập nhật\n  + **RAM:** Đang cập nhật\n  + **Ổ cứng:** Đang cập nhật\n  + **Màn hình:** Đang cập nhật\n  + **Trọng lượng:** Tiêu chuẩn\n- ✅ **Điểm nổi bật (Ưu điểm):** Cấu hình vi xử lý Intel® Core™ i3-1315U ( 1.2 GHz - 4.5GHz / 10MB / 6 nhân, 8 luồng ), Non-EVO của HP 240R G9 - AX3C6AT (i3-1315U) (Bạc); RAM 1 x 8GB DDR4 3200MHz ( 2 Khe cắm / Hỗ trợ tối đa 32GB ); Ổ cứng 512GB SSD M.2 NVMe ( 1 x M.2 NVMe ); Card đồ họa Intel® Graphics; Màn hình 14\" ( 1920 x 1080 ) Full HD IPS , không cảm ứng , Màn hình chống lóa sắc nét.\n- ⚠️ **Lưu ý kỹ thuật:** Lưu ý nhu cầu với HP 240R G9 - AX3C6AT (i3-1315U) (Bạc) (SKU 260302235): Lựa chọn cấu hình đúng dung lượng RAM 1 x 8GB DDR4 3200MHz ( 2 Khe cắm / Hỗ trợ tối đa 32GB ) và ổ cứng 512GB SSD M.2 NVMe ( 1 x M.2 NVMe ) theo nhu cầu công việc.\n\n---\n\n### 💻 Lựa chọn #3: Laptop Acer Aspire Go 14 AG14-72P-34M4 (i3-1305U)\n- 🏷️ **Mã SKU:** `260301668` | 📦 **Tình trạng:** `Còn hàng`\n- 💰 **Giá niêm yết:** **14,490,000 VNĐ**\n- ⭐ **Điểm chuyên gia:** `8.8/10`\n- ⚙️ **Cấu hình:**\n  + **CPU:** Intel Core i3-1305U\n  + **Card đồ họa:** Intel Graphics\n  + **RAM:** 16GB DDR4\n  + **Ổ cứng:** 512GB NVMe SSD\n  + **Màn hình:** 14\"\n  + **Trọng lượng:** 1.4 kg\n- ✅ **Điểm nổi bật (Ưu điểm):** Cấu hình vi xử lý Intel Core Processor của Acer Aspire Go 14 AG14-72P-34M4 (i3-1305U) (Bạc); RAM 16GB LPDDR5X; Ổ cứng 512GB NVMe SSD; Card đồ họa Intel Graphics; Màn hình 14  sắc nét.\n- ⚠️ **Lưu ý kỹ thuật:** Lưu ý nhu cầu với Acer Aspire Go 14 AG14-72P-34M4 (i3-1305U) (Bạc) (SKU 260301668): Lựa chọn cấu hình đúng dung lượng RAM 16GB LPDDR5X và ổ cứng 512GB NVMe SSD theo nhu cầu công việc.\n\n---\n\n#### 💡 Nhận xét từ Chuyên viên Tư vấn:\nVới ngân sách 15 triệu, ba mẫu đều đáp ứng nhu cầu văn phòng cơ bản, nhưng điểm khác biệt chính là sức mạnh CPU và dung lượng RAM. **MSI Modern 15** (i5‑1334U, 2 × 8 GB) cho hiệu năng đa nhiệm tốt hơn so với i3, đồng thời có khe RAM mở rộng lên tới 64 GB nếu bạn muốn nâng cấp trong tương lai. **Acer Aspire Go 14** sở hữu 16 GB RAM LPDDR5X và trọng lượng nhẹ 1.4 kg, rất phù hợp nếu bạn ưu tiên di động và làm việc với nhiều tab, spreadsheet mở đồng thời. **HP 240R G9** là lựa chọn cân bằng nhưng RAM chỉ 8 GB, có thể hạn chế khi chạy nhiều ứng dụng cùng lúc. Vì công việc văn phòng thường yêu cầu xử lý đa nhiệm ổn định, mình khuyên bạn nên **chốt MSI Modern 15** – nó mang lại hiệu năng mạnh hơn, khả năng nâng cấp RAM rộng hơn và vẫn nằm trong ngân sách.\n\n---\n\n> 📌 **Chính sách hỗ trợ:** Toàn bộ máy được hưởng chính sách bảo hành chính hãng, bao test 1 đổi 1 trong 30 ngày và hỗ trợ trả góp 0% tại shop. Bạn cần so sánh sâu hơn hoặc xem thêm mẫu nào khác không ạ?"
         },
         {
           "role": "user",
-          "text": "build cho tôi bộ pc 18 triệu có ram hãng kingston",
+          "text": "Tôi muốn build PC 28 củ chơi game và làm đồ họa với RAM hàng kingston",
           "image": null
         },
         {
           "role": "bot",
           "text": "### 💡 Gợi ý cấu hình đề xuất: AM4 / DDR4\n**Tổng giá tham khảo:** 10,239,000 ₫\n\n| Hạng mục | Sản phẩm | Đơn giá | Tình trạng kho |\n|---|---|---:|:---:|\n| CPU | [Bộ vi xử lý/ CPU AMD Ryzen 3 3100](/products/352) (#352) | 1,690,000 ₫ | 🟢 Còn 13 |\n| RAM | [Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2](/products/459) (#459) | 1,890,000 ₫ | 🟢 Còn 14 |\n| GPU | [VGA Gigabyte GeForce GTX 1650 OC 4G](/products/448) (#448) | 3,490,000 ₫ | 🟢 Còn 20 |\n| STORAGE | [Ổ cứng SSD AGI AI198R 256GB NVME GEN 3](/products/517) (#517) | 1,590,000 ₫ | 🟢 Còn 20 |\n| CASE | [Thùng máy/ Case MSI MAG FORCE M100A](/products/630) (#630) | 829,000 ₫ | 🟢 Còn 20 |\n| PSU | [PSU SilverStone ST50F-ES230 500W](/products/616) (#616) | 750,000 ₫ | 🟢 Còn 20 |\n\n**Ghi chú tương thích:**\n- Cấu hình tương thích tốt và đã được cân bằng theo công suất nguồn.\n\nBạn có muốn điều chỉnh thêm theo nhu cầu gaming, làm việc đồ họa hay dung lượng lưu trữ không ạ?"
-        },
-        {
-          "role": "user",
-          "text": "để chạy model 3d tốt nhất thì cần bộ pc như thế nào",
-          "image": null
-        },
-        {
-          "role": "bot",
-          "text": "**Lựa chọn hợp lý nhất: ASUS Dual GeForce RTX 4060 OC Edition 8GB GDDR6**\n\n### Vì sao đây là lựa chọn duy nhất đáng giá cho mô hình 3D\n\n| Tiêu chí | ASUS RTX 4060 | Các lựa chọn còn lại |\n|----------|---------------|----------------------|\n| **Hiệu năng đồ họa** | GPU RTX 4060 cung cấp kiến trúc Ada Lovell, 8 GB GDDR6, hỗ trợ DLSS 3 và Ray Tracing – các công nghệ hiện đại giúp viewport mượt mà, thời gian render giảm đáng kể trong các phần mềm 3D (Blender, 3ds Max, Maya, Unity, Unreal). | CPU Ryzen 5 7500F chỉ chịu trách nhiệm tính toán chung, không có iGPU; SSD, nguồn, case và tản nhiệt AIO không tạo ra sức mạnh đồ họa. |\n| **Giá / hiệu năng (P/P)** | Giá 8 290 000 VND cho một GPU tầm trung‑cao, điểm chuyên gia 8.7/10 – giá trị P/P tốt nhất trong danh sách khi xét đến tác động trực tiếp lên công việc 3D. | Các thành phần khác (CPU 4 290 000 VND, SSD 1 690 000 VND, PSU 1 290 000 VND, case 890 000 VND, AIO 1 390 000 VND) đều có điểm P/P thấp hơn hoặc không ảnh hưởng tới khả năng render/viewport. |\n| **Công nghệ hỗ trợ AI/ML** | DLSS 3 sử dụng AI để tăng khung hình mà không mất chất lượng, hữu ích khi làm việc với mô hình phức tạp hoặc khi preview trong thời gian thực. | Các thành phần khác không cung cấp công nghệ tăng tốc AI cho đồ họa. |\n| **Độ ổn định & tản nhiệt** | Thiết kế Dual‑fan, tản nhiệt hiệu quả, TDP ~115 W – dễ dàng duy trì nhiệt độ ổn định trong các tác vụ nặng. | CPU 65 W, SSD, PSU, case và AIO đều không ảnh hưởng tới “điểm nghẽn” đồ họa; nếu không có GPU mạnh, hệ thống sẽ bị giới hạn. |\n| **Tuổi thọ & khả năng nâng cấp** | Kiến trúc Ada Lovell sẽ được hỗ trợ driver trong ít nhất 5‑6 năm tới, bảo đảm tính tương thích với các phiên bản phần mềm 3D mới. | Các thành phần khác (SSD, PSU, case, AIO) có tuổi thọ tốt nhưng không quyết định khả năng xử lý đồ họa trong tương lai. |\n\n### Lời khuyên kỹ thuật khi tích hợp RTX 4060 vào hệ thống\n\n1. **Nguồn điện** – GPU tiêu thụ ~115 W, cộng với CPU (≈65 W) và các linh kiện khác, tổng tải dự kiến < 350 W. **Nguồn MSI MAG A650BN 650W 80 Plus Bronze** là đủ dư thừa, đáp ứng yêu cầu tối thiểu 550 W cho một hệ thống RTX 4060.  \n2. **Kích thước case** – Card có chiều dài khoảng 22 cm và yêu cầu 2 slot PCIe. **Vỏ Xigmatek Gaming X 3FX** hỗ trợ đầy đủ khe PCIe x16 và có 3 quạt ARGB giúp duy trì luồng không khí tốt cho GPU.  \n3. **Làm mát CPU** – Dù GPU là yếu tố quyết định, CPU vẫn cần được làm mát ổn định. **AIO Deepcool LE240 V2** (radiator 240 mm) phù hợp nếu case có vị trí mounting cho radiator phía trước hoặc trên.  \n4. **Lưu trữ** – **SSD WD GREEN 1TB SN350** cung cấp băng thông NVMe Gen3 đủ cho tải dữ liệu mô hình 3D, giảm thời gian tải và lưu file dự án.  \n5. **Lắp ráp** – Đảm bảo kết nối PCIe 4.0 x8/x16 (bo mạch chủ hỗ trợ) để khai thác băng thông tối đa của RTX 4060. Gắn cáp nguồn 8‑pin (hoặc 6+2‑pin) đúng cách, kiểm tra rằng các quạt case và AIO được kết nối tới header PWM/ARGB trên bo mạch.\n\n### Kết luận\n\nVới mục tiêu **chạy mô hình 3D tốt nhất**, GPU là yếu tố quyết định duy nhất ảnh hưởng trực tiếp tới tốc độ viewport, thời gian render và khả năng sử dụng các công nghệ tăng tốc AI. **ASUS Dual GeForce RTX 4060 OC Edition 8GB GDDR6** cung cấp hiệu năng đồ họa mạnh mẽ, công nghệ DLSS 3 hiện đại, giá hợp lý và độ ổn định cao, khiến nó trở thành **lựa chọn hợp lý nhất** trong danh sách hiện có. Hãy ghép nó với các linh kiện còn lại (CPU Ryzen 5 7500F, SSD 1 TB, PSU 650 W, case Xigmatek và tản nhiệt AIO) để có một workstation 3D cân bằng, bền bỉ và sẵn sàng cho các dự án đồ họa nặng."
-        },
-        {
-          "role": "user",
-          "text": "hiện nay việc làm phim AI đang rất hot hãy tư vân cho tôi 1 bộ pc và 1 laptop làm tốt các việc đấy",
-          "image": null
-        },
-        {
-          "role": "bot",
-          "text": "Dạ chào bạn, dựa trên nhu cầu của bạn với ngân sách khoảng **18,000,000 VNĐ**, đây là các mẫu **Laptop chính hãng sẵn hàng tại kho** được hệ thống đề xuất tối ưu nhất:\n\n\n---\n\n### 💻 Lựa chọn #1: Máy tính xách tay/ Laptop Acer Aspire Lite 15 AL15-49P-R6XX (AMD Ryzen™ 5 7430U) (Bạc)\n- 🏷️ **Mã SKU:** `260603319` | 📦 **Tình trạng:** `Còn hàng`\n- 💰 **Giá niêm yết:** **17,990,000 VNĐ**\n- ⭐ **Điểm chuyên gia:** `8.8/10`\n- ⚙️ **Cấu hình:**\n  + **CPU:** AMD Ryzen™ 5 7430U ( 2.0 GHz - 4.5 GHz / 16MB / 6 nhân, 12 luồng ), Non-EVO\n  + **Card đồ họa:** AMD Radeon™ Graphics\n  + **RAM:** 1 x 8GB DDR4 3200MHz ( 2 Khe cắm / Hỗ trợ tối đa 3\n  + **Ổ cứng:** 512GB SSD M.2 NVMe ( 1 x M.2 NVMe )\n  + **Màn hình:** 15.6\" ( 1920 x 1080 ) Full HD \n  + **Trọng lượng:** 1.45 kg\n- ✅ **Điểm nổi bật (Ưu điểm):** Cấu hình vi xử lý AMD Ryzen™ 5 7430U ( 2.0 GHz - 4.5 GHz / 16MB / 6 nhân, 12 luồng ), Non-EVO của Acer Aspire Lite 15 AL15-49P-R6XX (AMD Ryzen™ 5 7430U) (Bạc); RAM 1 x 8GB DDR4 3200MHz ( 2 Khe cắm / Hỗ trợ tối đa 32GB ); Ổ cứng 512GB SSD M.2 NVMe ( 1 x M.2 NVMe ); Card đồ họa AMD Radeon™ Graphics; Màn hình 15.6\" ( 1920 x 1080 ) Full HD 16:9 , IPS , 60Hz , không cảm ứng , 300 nits , 45% NTSC , Màn hình chống lóa sắc nét.\n- ⚠️ **Lưu ý kỹ thuật:** Lưu ý nhu cầu với Acer Aspire Lite 15 AL15-49P-R6XX (AMD Ryzen™ 5 7430U) (Bạc) (SKU 260603319): Lựa chọn cấu hình đúng dung lượng RAM 1 x 8GB DDR4 3200MHz ( 2 Khe cắm / Hỗ trợ tối đa 32GB ) và ổ cứng 512GB SSD M.2 NVMe ( 1 x M.2 NVMe ) theo nhu cầu công việc.\n\n---\n\n### 💻 Lựa chọn #2: Laptop Acer Aspire Lite 15 AL15-48P-R5MN (Ryzen 5 5625U)\n- 🏷️ **Mã SKU:** `260402862` | 📦 **Tình trạng:** `Còn hàng`\n- 💰 **Giá niêm yết:** **16,490,000 VNĐ**\n- ⭐ **Điểm chuyên gia:** `8.8/10`\n- ⚙️ **Cấu hình:**\n  + **CPU:** AMD Ryzen 5 5625U\n  + **Card đồ họa:** AMD Radeon\n  + **RAM:** 16GB LPDDR5X\n  + **Ổ cứng:** 512GB NVMe SSD\n  + **Màn hình:** 15.6\"\n  + **Trọng lượng:** 1.35 kg\n- ✅ **Điểm nổi bật (Ưu điểm):** Cấu hình vi xử lý AMD Ryzen 5 5625 của Acer Aspire Lite 15 AL15-48P-R5MN (AMD Ryzen 5 5625U) (Bạc); RAM 16GB LPDDR5X; Ổ cứng 512GB NVMe SSD; Card đồ họa Intel Graphics; Màn hình 15  sắc nét.\n- ⚠️ **Lưu ý kỹ thuật:** Lưu ý nhu cầu với Acer Aspire Lite 15 AL15-48P-R5MN (AMD Ryzen 5 5625U) (Bạc) (SKU 260402862): Lựa chọn cấu hình đúng dung lượng RAM 16GB LPDDR5X và ổ cứng 512GB NVMe SSD theo nhu cầu công việc.\n\n---\n\n### 💻 Lựa chọn #3: Laptop Acer Aspire Lite 14 AL14-45P-R7Z3 (AMD Ryzen 3 5400U)\n- 🏷️ **Mã SKU:** `260602427` | 📦 **Tình trạng:** `Còn hàng`\n- 💰 **Giá niêm yết:** **15,990,000 VNĐ**\n- ⭐ **Điểm chuyên gia:** `8.8/10`\n- ⚙️ **Cấu hình:**\n  + **CPU:** AMD Ryzen 3 5400U\n  + **Card đồ họa:** AMD Radeon\n  + **RAM:** 16GB LPDDR5X\n  + **Ổ cứng:** 512GB NVMe SSD\n  + **Màn hình:** 14\"\n  + **Trọng lượng:** 1.35 kg\n- ✅ **Điểm nổi bật (Ưu điểm):** Cấu hình vi xử lý AMD Ryzen 3 5400 của Acer Aspire Lite 14 AL14-45P-R7Z3 (AMD Ryzen 3 5400U) (Bạc); RAM 16GB LPDDR5X; Ổ cứng 512GB NVMe SSD; Card đồ họa Intel Graphics; Màn hình 14  sắc nét.\n- ⚠️ **Lưu ý kỹ thuật:** Lưu ý nhu cầu với Acer Aspire Lite 14 AL14-45P-R7Z3 (AMD Ryzen 3 5400U) (Bạc) (SKU 260602427): Lựa chọn cấu hình đúng dung lượng RAM 16GB LPDDR5X và ổ cứng 512GB NVMe SSD theo nhu cầu công việc.\n\n---\n\n#### 💡 Nhận xét từ Chuyên viên Tư vấn:\nChào bạn! Đối với việc làm phim AI, CPU mạnh và RAM đủ lớn là yếu tố then chốt, trong khi GPU tích hợp chỉ hỗ trợ nhẹ cho các mô hình AI cơ bản. Ba mẫu trên đều có SSD 512 GB nhanh, nhưng **Acer Aspire Lite 15 AL15‑48P‑R5MN** (Ryzen 5 5625U + RAM 16 GB LPDDR5X) cung cấp hiệu năng CPU cao hơn và bộ nhớ nhanh hơn so với Ryzen 5 7430U của mẫu đầu tiên, đồng thời vẫn nằm trong ngân sách 18 triệu. Vì vậy mình khuyên bạn nên chọn **Acer Aspire Lite 15 AL15‑48P‑R5MN** – đây là lựa chọn cân bằng nhất giữa sức mạnh xử lý và giá cả cho các công việc dựng video AI.\n\n---\n\n> 📌 **Chính sách hỗ trợ:** Toàn bộ máy được hưởng chính sách bảo hành chính hãng, bao test 1 đổi 1 trong 30 ngày và hỗ trợ trả góp 0% tại shop. Bạn cần so sánh sâu hơn hoặc xem thêm mẫu nào khác không ạ?"
-        },
-        {
-          "role": "user",
-          "text": "bộ pc tôi cần đâu",
-          "image": null
-        },
-        {
-          "role": "bot",
-          "text": "Dạ em chào bạn ạ! Rất vui được đồng hành cùng bạn xây dựng dàn PC ưng ý nhất.\n\nĐể em có thể tư vấn cấu hình chuẩn xác, vừa vặn với túi tiền và đáp ứng mượt mà nhu cầu của bạn (tránh lãng phí vào linh kiện không cần thiết), bạn chia sẻ thêm giúp em **3 thông tin đơn giản** sau nhé:\n\n1. 💰 **Mức ngân sách dự kiến của bạn khoảng bao nhiêu?**\n   *(Ví dụ: khoảng 10–12 triệu, 15 triệu, 20–25 triệu, hay trên 30 triệu... Bạn cứ ước lượng con số thoải mái nhất nhé)*\n\n2. 🎯 **Mục đích sử dụng chính của bạn là gì?**\n   - 💼 **Học tập / Văn phòng**: Word, Excel, mở nhiều tab trình duyệt, kế toán, học online...\n   - 🎮 **Chơi game**: Các tựa game bạn yêu thích như LMHT, FO4, Valorant, CS2, hay game AAA đồ họa nặng (Black Myth: Wukong, Cyberpunk 2077...)?\n   - 🎬 **Thiết kế đồ họa / Dựng phim / 3D**: Photoshop, Premiere, AutoCAD 2D, Blender, dựng hình 3D...\n   - 📱 **Giả lập / Ảo hóa**: Chạy nhiều tab giả lập Android (Nox/LDPlayer) hoặc máy ảo?\n   - 🧠 **AI / Học máy**: Huấn luyện mô hình, Stable Diffusion, LLM local?\n\n3. 🖥️ **Bạn đã có sẵn màn hình và phụ kiện (chuột, phím, tai nghe) chưa ạ?**\n   *(Ngân sách trên là dành trọn cho thùng máy PC hay cần chia ra mua thêm cả màn hình và phím chuột luôn?)*\n\n👉 Nếu bạn là người mới chưa rành công nghệ thì cũng đừng ngần ngại nhé, bạn cứ nhắn chia sẻ nhu cầu, em sẽ hỗ trợ và giải thích dễ hiểu từng chút một cho bạn!"
-        },
-        {
-          "role": "user",
-          "text": "cái mà tôi yêu cầu ở câu hỏi trước đó",
-          "image": null
-        },
-        {
-          "role": "bot",
-          "text": "Chào bạn!  \n\nBạn đã nhắc lại yêu cầu “**một bộ PC và một laptop để làm phim AI**”. Để giúp bạn nhanh chóng có được dàn máy phù hợp, mình sẽ đưa ra **gợi ý cấu hình chi tiết (các thành phần chính)** kèm theo lý do chọn, đồng thời đưa ra **đánh giá giá tham khảo** dựa trên thị trường Việt Nam hiện nay.  \n\n> **Lưu ý:** Giá chỉ mang tính tham khảo, có thể thay đổi tùy vào nhà bán lẻ, chương trình khuyến mãi và thời điểm mua. Nếu bạn muốn mình kiểm tra tồn kho thực tế hoặc đề xuất mẫu cụ thể có sẵn tại kho, chỉ cần cho mình biết ngân sách cụ thể (ví dụ: 25 triệu, 30 triệu…) và bạn đã có sẵn màn hình/phụ kiện hay chưa.  \n\n---\n\n## 1️⃣ PC “Studio AI – Dựng phim, Stable Diffusion, Render video 4K”\n\n| Thành phần | Gợi ý mẫu | Tại sao lại chọn | Giá tham khảo (VNĐ) |\n|------------|----------|------------------|----------------------|\n| **CPU** | **AMD Ryzen 9 7950X** (16 nhân / 32 luồng, boost lên 5.7 GHz) | Số lượng nhân và luồng cao giúp rút ngắn thời gian render, training mô hình AI. Kiến trúc Zen 4 tiêu thụ năng lượng hợp lý, hỗ trợ DDR5 6000 MHz. | ~13 triệu |\n| **GPU** | **NVIDIA RTX 4090 24 GB** (hoặc RTX 4080 16 GB nếu muốn giảm chi phí) | GPU là “trái tim” của AI video – Tensor Cores, RT Cores và VRAM lớn giúp Stable Diffusion, RunwayML, DaVinci Resolve, Adobe After Effects chạy mượt mà. RTX 4090 hiện là giải pháp mạnh nhất cho AI hiện tại. | RTX 4090: ~45 triệu (đắt nhất) – RTX 4080: ~30 triệu |\n| **Mainboard** | **ASUS ROG Strix X670E‑E Gaming WiFi** | Socket AM5, hỗ trợ PCIe 5.0 cho GPU, DDR5 6000+ MHz, VRM mạnh đủ cho overclock nhẹ, Wi‑Fi 6E tích hợp. | ~7 triệu |\n| **RAM** | **32 GB (2×16 GB) DDR5‑6000 MHz CL36** (Corsair Vengeance hoặc G.Skill Trident Z) | Đối với AI và render video, 32 GB là mức “an toàn” để tránh bottleneck bộ nhớ. DDR5 mang lại băng thông cao hơn DDR4. | ~5 triệu |\n| **Lưu trữ (SSD)** | **1 TB NVMe PCIe 4.0** (Samsung 980 Pro hoặc WD Black SN850) | Tốc độ đọc/ghi > 7000 MB/s, giảm thời gian load dự án, cache nhanh cho phần mềm AI. | ~3 triệu |\n| **Case** | **Fractal Design Meshify 2 (trắng)** | Luồng không khí tốt, không gian rộng cho GPU lớn, hỗ trợ tản nhiệt AIO. | ~2 triệu |\n| **Tản nhiệt CPU** | **AIO 360 mm (Corsair iCUE H150i Elite)** | Đảm bảo nhiệt độ ổn định khi CPU chạy ở mức cao, tiếng ồn thấp. | ~3 triệu |\n| **Nguồn (PSU)** | **850 W 80+ Gold** (Seasonic Focus GX‑850) | Đủ công suất cho RTX 4090 + CPU, hiệu suất cao, độ ổn định tốt. | ~3 triệu |\n| **Hệ điều hành** | **Windows 11 Pro** | Hỗ trợ đầy đủ driver GPU và các phần mềm AI mới nhất. | ~3 triệu |\n\n**Tổng cộng (khoảng):**  \n- **Với RTX 4090:** ~ 95 triệu VNĐ  \n- **Với RTX 4080:** ~ 70 triệu VNĐ  \n\n> **Nếu ngân sách của bạn dưới 70 triệu**, có thể cân nhắc **CPU Ryzen 7 7700X + RTX 4070 Ti** – vẫn đủ sức cho hầu hết công việc AI video, giá tổng khoảng **55 triệu**.\n\n---\n\n## 2️⃣ Laptop “Di động AI – Dựng phim, Stable Diffusion, Edit video trên đường”\n\n| Thành phần | Gợi ý mẫu | Lý do chọn | Giá tham khảo (VNĐ) |\n|------------|----------|------------|----------------------|\n| **Model** | **ASUS ROG Zephyrus G14 (2024) – AMD Ryzen 9 7945HX + NVIDIA RTX 4070 8 GB** | CPU Zen 4 + GPU RTX 40‑series, cân bằng tốt giữa hiệu năng AI và độ di động. Màn hình 14\" 1440p 120 Hz, trọng lượng < 1.6 kg. | ~38 triệu |\n| **Model thay thế** | **MSI Creator Z16 – Intel Core i9‑13970H + RTX 4080 8 GB** | CPU i9‑H series mạnh, GPU RTX 4080 cho AI nhanh, màn hình 16\" 4K 120 Hz, màu sắc chuẩn AdobeRGB 100 %. | ~45 triệu |\n| **Model giá hợp lý** | **Lenovo Legion 5 Pro – AMD Ryzen 7 7840HS + RTX 4060 8 GB** | Giá rẻ hơn, vẫn đủ cho Stable Diffusion và Premiere Pro ở độ phân giải 1080p‑1440p. Màn hình 16\" QHD 165 Hz. | ~30 triệu |\n\n**Điểm cần lưu ý khi chọn laptop cho AI video:**\n\n1. **GPU** – ưu tiên RTX 40‑series (4070/4080) vì có Tensor Cores hỗ trợ các mô hình AI nhanh hơn gấp 2‑3 lần so với RTX 30‑series.  \n2. **CPU** – Ryzen 9 7xxxHX hoặc Intel i9‑13xxxH đều có đủ nhân/luồng để xử lý render đa luồng.  \n3. **RAM** – ít nhất **16 GB**, nếu có thể **32 GB** (có thể nâng cấp sau).  \n4. **Lưu trữ** – SSD NVMe ≥ 1 TB để chứa dự án video lớn và cache AI.  \n5. **Màn hình** – độ phân giải QHD (2560×1440) hoặc 4K nếu bạn thường làm việc trên màu sắc chính xác; tần số làm mới ≥ 120 Hz giúp xem preview mượt mà.  \n\n---\n\n## 3️⃣ Gợi ý “bước tiếp theo” cho bạn\n\n| Bạn đã có sẵn? | Nếu **có** (màn hình, bàn phím, chuột) | Nếu **chưa** | Gợi ý nhanh |\n|----------------|----------------------------------------|--------------|-------------|\n| **Màn hình** | Chỉ tính chi phí cho thùng máy/laptop. | Thêm **monitor 27\" IPS 1440p 165 Hz** (~5 triệu) hoặc **4K 27\"** (~9 triệu) để tận dụng GPU. | - |\n| **Bàn phím/Chuột** | Không tính thêm. | **Bàn phím cơ TKL + chuột gaming** (~2 triệu). | - |\n| **Nguồn điện** | Đảm bảo ổ cắm đủ công suất (≥ 10 A) cho PC. | Nếu chưa có, mua **UPS 1500 VA** (~3 triệu) để bảo vệ máy khi làm việc lâu. | - |\n\n---\n\n## 4️⃣ Kết luận nhanh\n\n- **PC**: Đầu tư mạnh vào **GPU** (RTX 4090/4080) và **CPU** đa nhân (Ryzen 9 7950X) sẽ mang lại hiệu năng AI video tốt nhất. Tổng chi phí khoảng **70‑95 triệu** tùy vào mức GPU bạn chọn.  \n- **Laptop**: **ASUS ROG Zephyrus G14** (RTX 4070) hoặc **MSI Creator Z16** (RTX 4080) là lựa chọn “đỉnh” cho công việc di động, giá từ **38‑45 triệu**.  \n\nNếu ngân sách của bạn có giới hạn, mình có thể **điều chỉnh** thành phần (ví dụ: dùng RTX 4070 Ti thay RTX 4090, hoặc Ryzen 7 7700X thay Ryzen 9 7950X) để giảm chi phí mà vẫn giữ được hiệu năng đủ cho AI video.  \n\n**Bạn có muốn mình kiểm tra giá thực tế, tồn kho và đề xuất mẫu cụ thể có sẵn tại kho không?**  \nVui lòng cho mình biết:\n\n1. **Ngân sách tối đa** (cả PC và laptop riêng biệt hoặc tổng cộng).  \n2. **Bạn đã có màn hình/phụ kiện** chưa?  \n3. **Ưu tiên nào hơn"
-        },
-        {
-          "role": "user",
-          "text": "đưa sản phầm có giá 10000 vnd vào giỏ hàng",
-          "image": null
-        },
-        {
-          "role": "bot",
-          "text": "Chào bạn! 🙏  \n\nHiện tại mình không thể thao tác “đưa sản phẩm vào giỏ hàng” trực tiếp cho bạn được, nhưng mình rất sẵn lòng gợi ý những mặt hàng có mức giá khoảng **10 000 VNĐ** (hoặc gần nhất) và hướng dẫn cách bạn tự thêm chúng vào giỏ trên các website bán hàng mà bạn đang dùng.\n\n### Một vài gợi ý sản phẩm ~10 000 VNĐ\n\n| Loại hàng | Gợi ý mẫu (giá tham khảo) | Lý do nên cân nhắc |\n|-----------|--------------------------|--------------------|\n| **Cable/đầu cáp HDMI 1.5 m** | Cáp HDMI 1.4, chất liệu PVC – khoảng **9 000 – 12 000 VNĐ** | Dễ dàng kết nối màn hình, TV, projector. |\n| **Cable USB‑C to USB‑A** | Cáp chuyển đổi USB‑C sang USB‑A, 1 m – **8 000 – 11 000 VNĐ** | Hữu ích cho việc kết nối ổ cứng di động, chuột, bàn phím. |\n| **Bộ keo dán tản nhiệt (Thermal Paste)** | Thương hiệu Arctic MX‑4 2 g – **10 000 VNĐ** | Dùng để lắp lại CPU/GPU, giúp tản nhiệt tốt hơn. |\n| **Bộ kẹp dây (Cable Management Clips)** | Gói 10‑15 chiếc – **7 000 – 12 000 VNĐ** | Giúp sắp xếp dây trong case gọn gàng, cải thiện luồng không khí. |\n| **Bộ vệ sinh màn hình (Cleaning Kit)** | Khử bám bụi, dung dịch lau – **9 000 VNĐ** | Giữ màn hình luôn sạch sẽ, không ảnh hưởng tới chất lượng hình ảnh. |\n| **USB‑type A to Micro‑USB cable** | Dây sạc/đồng bộ 1 m – **8 000 VNĐ** | Dùng cho các thiết bị cũ như điện thoại, máy ảnh. |\n\n> **Lưu ý:** Giá trên chỉ là mức tham khảo dựa trên thị trường Việt Nam (tại các cửa hàng online như Tiki, Shopee, Lazada, hoặc các siêu thị điện máy). Khi bạn vào trang web mua sắm, hãy nhập từ khóa (ví dụ “cable HDMI 1.5m”) và lọc giá ≤ 12 000 VNĐ để tìm được sản phẩm phù hợp nhất.\n\n### Cách tự thêm vào giỏ hàng (bước nhanh)\n\n1. **Mở trang web mua sắm** mà bạn thường dùng (Shopee, Tiki, Lazada, …).  \n2. **Tìm kiếm** bằng từ khóa trong bảng trên (ví dụ: “cable HDMI 1.5m”).  \n3. **Lọc giá**: ở phần bộ lọc, chọn “Giá ≤ 15 000 VNĐ” để thu hẹp kết quả.  \n4. **Chọn sản phẩm** có đánh giá tốt (≥ 4 sao) và giá phù hợp.  \n5. Nhấn **“Thêm vào giỏ hàng”** (hoặc “Add to Cart”).  \n6. Lặp lại cho các mặt hàng khác nếu cần.\n\nNếu bạn có **cửa hàng hoặc nền tảng cụ thể** mà muốn mình kiểm tra (ví dụ: “Shopee shop ABC”), hoặc muốn **so sánh một vài mẫu cụ thể**, hãy cho mình biết thêm chi tiết. Mình sẽ cung cấp link sản phẩm, đánh giá nhanh và hướng dẫn chi tiết hơn.\n\nChúc bạn mua sắm thuận lợi! 🚀  \n\n—  \n*Nếu bạn cần tư vấn về các linh kiện PC/Laptop mạnh hơn (CPU, GPU, RAM…) hoặc muốn lên một cấu hình phù hợp với ngân sách, cứ thoải mái chia sẻ nhé, mình sẽ hỗ trợ chi tiết.*"
         }
       ],
-      "created_at": "2026-11-28T19:55:47.361435",
-      "updated_at": "2026-11-28T21:50:26.621993"
+      "created_at": "2026-11-29T10:31:18.315953",
+      "updated_at": "2026-11-29T10:33:45.477553"
+    },
+    {
+      "id": "session_1795924124297_sz2wa",
+      "user_id": 39,
+      "title": "Tôi muốn build PC 25 triệu",
+      "messages": [
+        {
+          "role": "bot",
+          "text": "Xin chào! Tôi là trợ lý AI của TechShop 👋\nBạn cần tư vấn laptop, ráp cấu hình PC hay phụ kiện (chuột, phím, tai nghe, màn hình...) nào?"
+        },
+        {
+          "role": "user",
+          "text": "Tôi muốn build PC 25 triệu",
+          "image": null
+        },
+        {
+          "role": "bot",
+          "text": "### 💡 Gợi ý cấu hình đề xuất: AM4 / DDR4\n**Tổng giá tham khảo:** 10,239,000 ₫\n\n| Hạng mục | Sản phẩm | Đơn giá | Tình trạng kho |\n|---|---|---:|:---:|\n| CPU | [Bộ vi xử lý/ CPU AMD Ryzen 3 3100](/products/352) (#352) | 1,690,000 ₫ | 🟢 Còn 13 |\n| RAM | [Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2](/products/459) (#459) | 1,890,000 ₫ | 🟢 Còn 14 |\n| GPU | [VGA Gigabyte GeForce GTX 1650 OC 4G](/products/448) (#448) | 3,490,000 ₫ | 🟢 Còn 20 |\n| STORAGE | [Ổ cứng SSD AGI AI198R 256GB NVME GEN 3](/products/517) (#517) | 1,590,000 ₫ | 🟢 Còn 20 |\n| CASE | [Thùng máy/ Case MSI MAG FORCE M100A](/products/630) (#630) | 829,000 ₫ | 🟢 Còn 20 |\n| PSU | [PSU SilverStone ST50F-ES230 500W](/products/616) (#616) | 750,000 ₫ | 🟢 Còn 20 |\n\n**Ghi chú tương thích:**\n- Cấu hình tương thích tốt và đã được cân bằng theo công suất nguồn.\n\nBạn có muốn điều chỉnh thêm theo nhu cầu gaming, làm việc đồ họa hay dung lượng lưu trữ không ạ?"
+        }
+      ],
+      "created_at": "2026-11-29T10:48:55.359982",
+      "updated_at": "2026-11-29T10:49:58.820126"
+    },
+    {
+      "id": "session_1795924417911_2g2hh",
+      "user_id": 39,
+      "title": "Build PC gaming 20 triệu",
+      "messages": [
+        {
+          "role": "bot",
+          "text": "Xin chào! Tôi là trợ lý AI của TechShop 👋\nBạn cần tư vấn laptop, ráp cấu hình PC hay phụ kiện (chuột, phím, tai nghe, màn hình...) nào?"
+        },
+        {
+          "role": "user",
+          "text": "Build PC gaming 20 triệu",
+          "image": null
+        },
+        {
+          "role": "bot",
+          "text": "Dạ chào bạn, dựa trên mức ngân sách và yêu cầu tác vụ của bạn, chuyên gia hệ thống đã tính toán và xây dựng phương án cấu hình PC tối ưu nhất có sẵn tại cửa hàng:\n\n# 🖥️ TƯ VẤN CẤU HÌNH PC — GAMING 1080P FULL HD\n\n---\n\n## 🏆 CẤU HÌNH KHUYÊN DÙNG — Hiệu Năng Tối Đa (Performance-Focused)\n**Tổng chi phí ước tính:** **19,997,000 VND** *(Trong phạm vi trần ngân sách 20,000,000 VND)*\n\n| STT | Linh kiện | Tên sản phẩm chính xác | Đơn giá (VND) | Tình trạng |\n| :---: | :--- | :--- | :---: | :---: |\n| 1 | 🔲 **CPU** | CPU AMD Ryzen 5 5500 | 2,649,000 VND | ✅ Chính hãng |\n| 2 | 🔌 **Mainboard** | Gigabyte A520M K V2 DDR4 | 1,490,000 VND | ✅ Chính hãng |\n| 3 | 💾 **RAM** | 2 x Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2 | 3,780,000 VND | ✅ Chính hãng |\n| 4 | 🎮 **GPU** | ASUS Dual GeForce RTX 4060 OC Edition 8GB GDDR6 | 8,290,000 VND | ✅ Chính hãng |\n| 5 | 💽 **Storage** | Ổ cứng gắn trong/ SSD WD GREEN 1TB SN350 NVMe M.2-2280 PCIe Gen3x4 | 1,690,000 VND | ✅ Chính hãng |\n| 6 | ⚡ **PSU** | Nguồn máy tính Mik C650B 650W 80 Plus Bronze | 950,000 VND | ✅ Chính hãng |\n| 7 | 🖥️ **Case** | Thùng máy/ Case MSI MAG FORCE M100A | 829,000 VND | ✅ Chính hãng |\n| 8 | ❄️ **Cooler** | Tản nhiệt khí Jonsbo CR-1000E Đen | 319,000 VND | ✅ Chính hãng |\n| 💰 | **TỔNG CỘNG** | **8 linh kiện hoàn chỉnh (8 bộ phận)** | **19,997,000 VND** | ✅ Đạt chuẩn ngân sách |\n\n### 📝 NHẬN XÉT KỸ THUẬT & TỐI ƯU HÓA TÁC VỤ\nCấu hình 8 món này đã được thiết kế để tối ưu hiệu năng 1080p Full HD trong ngân sách 20 triệu đồng, đồng thời giữ cho hệ thống ổn định và bền bỉ. CPU AMD Ryzen 5 5500, với 6 nhân 12 luồng và tần số boost lên tới 4,2 GHz, cung cấp sức mạnh xử lý đủ mạnh cho các trò chơi hiện đại mà không cần phải đầu tư vào dòng CPU cao cấp hơn. GPU ASUS Dual GeForce RTX 4060 OC Edition 8 GB GDDR6 là lựa chọn lý tưởng cho độ phân giải này, mang lại tỉ lệ khung hình cao và hỗ trợ ray‑tracing nhẹ, đồng thời tiêu thụ năng lượng hợp lý (khoảng 160 W), giúp giảm tải cho nguồn.\n\nViệc chọn Mainboard Gigabyte A520M K V2 DDR4 – một bo mạch phổ thông nhưng đủ tính năng cần thiết (PCIe 4.0, hỗ trợ DDR4 3200 MHz, 2 khe M.2) – giúp tiết kiệm chi phí mà vẫn không làm giảm hiệu năng. Đối với bộ nhớ, 2 x 16 GB DDR4 3200 MHz Apacer RGB cung cấp dung lượng đủ lớn cho đa nhiệm và game nặng, đồng thời tính thẩm mỹ cao mà không ảnh hưởng đến giá trị thực tế. SSD WD GREEN 1 TB NVMe Gen3x4 mang tốc độ đọc/ghi nhanh, giảm thời gian khởi động và tải dữ liệu, giúp trải nghiệm mượt mà hơn.\n\nNguồn 650 W 80 Plus Bronze Mik C650B đủ công suất an toàn cho toàn bộ hệ thống, đồng thời chi phí thấp hơn các cấp độ Gold/Platinum mà vẫn đảm bảo độ ổn định. Thùng máy MSI MAG FORCE M100A cung cấp không gian đủ rộng cho tản nhiệt khí Jonsbo CR‑1000E, giúp duy trì nhiệt độ CPU trong giới hạn an toàn mà không cần tản nhiệt quá mạnh, tránh lãng phí chi phí. Tản nhiệt khí này đủ mạnh để giữ nhiệt CPU ổn định ngay cả khi chạy game nặng, đồng thời giá thành hợp lý.\n\nNhư vậy, cấu hình này thực sự cân bằng giữa hiệu năng, giá thành và độ bền. Việc ưu tiên đầu tư vào CPU, GPU và RAM, trong khi chọn các linh kiện phụ trợ (bo mạch, nguồn, case, tản nhiệt) ở mức trung bình, là một chiến lược thông minh: giảm chi phí không cần thiết nhưng vẫn đảm bảo hệ thống hoạt động trơn tru, đáp ứng hoàn hảo yêu cầu gaming 1080p Full HD trong ngân sách 20 triệu đồng.\n\n\n**Tình trạng tương thích:** ✅ Tương thích hoàn toàn (Passed Graph Rules)\n\n---\n\n## ⚡ PHÂN TÍCH AN TOÀN ĐIỆN NĂNG & TRÁNH NGHẼN\n- **Công suất nguồn thực tế:** **650W** (P_Chuan chuẩn chống sốc điện tải đỉnh: `550W`, khuyến nghị chuẩn ATX 3.0 / PCIe 5.0).\n- **Mức Headroom an toàn:** **72%** (Tổng tải CPU + GPU ước tính: `180W`, an toàn trước Transient Spikes).\n- **Khả năng đáp ứng tác vụ:** Hệ thống triệt tiêu hoàn toàn nghẽn cổ chai cho **Gaming 1080p Full HD**, cân đối xung nhịp đơn nhân/đa nhân và không lo tràn VRAM.\n- **Đánh giá chuyên sâu theo tác vụ:**\n  + **Vận hành & Ổn định:** Tối ưu hóa hiệu năng vi xử lý kết hợp SSD NVMe tốc độ cao, khởi động và phản hồi ứng dụng tức thì.\n  + **Nhiệt độ & Độ ồn:** Hệ thống vận hành ở ngưỡng nhiệt mát mẻ, tiết kiệm điện năng và êm ái 24/7.\n\n---\n\n## 📊 TẠI SAO CẤU HÌNH NÀY PHÙ HỢP NHẤT?\n\n- **Thành phần trọng tâm:** GPU & CPU\n- **Nguyên tắc phân bổ:** Ở 1080p Full HD, sự cân bằng giữa CPU và GPU quan trọng nhất, xung nhịp đơn nhân CPU cao giúp FPS ổn định.\n\n---\n\n## 💰 PHÂN BỔ NGÂN SÁCH & LỢI ÍCH CẬN BIÊN\n\n### 💡 HIỆU QUẢ SỬ DỤNG NGÂN SÁCH:\nNgân sách được phân bổ tiệm cận 100% trần ngân sách cho phép (20,000,000 VND) để tối đa hóa hiệu năng GPU, xung nhịp CPU và dung lượng RAM/SSD theo đúng yêu cầu tác vụ của bạn.\n\n## ⚡ ĐIỂ"
+        }
+      ],
+      "created_at": "2026-11-29T10:53:42.969904",
+      "updated_at": "2026-11-29T11:01:25.857483"
+    },
+    {
+      "id": "session_1795924852302_0gq7y",
+      "user_id": 39,
+      "title": "build pc 25 triệu chơi game",
+      "messages": [
+        {
+          "role": "bot",
+          "text": "Xin chào! Tôi là trợ lý AI của TechShop 👋\nBạn cần tư vấn laptop, ráp cấu hình PC hay phụ kiện (chuột, phím, tai nghe, màn hình...) nào?"
+        },
+        {
+          "role": "user",
+          "text": "build pc 25 triệu chơi game",
+          "image": null
+        },
+        {
+          "role": "bot",
+          "text": "Dạ chào bạn, dựa trên mức ngân sách và yêu cầu tác vụ của bạn, chuyên gia hệ thống đã tính toán và xây dựng phương án cấu hình PC tối ưu nhất có sẵn tại cửa hàng:\n\n# 🖥️ TƯ VẤN CẤU HÌNH PC — GAMING 1080P FULL HD\n\n---\n\n## 🏆 CẤU HÌNH KHUYÊN DÙNG — Hiệu Năng Tối Đa (Performance-Focused)\n**Tổng chi phí ước tính:** **24,859,000 VND** *(Trong phạm vi trần ngân sách 25,000,000 VND)*\n\n| STT | Linh kiện | Tên sản phẩm chính xác | Đơn giá (VND) | Tình trạng |\n| :---: | :--- | :--- | :---: | :---: |\n| 1 | 🔲 **CPU** | CPU AMD Ryzen 5 7500F MPK | 4,290,000 VND | ✅ Chính hãng |\n| 2 | 🔌 **Mainboard** | ASRock B650M HDV/M.2 DDR5 | 3,290,000 VND | ✅ Chính hãng |\n| 3 | 💾 **RAM** | Bộ nhớ/ Ram Corsair DDR5, 5200MHz 32GB DIMM, Vengeance LPX Black Heatspreader, C40, 1.25V | 3,790,000 VND | ✅ Chính hãng |\n| 4 | 🎮 **GPU** | ASUS Dual GeForce RTX 4060 OC Edition 8GB GDDR6 | 8,290,000 VND | ✅ Chính hãng |\n| 5 | 💽 **Storage** | Ổ cứng gắn trong/ SSD WD GREEN 1TB SN350 NVMe M.2-2280 PCIe Gen3x4 | 1,690,000 VND | ✅ Chính hãng |\n| 6 | ⚡ **PSU** | Nguồn máy tính MSI MAG A650BN 650W 80 Plus Bronze | 1,290,000 VND | ✅ Chính hãng |\n| 7 | 🖥️ **Case** | Thùng máy/ Case MSI MAG FORCE M100A | 829,000 VND | ✅ Chính hãng |\n| 8 | ❄️ **Cooler** | Tản nhiệt nước AIO Deepcool LE240 V2 | 1,390,000 VND | ✅ Chính hãng |\n| 💰 | **TỔNG CỘNG** | **8 linh kiện hoàn chỉnh (8 bộ phận)** | **24,859,000 VND** | ✅ Đạt chuẩn ngân sách |\n\n### 📝 NHẬN XÉT KỸ THUẬT & TỐI ƯU HÓA TÁC VỤ\nCấu hình 8 món này được thiết kế đặc biệt để đáp ứng nhu cầu chơi game 1080p Full HD với hiệu năng cao và độ bền lâu dài. CPU AMD Ryzen 5 7500F MPK, với 6 nhân 12 luồng và tốc độ boost lên tới 4.5 GHz, cung cấp sức mạnh đủ để xử lý các tác vụ đa nhiệm và game hiện đại mà không cần GPU tích hợp. GPU ASUS Dual GeForce RTX 4060 OC Edition 8 GB GDDR6 là lựa chọn tối ưu cho độ phân giải 1080p, mang lại tỉ lệ khung hình mượt mà trong các tựa game AAA và hỗ trợ ray‑tracing nhẹ. Bảng mạch ASRock B650M HDV/M.2 DDR5 hỗ trợ DDR5, PCIe 4.0 và có đủ khe M.2, giúp mở rộng linh hoạt trong tương lai. Bộ nhớ 32 GB DDR5 5200 MHz Vengeance LPX không chỉ đáp ứng nhu cầu gaming mà còn hỗ trợ đa nhiệm, streaming và các ứng dụng nặng mà không gặp hiện tượng nghẽn kẽ. SSD WD GREEN 1 TB SN350 NVMe Gen3x4 cung cấp tốc độ đọc/ghi nhanh, giảm thời gian khởi động và tải dữ liệu, trong khi nguồn MSI MAG A650BN 650 W 80 Plus Bronze đủ công suất ổn định cho toàn bộ hệ thống và mang lại hiệu suất năng lượng hợp lý. Thùng máy MSI MAG FORCE M100A kết hợp thiết kế thông thoáng, hỗ trợ tản nhiệt tốt, cùng với tản nhiệt nước AIO Deepcool LE240 V2 giữ nhiệt độ CPU luôn trong giới hạn an toàn, kéo dài tuổi thọ linh kiện.\n\nViệc lựa chọn một bo mạch phổ thông và nguồn 80 Plus Bronze là quyết định chiến lược giúp tối ưu hoá ngân sách: chi phí ít hơn cho PSU và motherboard cho phép đầu tư mạnh vào CPU, GPU và RAM – những thành phần quyết định hiệu năng gaming. Điều này không làm giảm chất lượng, ngược lại, nó giúp hệ thống đạt được tỉ lệ giá/hiệu suất (P/P) vượt trội, đồng thời vẫn đảm bảo độ bền và ổn định khi vận hành liên tục. Nhờ sự cân bằng giữa các linh kiện, cấu hình này không chỉ đáp ứng mà còn vượt qua yêu cầu của người dùng, mang lại trải nghiệm chơi game mượt mà, đa nhiệm hiệu quả và độ bền cao trong thời gian dài.\n\n\n**Tình trạng tương thích:** ✅ Tương thích hoàn toàn (Passed Graph Rules)\n\n---\n\n## ⚡ PHÂN TÍCH AN TOÀN ĐIỆN NĂNG & TRÁNH NGHẼN\n- **Công suất nguồn thực tế:** **650W** (P_Chuan chuẩn chống sốc điện tải đỉnh: `550W`, khuyến nghị chuẩn ATX 3.0 / PCIe 5.0).\n- **Mức Headroom an toàn:** **72%** (Tổng tải CPU + GPU ước tính: `180W`, an toàn trước Transient Spikes).\n- **Khả năng đáp ứng tác vụ:** Hệ thống triệt tiêu hoàn toàn nghẽn cổ chai cho **Gaming 1080p Full HD**, cân đối xung nhịp đơn nhân/đa nhân và không lo tràn VRAM.\n- **Đánh giá chuyên sâu theo tác vụ:**\n  + **Vận hành"
+        }
+      ],
+      "created_at": "2026-11-29T11:01:27.704633",
+      "updated_at": "2026-11-29T11:03:12.923549"
+    },
+    {
+      "id": "session_1795924968437_3h6hq",
+      "user_id": 39,
+      "title": "So sánh card rtx 3060 và 3050",
+      "messages": [
+        {
+          "role": "bot",
+          "text": "Xin chào! Tôi là trợ lý AI của TechShop 👋\nBạn cần tư vấn laptop, ráp cấu hình PC hay phụ kiện (chuột, phím, tai nghe, màn hình...) nào?"
+        },
+        {
+          "role": "user",
+          "text": "So sánh card rtx 3060 và 3050",
+          "image": null
+        },
+        {
+          "role": "bot",
+          "text": "Dạ chào bạn, dưới đây là bảng so sánh trực diện các thông số kỹ thuật và hiệu năng giữa **Gigabyte GeForce RTX 3060 WINDFORCE OC 12G vs ASUS TUF Gaming GeForce RTX 3050 V2 OC 8GB**:\n\n### ⚖️ BẢNG SO SÁNH TRỰC DIỆN THÔNG SỐ VÀ HIỆU NĂNG CHI TIẾT\n\n| Tiêu chí so sánh | **Gigabyte GeForce RTX 3060 WINDFORCE OC 12G** | **ASUS TUF Gaming GeForce RTX 3050 V2 OC 8GB** |\n| :--- | :--- | :--- |\n| **Phân loại** | `Product` | `Product` |\n| **Giá bán tham chiếu** | **7,190,000 VND** | **5,990,000 VND** |\n| **Điểm chuyên gia** | `8.6/10` | `8.3/10` |\n| **Dung lượng VRAM** | 12 GB GDDR6 | 8 GB GDDR6 |\n| **Công suất TDP** | 170W | 130W |\n\n#### 🔍 Phân tích chi tiết từng lựa chọn:\n- **Gigabyte GeForce RTX 3060 WINDFORCE OC 12G:**\n  + **Ưu điểm:** VRAM 12GB dồi dào; Hỗ trợ NVIDIA DLSS & NVENC Stream; Độ bền ổn định.\n  + **Nhược điểm:** Không hỗ trợ DLSS 3 Frame Generation của Ada Lovelace.\n\n- **ASUS TUF Gaming GeForce RTX 3050 V2 OC 8GB:**\n  + **Ưu điểm:** VRAM 8GB dồi dào; Hỗ trợ NVIDIA DLSS & NVENC Stream; Độ bền ổn định.\n  + **Nhược điểm:** Không hỗ trợ DLSS 3 Frame Generation của Ada Lovelace.\n\n#### 💡 Lời khuyên lựa chọn & Đánh giá (Verdict):\n- 🏆 **Lựa chọn hiệu năng cao nhất:** **Gigabyte GeForce RTX 3060 WINDFORCE OC 12G** là lựa chọn số 1 về hiệu năng tổng thể và công nghệ mới.\n\n> 💡 *Gợi ý:* Bạn có thể nhắn tiếp: *'chọn cho mình 1 cái hợp lý nhất'* để mình phân tích sâu và chốt phương án mua tối ưu nhất nhé!"
+        }
+      ],
+      "created_at": "2026-11-29T11:07:50.018205",
+      "updated_at": "2026-11-29T11:12:47.591998"
+    },
+    {
+      "id": "session_1796044170781_taax2",
+      "user_id": 1,
+      "title": "Tôi muốn tìm sản phẩm hung shop có không",
+      "messages": [
+        {
+          "role": "bot",
+          "text": "Xin chào! Tôi là trợ lý AI của TechShop 👋\nBạn cần tư vấn laptop, ráp cấu hình PC hay phụ kiện (chuột, phím, tai nghe, màn hình...) nào?"
+        },
+        {
+          "role": "user",
+          "text": "Tôi muốn tìm sản phẩm hung shop có không",
+          "image": null
+        },
+        {
+          "role": "bot",
+          "text": "Dạ chào bạn, dưới đây là bảng thông số kỹ thuật chi tiết và đánh giá chuyên môn cho các linh kiện bạn yêu cầu (**hung**, **hungne**):\n\n\n---\n\n### 📋 THÔNG TIN CHI TIẾT LINH KIỆN #1: hung\n\n#### ⚙️ Thông số kỹ thuật chính:\n- **Loại linh kiện:** `Product`\n- **Mã sản phẩm (SKU):** `LP`\n- **Tình trạng:** 🟢 **Còn hàng** *(Sẵn kho 11 sản phẩm)*\n- **Giá niêm yết tham chiếu:** **10,000 VND**\n- **Điểm chuyên gia (Expert Score):** `8.5/10`\n\n#### 🌟 Đánh giá tổng quan:\nSản phẩm hung chính hãng sẵn hàng tại kho TechShop, đáp ứng tốt nhu cầu công việc và học tập.\n\n#### ✅ Ưu điểm:\n- Thiết kế bền đẹp, bảo hành chính hãng, hiệu năng ổn định trong tầm giá 10,000 VND.\n\n#### ⚠️ Nhược điểm & Lưu ý:\n- Vui lòng chọn cấu hình RAM và ổ cứng phù hợp với khối lượng công việc lâu dài.\n\n🔗 **Liên kết thao tác nhanh:**\n- 👉 [**Xem chi tiết & Đặt mua sản phẩm**](/products/LP)\n- 🛒 [**Đi đến Giỏ hàng & Trang Đặt hàng**](/cart)\n\n---\n\n### 📋 THÔNG TIN CHI TIẾT LINH KIỆN #2: hungne\n\n#### ⚙️ Thông số kỹ thuật chính:\n- **Loại linh kiện:** `Product`\n- **Mã sản phẩm (SKU):** `LT01`\n- **Tình trạng:** 🟢 **Còn hàng** *(Sẵn kho 11 sản phẩm)*\n- **Giá niêm yết tham chiếu:** **10,000 VND**\n- **Điểm chuyên gia (Expert Score):** `8.5/10`\n\n#### 🌟 Đánh giá tổng quan:\nSản phẩm hungne chính hãng sẵn hàng tại kho TechShop, đáp ứng tốt nhu cầu công việc và học tập.\n\n#### ✅ Ưu điểm:\n- Thiết kế bền đẹp, bảo hành chính hãng, hiệu năng ổn định trong tầm giá 10,000 VND.\n\n#### ⚠️ Nhược điểm & Lưu ý:\n- Vui lòng chọn cấu hình RAM và ổ cứng phù hợp với khối lượng công việc lâu dài.\n\n🔗 **Liên kết thao tác nhanh:**\n- 👉 [**Xem chi tiết & Đặt mua sản phẩm**](/products/LT01)\n- 🛒 [**Đi đến Giỏ hàng & Trang Đặt hàng**](/cart)\n\n---\n\n> 💡 **Gợi ý tiếp theo:** Bạn có thể nhắn tiếp:\n> - *'So sánh các linh kiện trên'* để xem bảng so sánh đối đầu trực diện.\n> - Hoặc hỏi kiểm tra tương thích (ví dụ: *'CPU và Mainboard ở trên có lắp vừa nhau không?'*)."
+        }
+      ],
+      "created_at": "2026-11-30T20:09:31.284388",
+      "updated_at": "2026-11-30T20:39:23.340171"
+    },
+    {
+      "id": "session_1796047325427_ueony",
+      "user_id": 1,
+      "title": "tư vấn cho tôi bộ PC 30 triệu chơi game và lives",
+      "messages": [
+        {
+          "role": "bot",
+          "text": "Xin chào! Tôi là trợ lý AI của TechShop 👋\nBạn cần tư vấn laptop, ráp cấu hình PC hay phụ kiện (chuột, phím, tai nghe, màn hình...) nào?"
+        },
+        {
+          "role": "user",
+          "text": "tư vấn cho tôi bộ PC 30 triệu chơi game và livestream",
+          "image": null
+        },
+        {
+          "role": "bot",
+          "text": "Dạ chào bạn, dựa trên mức ngân sách và yêu cầu tác vụ của bạn, chuyên gia hệ thống đã tính toán và xây dựng phương án cấu hình PC tối ưu nhất có sẵn tại cửa hàng:\n\n# 🖥️ TƯ VẤN CẤU HÌNH PC — GAMING 1080P FULL HD\n\n---\n\n## 🏆 CẤU HÌNH KHUYÊN DÙNG — Hiệu Năng Tối Đa (Performance-Focused)\n**Tổng chi phí ước tính:** **29,808,000 VND** *(Trong phạm vi trần ngân sách 30,000,000 VND)*\n\n| STT | Linh kiện | Tên sản phẩm chính xác | Đơn giá (VND) | Tình trạng |\n| :---: | :--- | :--- | :---: | :---: |\n| 1 | 🔲 **CPU** | CPU Intel Core I5-13500 | 7,290,000 VND | ✅ Chính hãng |\n| 2 | 🔌 **Mainboard** | ASRock B760M Pro RS DDR4 | 3,190,000 VND | ✅ Chính hãng |\n| 3 | 💾 **RAM** | 2 x Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2 | 3,780,000 VND | ✅ Chính hãng |\n| 4 | 🎮 **GPU** | MSI GeForce RTX 4060 Ti VENTUS 2X BLACK 8G OC | 10,990,000 VND | ✅ Chính hãng |\n| 5 | 💽 **Storage** | Ổ cứng gắn trong/ SSD WD GREEN 1TB SN350 NVMe M.2-2280 PCIe Gen3x4 | 1,690,000 VND | ✅ Chính hãng |\n| 6 | ⚡ **PSU** | Nguồn máy tính Cooler Master MWE Bronze 750W V2 80 Plus Bronze | 1,690,000 VND | ✅ Chính hãng |\n| 7 | 🖥️ **Case** | Thùng máy/ Case MSI MAG FORCE M100A | 829,000 VND | ✅ Chính hãng |\n| 8 | ❄️ **Cooler** | Tản Nhiệt Khí CPU ID-Cooling SE-214-XT ARGB | 349,000 VND | ✅ Chính hãng |\n| 💰 | **TỔNG CỘNG** | **8 linh kiện hoàn chỉnh (8 bộ phận)** | **29,808,000 VND** | ✅ Đạt chuẩn ngân sách |\n\n### 📝 NHẬN XÉT KỸ THUẬT & TỐI ƯU HÓA TÁC VỤ\nCấu hình 8 món này đã được thiết kế với mục tiêu tối ưu hiệu năng 1080p Full HD trong ngân sách 30 triệu đồng, đồng thời giữ cho hệ thống cân bằng và bền bỉ. CPU Intel Core i5‑13500, với 14 nhân (6 nhân hiệu năng + 8 nhân hiệu suất) và tốc độ tối đa 4,5 GHz, cung cấp đủ công suất xử lý cho các trò chơi hiện đại mà không cần phải đầu tư vào dòng CPU cao cấp hơn. GPU MSI GeForce RTX 4060 Ti VENTUS 2X 8 GB OC mang lại trải nghiệm mượt mà ở 1080p với khả năng ray‑tracing nhẹ và hỗ trợ DLSS 3, giúp giảm tải CPU khi cần. Việc chọn card mạch ASRock B760M Pro RS DDR4 cho phép sử dụng bộ nhớ DDR4 3200 MHz, phù hợp với CPU và GPU, đồng thời giảm chi phí so với các phiên bản DDR5 mà vẫn đáp ứng đủ băng thông cho gaming. \n\nRAM 2 × 16 GB Apacer DDR4 3200 MHz (tổng 32 GB) không chỉ đảm bảo đa nhiệm mượt mà mà còn cung cấp dung lượng đủ cho các trò chơi nặng và các ứng dụng sáng tạo. SSD WD GREEN 1 TB NVMe Gen3x4 cung cấp tốc độ khởi động nhanh và thời gian tải game ngắn, trong khi vẫn giữ chi phí dưới mức trung bình. Nguồn Cooler Master MWE Bronze 750 W 80 Plus Bronze cung cấp đủ công suất an toàn cho GPU và CPU, đồng thời tiết kiệm chi phí so với các nguồn cấp 80 Plus Gold, cho phép chuyển ngân sách sang CPU/GPU/RAM mà không ảnh hưởng đến độ ổn định. Thùng MSI MAG FORCE M100A có không gian đủ rộng cho lưới gió và hỗ trợ cài đặt tản nhiệt khí ID‑Cooling SE‑214‑XT ARGB, giúp duy trì nhiệt độ thấp mà không cần tản nhiệt quá mạnh, phù hợp với mức tiêu thụ năng lượng của bộ phận. \n\nTóm lại, cấu hình này kết hợp các linh kiện có hiệu năng cao nhưng giá thành hợp lý, tạo ra một hệ thống cân bằng hoàn hảo cho gaming 1080p trong ngân sách 30 triệu đồng. Việc lựa chọn card mạch và nguồn cấp ở mức “cơ bản” nhưng vẫn đáp ứng đủ tiêu chuẩn giúp tối ưu hoá chi phí, đồng thời không làm giảm hiệu năng tổng thể. Nhờ vậy, người dùng sẽ được trải nghiệm đồ họa sắc nét, tốc độ khung hình ổn định và độ bền cao trong thời gian dài.\n\n\n**Tình trạng tương thích:** ✅ Tương thích hoàn toàn (Passed Graph Rules)\n\n---\n\n## ⚡ PHÂN TÍCH AN TOÀN ĐIỆN NĂNG & TRÁNH NGHẼN\n- **Công suất nguồn thực tế:** **750W** (P_Chuan chuẩn chống sốc điện tải đỉnh: `550W`, khuyến nghị chuẩn ATX 3.0 / PCIe 5.0).\n- **Mức Headroom an toàn:** **70%** (Tổng tải CPU + GPU ước tính: `225W`, an toàn trước Transient Spikes).\n- **Khả năng đáp ứng tác vụ:** Hệ thống triệt tiêu hoàn toàn nghẽn cổ chai cho **Gaming 1080p Full HD**, cân đối xung nhịp đơn nhân/đa nhân và không lo tràn VRAM.\n- **Đánh giá chuyên sâu theo tác vụ:**\n  + **Vận hành & Ổn định:** Tối ưu hóa hiệu năng vi xử lý kết hợp SSD NVMe tốc độ cao, khởi động và phản hồi ứng dụng tức thì.\n  + **Nhiệt độ & Độ ồn:** Hệ thống vận hành ở ngưỡng nhiệt mát mẻ, tiết kiệm điện năng và êm ái 24/7.\n\n---\n\n## 📊 TẠI SAO CẤU HÌNH NÀY PHÙ HỢP NHẤT?\n\n- **Thành phần trọng tâm:** GPU & CPU\n- **Nguyên tắc phân bổ:** Ở 1080p Full HD, sự cân bằng giữa CPU và GPU quan trọng nhất, xung nhịp đơn nhân CPU cao giúp FPS ổn định.\n\n---\n\n## 💰 PHÂN BỔ NGÂN SÁCH & LỢI ÍCH CẬN BIÊN\n\n### 💡 HIỆU QUẢ SỬ DỤNG NGÂN SÁCH:\nNgân sách được phân bổ tiệm cận 100% trần ngân sách cho phép (30,000,000 VND) để tối đa hóa hiệu năng GPU, xung nhịp CPU và dung lượng RAM/SSD theo đúng yêu cầu tác vụ của bạn.\n\n## ⚡ ĐIỂM MẠNH & ƯU ĐIỂM NỔI BẬT\n\n- **CPU Intel Core I5-13500**: P/P tuyệt vời; 14C/20T; Boost 4.8GHz; iGPU UHD 770.\n- **MSI GeForce RTX 4060 Ti VENTUS 2X BLACK 8G OC**: DLSS 3 Frame Gen; TDP ~115W; Vận hành mát; Giá dễ tiếp cận.\n- **ASRock B760M Pro RS DDR4**: B760 LGA1700, DDR4, ATX, VRM tốt.\n- **Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2**: 16GB DDR4 3200MHz; Tản nhôm giải nhiệt; Tương thích rộng; Giá hợp lý.\n- **SSD WD GREEN 1TB SN350 NVMe M.2-2280 PCIe Gen3x4**: 1TB WD Green SN350; Gen3 NVMe; Giá rẻ nhất.\n\n## 📌 LƯU Ý KỸ THUẬT & ĐẶC TÍNH VẬN HÀNH (HARDWARE NOTES)\n*Dưới đây là các đặc tính kỹ thuật cần lưu ý để bạn nắm rõ khi vận hành cấu hình này:*\n\n- **CPU Intel Core I5-13500**: Nên dùng tản khí riêng.\n- **MSI GeForce RTX 4060 Ti VENTUS 2X BLACK 8G OC**: Khuyên dùng PCIe 4.0 x8/x16.\n- **ASRock B760M Pro RS DDR4**: Bắt buộc CPU LGA1700 + DDR4.\n- **Thùng máy/ Case MSI MAG FORCE M100A**: Kiểm tra chiều dài PSU và VGA trước khi lắp.\n- **Tản Nhiệt Khí CPU ID-Cooling SE-214-XT ARGB**: Chiều cao lớn, kiểm tra clearance RAM.\n\n---\n\n## 💡 ĐỊNH HƯỚNG NÂNG CẤP VÀ TÙY BIẾN VỀ SAU\n- **Khả năng nâng cấp RAM:** Bo mạch chủ và nền tảng hỗ trợ mở rộng thêm dung lượng RAM khi khối lượng công việc tăng cao.\n- **Khả năng nâng cấp GPU & Nguồn:** Hệ thống nguồn (PSU) và luồng gió vỏ case đã được tính toán công suất an toàn, sẵn sàng cho các đợt nâng cấp card đồ họa mạnh mẽ hơn trong tương lai.\n- **Khả năng mở rộng lưu trữ:** Máy có sẵn các khe cắm M.2 PCIe NVMe và cổng SATA, dễ dàng gắn thêm ổ SSD/HDD chứa dữ liệu khi cần.\n"
+        }
+      ],
+      "created_at": "2026-11-30T21:02:06.081400",
+      "updated_at": "2026-11-30T21:39:55.936557"
+    },
+    {
+      "id": "session_1796049621420_k624k",
+      "user_id": 1,
+      "title": "Tư vấn cho tôi thùng máy 20 củ để lập trình",
+      "messages": [
+        {
+          "role": "bot",
+          "text": "Xin chào! Tôi là trợ lý AI của TechShop 👋\nBạn cần tư vấn laptop, ráp cấu hình PC hay phụ kiện (chuột, phím, tai nghe, màn hình...) nào?"
+        },
+        {
+          "role": "user",
+          "text": "Tư vấn cho tôi thùng máy 20 củ để lập trình",
+          "image": null
+        },
+        {
+          "role": "bot",
+          "text": "Dạ chào bạn, dựa trên mức ngân sách và yêu cầu tác vụ của bạn, chuyên gia hệ thống đã tính toán và xây dựng phương án cấu hình PC tối ưu nhất có sẵn tại cửa hàng:\n\n# 🖥️ TƯ VẤN CẤU HÌNH PC — VĂN PHÒNG / KẾ TOÁN / LẬP TRÌNH / HỌC TẬP\n\n---\n\n## 🏆 CẤU HÌNH KHUYÊN DÙNG — Tối Ưu Chi Phí (Value-Focused)\n**Tổng chi phí ước tính:** **18,330,000 VND** *(Tiết kiệm **1,670,000 VND** so với trần ngân sách 20,000,000 VND)*\n\n| STT | Linh kiện | Tên sản phẩm chính xác | Đơn giá (VND) | Tình trạng |\n| :---: | :--- | :--- | :---: | :---: |\n| 1 | 🔲 **CPU** | CPU Intel Core i5-14600K | 7,990,000 VND | ✅ Chính hãng |\n| 2 | 🔌 **Mainboard** | ASRock B760M Pro RS DDR4 | 3,190,000 VND | ✅ Chính hãng |\n| 3 | 💾 **RAM** | Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2 | 1,890,000 VND | ✅ Chính hãng |\n| 4 | 🎮 **GPU** | Đồ họa tích hợp (iGPU) | 0 VND | ✅ Tích hợp CPU |\n| 5 | 💽 **Storage** | Ổ cứng gắn trong/ SSD WD GREEN 1TB SN350 NVMe M.2-2280 PCIe Gen3x4 | 1,690,000 VND | ✅ Chính hãng |\n| 6 | ⚡ **PSU** | Nguồn máy tính MSI MAG A650BN 650W 80 Plus Bronze | 1,290,000 VND | ✅ Chính hãng |\n| 7 | 🖥️ **Case** | Case Xigmatek Gaming X 3FX | 890,000 VND | ✅ Chính hãng |\n| 8 | ❄️ **Cooler** | Tản nhiệt nước AIO Deepcool LE240 V2 | 1,390,000 VND | ✅ Chính hãng |\n| 💰 | **TỔNG CỘNG** | **8 linh kiện hoàn chỉnh (8 bộ phận)** | **18,330,000 VND** | ✅ Đạt chuẩn ngân sách |\n\n### 📝 NHẬN XÉT KỸ THUẬT & TỐI ƯU HÓA TÁC VỤ\nCấu hình 8 món đã được tích hợp chính xác theo đúng linh kiện và thương hiệu mà khách hàng mong muốn: CPU Intel Core i5‑14600K, bo mạch ASRock B760M Pro RS DDR4, bộ nhớ Apacer DDR4 16 GB 3200 MHz OC NOX RGB, ổ SSD WD GREEN 1 TB SN350 NVMe Gen3x4, nguồn MSI MAG A650BN 650 W 80 Plus Bronze, case Xigmatek Gaming X 3FX, và tản nhiệt nước AIO Deepcool LE240 V2. Với bộ xử lý 14 nhân, 20 luồng, tốc độ cơ bản 3.7 GHz và boost lên tới 5.4 GHz, i5‑14600K cung cấp sức mạnh đủ lớn cho các ứng dụng văn phòng, lập trình đa luồng và các tác vụ tính toán nhẹ mà không gây nghẽn. Bo mạch B760M Pro RS, mặc dù thuộc dòng phổ thông, vẫn hỗ trợ đầy đủ các tính năng cần thiết (PCIe 4.0 cho SSD, khe mở rộng RAM DDR4, cổng USB 3.2, M.2 NVMe) và giúp tiết kiệm chi phí, cho phép phân bổ ngân sách lớn hơn cho CPU và GPU (nếu cần). Bộ nhớ 16 GB DDR4 3200 MHz đủ rộng cho đa nhiệm, chạy các IDE, trình duyệt, bảng tính cùng lúc mà không gặp trễ. SSD NVMe Gen3x4 với tốc độ đọc/ghi nhanh giúp khởi động hệ điều hành, tải ứng dụng và lưu trữ dữ liệu nhanh chóng, giảm thời gian chờ trong công việc lập trình và xử lý tài liệu. Nguồn MSI 650 W 80 Plus Bronze cung cấp đủ công suất ổn định cho toàn bộ hệ thống, đồng thời tiết kiệm chi phí so với các cấp độ Gold/Platinum mà vẫn đảm bảo độ bền và an toàn điện. Case Xigmatek Gaming X 3FX có không gian lưu thông khí tốt, hỗ trợ tản nhiệt AIO Deepcool LE240 V2, giúp CPU luôn ở nhiệt độ thấp, tăng tuổi thọ và hiệu suất ổn định.  \n\nTổng thể, sự kết hợp này mang lại hiệu năng/giá thành (P/P) vượt trội: CPU mạnh, bộ nhớ đủ, SSD nhanh, nguồn an toàn và case tản nhiệt hiệu quả. Việc chọn bo mạch phổ thông và nguồn Bronze là một trade‑off thông minh, vì chúng không làm giảm đáng kể hiệu năng trong các tác vụ văn phòng, lập trình hay học tập, trong khi giúp dồn ngân sách vào các linh kiện quan trọng hơn như CPU và GPU. Cấu hình hoàn toàn đáp ứng trơn tru mọi nhu cầu của người dùng trong phạm vi ngân sách 20 000 000 VND, đồng thời cung cấp độ bền cao và khả năng mở rộng trong tương lai.\n\n\n**Tình trạng tương thích:** ✅ Tương thích hoàn toàn (Passed Graph Rules)\n\n---\n\n## ⚡ PHÂN TÍCH AN TOÀN ĐIỆN NĂNG & TRÁNH NGHẼN\n- **Công suất nguồn thực tế:** **650W** (P_Chuan chuẩn chống sốc điện tải đỉnh: `550W`, khuyến nghị chuẩn ATX 3.0 / PCIe 5.0).\n- **Mức Headroom an toàn:** **80%** (Tổng tải CPU + GPU ước tính: `125W`, an toàn trước Transient Spikes).\n- **Khả năng đáp ứng tác vụ:** Hệ thống triệt tiêu hoàn toàn nghẽn cổ chai cho **Văn phòng / Kế toán / Lập trình / Học tập**, cân đối xung nhịp đơn nhân/đa nhân và không lo tràn VRAM.\n- **Đánh giá chuyên sâu theo tác vụ:**\n  + **Vận hành & Ổn định:** Tối ưu hóa hiệu năng vi xử lý kết hợp SSD NVMe tốc độ cao, khởi động và phản hồi ứng dụng tức thì.\n  + **Nhiệt độ & Độ ồn:** Hệ thống vận hành ở ngưỡng nhiệt mát mẻ, tiết kiệm điện năng và êm ái 24/7.\n\n---\n\n## 📊 TẠI SAO CẤU HÌNH NÀY PHÙ HỢP NHẤT?\n\n- **Thành phần trọng tâm:** CPU (Single-core) & SSD NVMe\n- **Nguyên tắc phân bổ:** Tác vụ văn phòng ưu tiên CPU tích hợp iGPU, SSD NVMe tốc độ cao và RAM đủ dùng mà không cần card rời.\n\n---\n\n## 💰 PHÂN BỔ NGÂN SÁCH & LỢI ÍCH CẬN BIÊN\n\n### 💡 HIỆU QUẢ TẬN DỤNG NGÂN SÁCH & KHOẢN TIẾT KIỆM (1,670,000 VND):\nCấu hình đã được tối ưu hóa đạt hiệu suất rất cao trong kho hàng TechShop mà vẫn tiết kiệm được **1,670,000 VND** cho bạn.\nKhoản tiết kiệm này đạt được nhờ việc lựa chọn các mã linh kiện chính hãng có tỷ số P/P (Hiệu năng / Giá thành) vượt trội, không hao phí tiền vào các linh kiện màu mè mà vẫn giữ trọn vẹn sức mạnh xử lý.\n\n## ⚡ ĐIỂM MẠNH & ƯU ĐIỂM NỔI BẬT\n\n- **CPU Intel Core i5-14600K**: 14C/20T; Boost 5.3GHz; Unlocked OC; iGPU UHD 770; P/P tuyệt vời.\n- **ASRock B760M Pro RS DDR4**: B760 LGA1700, DDR4, ATX, VRM tốt.\n- **Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2**: 16GB DDR4 3200MHz; Tản nhôm giải nhiệt; Tương thích rộng; Giá hợp lý.\n- **SSD WD GREEN 1TB SN350 NVMe M.2-2280 PCIe Gen3x4**: 1TB WD Green SN350; Gen3 NVMe; Giá rẻ nhất.\n- **Nguồn máy tính MSI MAG A650BN 650W 80 Plus Bronze**: 650W 80+ Bronze MSI; Mạch bảo vệ; Quạt 120mm.\n\n## 📌 LƯU Ý KỸ THUẬT & ĐẶC TÍNH VẬN HÀNH (HARDWARE NOTES)\n*Dưới đây là các đặc tính kỹ thuật cần lưu ý để bạn nắm rõ khi vận hành cấu hình này:*\n\n- **CPU Intel Core i5-14600K**: TDP 125W Unlocked, cần Z790 và AIO 240mm+.\n- **ASRock B760M Pro RS DDR4**: Bắt buộc CPU LGA1700 + DDR4.\n- **Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2**: Khuyên dùng cắm cặp Dual-Channel để nhân đôi băng thông.\n- **Case Xigmatek Gaming X 3FX**: Cần hub ARGB hoặc mainboard có header ARGB.\n- **Tản nhiệt nước AIO Deepcool LE240 V2**: Đo khoang Radiator case trước khi mua.\n\n---\n\n## 💡 ĐỊNH HƯỚNG NÂNG CẤP VÀ TÙY BIẾN VỀ SAU\n- **Khả năng nâng cấp RAM:** Bo mạch chủ và nền tảng hỗ trợ mở rộng thêm dung lượng RAM khi khối lượng công việc tăng cao.\n- **Khả năng nâng cấp GPU & Nguồn:** Hệ thống nguồn (PSU) và luồng gió vỏ case đã được tính toán công suất an toàn, sẵn sàng cho các đợt nâng cấp card đồ họa mạnh mẽ hơn trong tương lai.\n- **Khả năng mở rộng lưu trữ:** Máy có sẵn các khe cắm M.2 PCIe NVMe và cổng SATA, dễ dàng gắn thêm ổ SSD/HDD chứa dữ liệu khi cần.\n- **Tùy chọn tận dụng ngân sách dôi dư (1,670,000 VND):** Nếu bạn muốn đầu tư tối đa trong tầm giá 20,000,000 VND, khoản tiền tiết kiệm này có thể dùng để nâng cấp bo mạch chủ lên dòng cao hơn (nhiều cổng kết nối và khe M.2 hơn) hoặc nâng cấp dung lượng SSD lên 2TB!\n"
+        }
+      ],
+      "created_at": "2026-11-30T21:40:21.940823",
+      "updated_at": "2026-11-30T22:02:49.735946"
+    },
+    {
+      "id": "session_1796049756990_d3za7",
+      "user_id": 1,
+      "title": "tư vấn cho tôi bộ máy 30 triệu để chiến game",
+      "messages": [
+        {
+          "role": "bot",
+          "text": "Xin chào! Tôi là trợ lý AI của TechShop 👋\nBạn cần tư vấn laptop, ráp cấu hình PC hay phụ kiện (chuột, phím, tai nghe, màn hình...) nào?"
+        },
+        {
+          "role": "user",
+          "text": "tư vấn cho tôi bộ máy 30 triệu để chiến game",
+          "image": null
+        },
+        {
+          "role": "bot",
+          "text": "**Bộ máy 30 triệu VND – “Chiến game” đỉnh cao**  \n(≈ $650 – $700 USD)\n\n---\n\n## 1️⃣ Lộ trình 3 bước nhanh gọn\n\n| Bước | Nội dung | Lưu ý |\n|------|----------|-------|\n| **1** | Xác định mục tiêu: Full‑HD 60–120 FPS, 1440p 30–60 FPS, hay 4K 30 FPS? | 30 triệu VND → 1440p 30–60 FPS là mục tiêu thực tế. |\n| **2** | Chọn **CPU + GPU** (≈ 55–65 % ngân sách). | Đặt GPU lên 50 % để “đánh trúng” FPS. |\n| **3** | Hoàn thiện linh kiện còn lại (mạch chủ, RAM, SSD, PSU, case, tản nhiệt). | Đảm bảo tương thích, đủ công suất, và có “đệm” cho nâng cấp. |\n\n---\n\n## 2️⃣ Cấu hình gợi ý (tổng chi phí ≈ 30 triệu VND)\n\n> **Lưu ý**: Giá có thể dao động tùy vào khuyến mãi, tỉ giá, và thị trường. Dưới đây là mức giá tham khảo tại các cửa hàng lớn (Tiki, Lazada, Điện Máy Xanh, Nhóm PC) vào tháng 11/2026.\n\n| Linh kiện | Mô tả | Giá tham khảo | Tại sao chọn? |\n|-----------|-------|---------------|---------------|\n| **CPU** | **Intel Core i5‑13400F** | 4 500 000 đ | 6 nhân 12 luồng, TDP 65 W, giá rẻ, đủ sức “đánh” 1440p. |\n| **GPU** | **NVIDIA RTX 3060 Ti** (hoặc RTX 4060 Ti nếu có giá hợp lý) | 9 500 000 đ | 8–10 GB VRAM, 1440p 60 FPS, tương thích với CPU. |\n| **Motherboard** | **ASUS TUF B660-PLUS WIFI D4** | 2 200 000 đ | Hỗ trợ DDR4, Wi‑Fi, đủ khe mở rộng, giá hợp lý. |\n| **RAM** | **Corsair Vengeance LPX 16GB (2×8GB) DDR4‑3200** | 1 200 000 đ | Dual‑channel, 16 GB đủ cho game hiện nay. |\n| **Storage** | **Samsung 970 EVO Plus 1TB NVMe** | 1 800 000 đ | SSD nhanh, dung lượng 1 TB cho OS + 3–4 game. |\n| **PSU** | **Corsair CX650M 650W 80+ Bronze** | 1 200 000 đ | Dung lượng đủ, có 80+ Bronze, bán bán. |\n| **Case** | **Deepcool MATREXX 500** | 800 000 đ | Hỗ trợ airflow tốt, giá rẻ, không gian cho GPU. |\n| **Cooling** | **Stock cooler (CPU đi kèm)** | 0 đ | CPU 13400F có cooler đi kèm, đủ cho mức tiêu thụ. |\n| **Tổng** | | **≈ 30 000 000 đ** | | \n\n> **Tổng cộng**: 30 000 000 đ (khoảng 650 USD).  \n> **Đánh giá**: Cấu hình này có thể chạy **LOL, CS:GO, Valorant** ở 1440p 120 FPS, **FIFA 24, Forza Horizon 5** 1440p 60–80 FPS, và **Cyberpunk 2077, Elden Ring** 1080p 60–80 FPS.  \n\n---\n\n## 3️⃣ Các tùy chọn thay thế (nếu muốn “điểm cao hơn” hoặc “giảm chi phí”)\n\n| Tùy chọn | CPU | GPU | Giá (đ) | Lợi ích |\n|----------|-----|-----|---------|---------|\n| **Tăng GPU** | i5‑13400F | **RTX 4060 Ti** | 10 500 000 đ | 1440p 90–110 FPS, tương lai hơn. |\n| **Giảm CPU** | **AMD Ryzen 5 7600** | RTX 3060 Ti | 4 200 000 đ | Tương đương, giá CPU thấp hơn. |\n| **Tăng RAM** | i5‑13400F | RTX 3060 Ti | 1 800 000 đ | 32 GB RAM, “đệm” cho các ứng dụng nặng. |\n| **SSD 2TB** | i5‑13400F | RTX 3060 Ti | 3 200 000 đ | Dung lượng lớn hơn, không lo hết chỗ. |\n\n> **Tip**: Nếu GPU RTX 3060 Ti đang “đắt” vì nhu cầu cao, hãy xem xét mua **GPU RTX 4060 Ti** (điểm cao hơn, giá hơi cao hơn nhưng vẫn trong ngân sách). Nếu muốn tiết kiệm, có thể chọn **RTX 3060** (điểm thấp hơn 10–15 %) nhưng vẫn đủ cho 1080p 120 FPS.\n\n---\n\n## 4️⃣ Điểm cần lưu ý khi mua\n\n1. **Tương thích**  \n   - Kiểm tra socket (LGA1700 cho i5‑13400F).  \n   - Kiểm tra khe PCI‑e (đảm bảo GPU có đủ slot).  \n   - Kiểm tra khe M.2 (đảm bảo SSD NVMe hỗ trợ).  \n\n2. **Nguồn điện**  \n   - 650 W đủ cho cấu hình này, nhưng nếu lên GPU cao hơn (RTX 4060 Ti), nên nâng lên 750 W.  \n   - Chọn PSU có chứng nhận 80+ Bronze hoặc tốt hơn.  \n\n3. **Case & airflow**  \n   - Chọn case có ít nhất 2–3 quạt 120 mm.  \n   - Kiểm tra chiều cao GPU (độ dài) và chiều cao CPU cooler (độ cao).  \n\n4. **Tản nhiệt**  \n   - CPU 13400F có cooler đi kèm, đủ cho mức tiêu thụ.  \n   - Nếu muốn “đánh trúng” 120 FPS, có thể nâng lên quạt 120 mm hoặc 140 mm.  \n\n5. **Bảo hành & dịch vụ**  \n   - Mua tại cửa hàng có bảo hành chính hãng (Tiki, Lazada, Điện Máy Xanh).  \n   - Kiểm tra thời gian bảo hành, chính sách đổi trả.  \n\n6. **Khuyến mãi**  \n   - Theo dõi các chương trình “Flash Sale”, “Black Friday”, “Cyber Monday” để có giá tốt hơn.  \n   - Đặt “đặt trước” GPU nếu có chương trình “đặt trước” với giá ưu đãi.  \n\n---\n\n## 5️⃣ Kết luận\n\n- **30 triệu VND** là mức đủ để sở hữu một PC “chiến game” 1440p, có thể “đánh trúng” FPS cao trong các tựa game phổ biến.  \n- **CPU i5‑13400F + RTX 3060 Ti** là “cặp đôi” cân bằng, tiết kiệm chi phí, và dễ dàng nâng cấp sau này (thêm RAM, SSD, hoặc GPU).  \n- Nếu bạn muốn “điểm cao hơn” (1440p 90–110 FPS), hãy cân nhắc GPU RTX 4060 Ti hoặc nâng CPU lên Ryzen 5 7600X.  \n- Đừng quên kiểm tra **tương thích** và **bảo hành** trước khi mua.  \n\nNếu bạn cần thêm chi tiết về từng linh kiện, hoặc muốn so sánh giá tại các cửa hàng cụ thể, cứ cho mình biết – mình sẽ cập nhật thông tin mới nhất ngay! 🚀"
+        },
+        {
+          "role": "user",
+          "text": "Tôi muốn build PC 30 triệu để chiến game",
+          "image": null
+        },
+        {
+          "role": "bot",
+          "text": "Dạ chào bạn, dựa trên mức ngân sách và yêu cầu tác vụ của bạn, chuyên gia hệ thống đã tính toán và xây dựng phương án cấu hình PC tối ưu nhất có sẵn tại cửa hàng:\n\n# 🖥️ TƯ VẤN CẤU HÌNH PC — GAMING 1080P FULL HD\n\n---\n\n## 🏆 CẤU HÌNH KHUYÊN DÙNG — Hiệu Năng Tối Đa (Performance-Focused)\n**Tổng chi phí ước tính:** **29,869,000 VND** *(Trong phạm vi trần ngân sách 30,000,000 VND)*\n\n| STT | Linh kiện | Tên sản phẩm chính xác | Đơn giá (VND) | Tình trạng |\n| :---: | :--- | :--- | :---: | :---: |\n| 1 | 🔲 **CPU** | CPU Intel Core i5-13400F | 5,090,000 VND | ✅ Chính hãng |\n| 2 | 🔌 **Mainboard** | Gigabyte B760M AORUS ELITE AX DDR4 | 4,390,000 VND | ✅ Chính hãng |\n| 3 | 💾 **RAM** | 2 x Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2 | 3,780,000 VND | ✅ Chính hãng |\n| 4 | 🎮 **GPU** | Sapphire PULSE AMD Radeon RX 7700 XT 12GB | 11,990,000 VND | ✅ Chính hãng |\n| 5 | 💽 **Storage** | Ổ cứng gắn trong/ SSD WD GREEN 1TB SN350 NVMe M.2-2280 PCIe Gen3x4 | 1,690,000 VND | ✅ Chính hãng |\n| 6 | ⚡ **PSU** | Nguồn máy tính Cooler Master MWE Bronze 750W V2 80 Plus Bronze | 1,690,000 VND | ✅ Chính hãng |\n| 7 | 🖥️ **Case** | Case Xigmatek Gaming X 3FX | 890,000 VND | ✅ Chính hãng |\n| 8 | ❄️ **Cooler** | Tản Nhiệt Khí CPU ID-Cooling SE-214-XT ARGB | 349,000 VND | ✅ Chính hãng |\n| 💰 | **TỔNG CỘNG** | **8 linh kiện hoàn chỉnh (8 bộ phận)** | **29,869,000 VND** | ✅ Đạt chuẩn ngân sách |\n\n### 📝 NHẬN XÉT KỸ THUẬT & TỐI ƯU HÓA TÁC VỤ\nCấu hình 8 món này kết hợp một cách tinh tế các linh kiện chủ chốt để mang lại hiệu năng 1080p Full HD tối ưu trong ngân sách 30 000 000 VND. CPU Intel Core i5‑13400F với 6 nhân 12 luồng và tốc độ boost lên tới 4,6 GHz cung cấp sức mạnh xử lý đủ cho các trò chơi hiện đại, trong khi GPU Sapphire PULSE AMD Radeon RX 7700 XT 12 GB, với bộ nhớ GDDR6 12 GB, đảm bảo khung hình 60–120 fps ở độ phân giải 1080p và thậm chí có thể duy trì 1440p ở mức độ chi tiết trung bình. Bộ RAM 32 GB DDR4 3200 MHz (2 × 16 GB) không chỉ đáp ứng nhu cầu đa nhiệm hiện nay mà còn mang lại sự linh hoạt khi nâng cấp trong tương lai. SSD WD GREEN 1 TB NVMe Gen3x4 cho tốc độ đọc/ghi nhanh, giảm thời gian tải và cải thiện trải nghiệm chơi game. Motherboard Gigabyte B760M AORUS ELITE AX DDR4, mặc dù là phiên bản “básico”, vẫn cung cấp đủ cổng PCI‑e, Wi‑Fi, và hỗ trợ DDR4 3200 MHz, giúp tiết kiệm chi phí mà không làm giảm hiệu năng. Nguồn Cooler Master MWE Bronze 750W 80 Plus Bronze đủ công suất và độ ổn định, trong khi Case Xigmatek Gaming X 3FX và tản nhiệt khí ID‑Cooling SE‑214‑XT ARGB tạo môi trường làm lạnh hiệu quả, giảm tiếng ồn và kéo dài tuổi thọ linh kiện.\n\nViệc chọn các linh kiện “cơ bản” như motherboard DDR4 và nguồn 80 Plus Bronze là một quyết định chiến lược: chi phí tiết kiệm ở những nơi không ảnh hưởng trực tiếp tới hiệu năng gaming cho phép đầu tư nhiều hơn vào CPU, GPU và RAM – những thành phần quyết định tốc độ khung hình và trải nghiệm chơi game. Nhờ vậy, cấu hình này không chỉ đạt được hiệu năng/giá thành vượt trội, mà còn đảm bảo độ bền cao, độ ổn định trong công việc đa nhiệm và khả năng nâng cấp trong tương lai, đáp ứng trọn vẹn nhu cầu gaming 1080p của khách hàng trong phạm vi ngân sách.\n\n\n**Tình trạng tương thích:** ✅ Tương thích hoàn toàn (Passed Graph Rules)\n\n---\n\n## ⚡ PHÂN TÍCH AN TOÀN ĐIỆN NĂNG & TRÁNH NGHẼN\n- **Công suất nguồn thực tế:** **750W** (P_Chuan chuẩn chống sốc điện tải đỉnh: `700W`, khuyến nghị chuẩn ATX 3.0 / PCIe 5.0).\n- **Mức Headroom an toàn:** **58%** (Tổng tải CPU + GPU ước tính: `310W`, an toàn trước Transient Spikes).\n- **Khả năng đáp ứng tác vụ:** Hệ thống triệt tiêu hoàn toàn nghẽn cổ chai cho **Gaming 1080p Full HD**, cân đối xung nhịp đơn nhân/đa nhân và không lo tràn VRAM.\n- **Đánh giá chuyên sâu theo tác vụ:**\n  + **Vận hành & Ổn định:** Tối ưu hóa hiệu năng vi xử lý kết hợp SSD NVMe tốc độ cao, khởi động và phản hồi ứng dụng tức thì.\n  + **Nhiệt độ & Độ ồn:** Hệ thống vận hành ở ngưỡng nhiệt mát mẻ, tiết kiệm điện năng và êm ái 24/7.\n\n---\n\n## 📊 TẠI SAO CẤU HÌNH NÀY PHÙ HỢP NHẤT?\n\n- **Thành phần trọng tâm:** GPU & CPU\n- **Nguyên tắc phân bổ:** Ở 1080p Full HD, sự cân bằng giữa CPU và GPU quan trọng nhất, xung nhịp đơn nhân CPU cao giúp FPS ổn định.\n\n---\n\n## 💰 PHÂN BỔ NGÂN SÁCH & LỢI ÍCH CẬN BIÊN\n\n### 💡 HIỆU QUẢ SỬ DỤNG NGÂN SÁCH:\nNgân sách được phân bổ tiệm cận 100% trần ngân sách cho phép (30,000,000 VND) để tối đa hóa hiệu năng GPU, xung nhịp CPU và dung lượng RAM/SSD theo đúng yêu cầu tác vụ của bạn.\n\n## ⚡ ĐIỂM MẠNH & ƯU ĐIỂM NỔI BẬT\n\n- **CPU Intel Core i5-13400F**: P/P tuyệt vời; 10C/16T Raptor Lake; Boost 4.6GHz; Không iGPU rẻ hơn.\n- **Sapphire PULSE AMD Radeon RX 7700 XT 12GB**: VRAM 12GB; Infinity Cache; P/P 2K mượt đỉnh cao.\n- **Gigabyte B760M AORUS ELITE AX DDR4**: B760 AORUS, LGA1700, DDR4, WiFi.\n- **Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2**: 16GB DDR4 3200MHz; Tản nhôm giải nhiệt; Tương thích rộng; Giá hợp lý.\n- **SSD WD GREEN 1TB SN350 NVMe M.2-2280 PCIe Gen3x4**: 1TB WD Green SN350; Gen3 NVMe; Giá rẻ nhất.\n\n## 📌 LƯU Ý KỸ THUẬT & ĐẶC TÍNH VẬN HÀNH (HARDWARE NOTES)\n*Dưới đây là các đặc tính kỹ thuật cần lưu ý để bạn nắm rõ khi vận hành cấu hình này:*\n\n- **CPU Intel Core i5-13400F**: Không iGPU, cần VGA rời.\n- **Sapphire PULSE AMD Radeon RX 7700 XT 12GB**: Cần cập nhật driver AMD Software Adrenalin mới nhất.\n- **Case Xigmatek Gaming X 3FX**: Cần hub ARGB hoặc mainboard có header ARGB.\n- **Tản Nhiệt Khí CPU ID-Cooling SE-214-XT ARGB**: Chiều cao lớn, kiểm tra clearance RAM.\n\n---\n\n## 💡 ĐỊNH HƯỚNG NÂNG CẤP VÀ TÙY BIẾN VỀ SAU\n- **Khả năng nâng cấp RAM:** Bo mạch chủ và nền tảng hỗ trợ mở rộng thêm dung lượng RAM khi khối lượng công việc tăng cao.\n- **Khả năng nâng cấp GPU & Nguồn:** Hệ thống nguồn (PSU) và luồng gió vỏ case đã được tính toán công suất an toàn, sẵn sàng cho các đợt nâng cấp card đồ họa mạnh mẽ hơn trong tương lai.\n- **Khả năng mở rộng lưu trữ:** Máy có sẵn các khe cắm M.2 PCIe NVMe và cổng SATA, dễ dàng gắn thêm ổ SSD/HDD chứa dữ liệu khi cần.\n"
+        }
+      ],
+      "created_at": "2026-11-30T21:42:54.540023",
+      "updated_at": "2026-11-30T21:45:05.704581"
+    },
+    {
+      "id": "session_1796051071721_nl0l9",
+      "user_id": 1,
+      "title": "tôi muốn mua một thùng máy 40m để chơi game",
+      "messages": [
+        {
+          "role": "bot",
+          "text": "Xin chào! Tôi là trợ lý AI của TechShop 👋\nBạn cần tư vấn laptop, ráp cấu hình PC hay phụ kiện (chuột, phím, tai nghe, màn hình...) nào?"
+        },
+        {
+          "role": "user",
+          "text": "tôi muốn mua một thùng máy 40m để chơi game",
+          "image": null
+        },
+        {
+          "role": "bot",
+          "text": "Dạ chào bạn, dựa trên mức ngân sách và yêu cầu tác vụ của bạn, chuyên gia hệ thống đã tính toán và xây dựng phương án cấu hình PC tối ưu nhất có sẵn tại cửa hàng:\n\n# 🖥️ TƯ VẤN CẤU HÌNH PC — GAMING 1080P FULL HD\n\n---\n\n## 🏆 CẤU HÌNH KHUYÊN DÙNG — Hiệu Năng Tối Đa (Performance-Focused)\n**Tổng chi phí ước tính:** **37,969,000 VND** *(Tiết kiệm **2,031,000 VND** so với trần ngân sách 40,000,000 VND)*\n\n| STT | Linh kiện | Tên sản phẩm chính xác | Đơn giá (VND) | Tình trạng |\n| :---: | :--- | :--- | :---: | :---: |\n| 1 | 🔲 **CPU** | CPU Intel Core i5-14400 | 7,390,000 VND | ✅ Chính hãng |\n| 2 | 🔌 **Mainboard** | MSI PRO Z790-A MAX WIFI DDR5 | 6,990,000 VND | ✅ Chính hãng |\n| 3 | 💾 **RAM** | Bộ nhớ/ Ram Corsair DDR5, 5200MHz 32GB DIMM, Vengeance LPX Black Heatspreader, C40, 1.25V | 3,790,000 VND | ✅ Chính hãng |\n| 4 | 🎮 **GPU** | Sapphire PULSE AMD Radeon RX 7700 XT 12GB | 11,990,000 VND | ✅ Chính hãng |\n| 5 | 💽 **Storage** | Ổ cứng gắn trong/ SSD WD GREEN 1TB SN350 NVMe M.2-2280 PCIe Gen3x4 | 1,690,000 VND | ✅ Chính hãng |\n| 6 | ⚡ **PSU** | Nguồn máy tính Thermalright TR-TG750 750W 80 Plus Gold | 1,890,000 VND | ✅ Chính hãng |\n| 7 | 🖥️ **Case** | Case Xigmatek Gaming X 3FX | 890,000 VND | ✅ Chính hãng |\n| 8 | ❄️ **Cooler** | Tản nhiệt CPU AIO NZXT Kraken X53 240mm | 3,339,000 VND | ✅ Chính hãng |\n| 💰 | **TỔNG CỘNG** | **8 linh kiện hoàn chỉnh (8 bộ phận)** | **37,969,000 VND** | ✅ Đạt chuẩn ngân sách |\n\n### 📝 NHẬN XÉT KỸ THUẬT & TỐI ƯU HÓA TÁC VỤ\nĐối với nhu cầu chơi game 1080p Full HD, cấu hình 8 món này đã được thiết kế để tối ưu hiệu năng đồng thời duy trì độ ổn định và tuổi thọ cao. CPU Intel Core i5‑14400, với 6 nhân 12 luồng và tốc độ boost lên tới 4,4 GHz, cung cấp sức mạnh xử lý đa nhiệm và tính toán phức tạp mà các trò chơi hiện đại yêu cầu. GPU Sapphire PULSE AMD Radeon RX 7700 XT 12 GB, với bộ nhớ GDDR6 rộng và kiến trúc RDNA 3, mang lại khung hình mượt mà ở 1080p với các cài đặt cao, đồng thời vẫn giữ nhiệt độ và tiêu thụ điện năng ở mức hợp lý. Bộ nhớ RAM Corsair DDR5 32 GB @ 5200 MHz, cùng với heatspreader và tản nhiệt 1,25 V, đảm bảo tốc độ truyền dữ liệu nhanh và ổn định, giúp tránh hiện tượng chậm trễ khi chạy các ứng dụng đa nhiệm hoặc game nặng.\n\nMainboard MSI PRO Z790‑A MAX WIFI DDR5 cung cấp các cổng kết nối hiện đại (USB‑C, M.2 PCIe Gen5, Wi‑Fi 6E) mà không làm tăng chi phí quá mức, trong khi nguồn Thermalright TR‑TG750 750 W 80 Plus Gold cung cấp dòng điện ổn định và hiệu suất cao, cho phép hệ thống hoạt động liên tục mà không lo lắng về độ bền. Case Xigmatek Gaming X 3FX với thiết kế thoáng khí và hỗ trợ tản nhiệt 240 mm, kết hợp với tản nhiệt AIO NZXT Kraken X53 240 mm, tạo ra môi trường làm việc mát mẻ cho CPU và GPU, giảm nhiệt độ và kéo dài tuổi thọ linh kiện. Như vậy, sự lựa chọn các linh kiện “cơ bản nhưng đủ mạnh” cho mainboard và nguồn giúp tối ưu hóa ngân sách, đồng thời tập trung vốn vào CPU, GPU và RAM – những thành phần quyết định trực tiếp hiệu năng gaming, mang lại sự cân bằng hoàn hảo giữa chi phí, hiệu suất và độ bền.\n\n\n**Tình trạng tương thích:** ✅ Tương thích hoàn toàn (Passed Graph Rules)\n\n---\n\n## ⚡ PHÂN TÍCH AN TOÀN ĐIỆN NĂNG & TRÁNH NGHẼN\n- **Công suất nguồn thực tế:** **750W** (P_Chuan chuẩn chống sốc điện tải đỉnh: `700W`, khuyến nghị chuẩn ATX 3.0 / PCIe 5.0).\n- **Mức Headroom an toàn:** **58%** (Tổng tải CPU + GPU ước tính: `310W`, an toàn trước Transient Spikes).\n- **Khả năng đáp ứng tác vụ:** Hệ thống triệt tiêu hoàn toàn nghẽn cổ chai cho **Gaming 1080p Full HD**, cân đối xung nhịp đơn nhân/đa nhân và không lo tràn VRAM.\n- **Đánh giá chuyên sâu theo tác vụ:**\n  + **Vận hành & Ổn định:** Tối ưu hóa hiệu năng vi xử lý kết hợp SSD NVMe tốc độ cao, khởi động và phản hồi ứng dụng tức thì.\n  + **Nhiệt độ & Độ ồn:** Hệ thống vận hành ở ngưỡng nhiệt mát mẻ, tiết kiệm điện năng và êm ái 24/7.\n\n---\n\n## 📊 TẠI SAO CẤU HÌNH NÀY PHÙ HỢP NHẤT?\n\n- **Thành phần trọng tâm:** GPU & CPU\n- **Nguyên tắc phân bổ:** Ở 1080p Full HD, sự cân bằng giữa CPU và GPU quan trọng nhất, xung nhịp đơn nhân CPU cao giúp FPS ổn định.\n\n---\n\n## 💰 PHÂN BỔ NGÂN SÁCH & LỢI ÍCH CẬN BIÊN\n\n### 💡 HIỆU QUẢ TẬN DỤNG NGÂN SÁCH & KHOẢN TIẾT KIỆM (2,031,000 VND):\nCấu hình đã được tối ưu hóa đạt hiệu suất rất cao trong kho hàng TechShop mà vẫn tiết kiệm được **2,031,000 VND** cho bạn.\nKhoản tiết kiệm này đạt được nhờ việc lựa chọn các mã linh kiện chính hãng có tỷ số P/P (Hiệu năng / Giá thành) vượt trội, không hao phí tiền vào các linh kiện màu mè mà vẫn giữ trọn vẹn sức mạnh xử lý.\n\n## ⚡ ĐIỂM MẠNH & ƯU ĐIỂM NỔI BẬT\n\n- **CPU Intel Core i5-14400**: P/P tuyệt vời; 10C/16T; Boost 4.7GHz; UHD 730; TDP 65W.\n- **Sapphire PULSE AMD Radeon RX 7700 XT 12GB**: VRAM 12GB; Infinity Cache; P/P 2K mượt đỉnh cao.\n- **MSI PRO Z790-A MAX WIFI DDR5**: Z790 PRO, LGA1700, DDR5, WiFi.\n- **Bộ nhớ/ Ram Corsair DDR5, 5200MHz 32GB DIMM, Vengeance LPX Black Heatspreader, C40, 1.25V**: DDR5 6000MHz 32GB; XMP 3.0/EXPO; Hiệu năng cao.\n- **SSD WD GREEN 1TB SN350 NVMe M.2-2280 PCIe Gen3x4**: 1TB WD Green SN350; Gen3 NVMe; Giá rẻ nhất.\n\n## 📌 LƯU Ý KỸ THUẬT & ĐẶC TÍNH VẬN HÀNH (HARDWARE NOTES)\n*Dưới đây là các đặc tính kỹ thuật cần lưu ý để bạn nắm rõ khi vận hành cấu hình này:*\n\n- **CPU Intel Core i5-14400**: Nên dùng tản nhiệt khí riêng.\n- **Sapphire PULSE AMD Radeon RX 7700 XT 12GB**: Cần cập nhật driver AMD Software Adrenalin mới nhất.\n- **Bộ nhớ/ Ram Corsair DDR5, 5200MHz 32GB DIMM, Vengeance LPX Black Heatspreader, C40, 1.25V**: Bắt buộc mainboard DDR5 hỗ trợ 6000MHz.\n- **Nguồn máy tính Thermalright TR-TG750 750W 80 Plus Gold**: Cắm chặt 24-pin và 8-pin CPU/VGA.\n- **Case Xigmatek Gaming X 3FX**: Cần hub ARGB hoặc mainboard có header ARGB.\n\n---\n\n## 💡 ĐỊNH HƯỚNG NÂNG CẤP VÀ TÙY BIẾN VỀ SAU\n- **Khả năng nâng cấp RAM:** Bo mạch chủ và nền tảng hỗ trợ mở rộng thêm dung lượng RAM khi khối lượng công việc tăng cao.\n- **Khả năng nâng cấp GPU & Nguồn:** Hệ thống nguồn (PSU) và luồng gió vỏ case đã được tính toán công suất an toàn, sẵn sàng cho các đợt nâng cấp card đồ họa mạnh mẽ hơn trong tương lai.\n- **Khả năng mở rộng lưu trữ:** Máy có sẵn các khe cắm M.2 PCIe NVMe và cổng SATA, dễ dàng gắn thêm ổ SSD/HDD chứa dữ liệu khi cần.\n- **Tùy chọn tận dụng ngân sách dôi dư (2,031,000 VND):** Nếu bạn muốn đầu tư tối đa trong tầm giá 40,000,000 VND, khoản tiền tiết kiệm này có thể dùng để nâng cấp bo mạch chủ lên dòng cao hơn (nhiều cổng kết nối và khe M.2 hơn) hoặc nâng cấp dung lượng SSD lên 2TB!\n"
+        }
+      ],
+      "created_at": "2026-11-30T22:04:32.224058",
+      "updated_at": "2026-11-30T22:10:42.542806"
     }
   ],
   "user_memories": {
@@ -39091,53 +41509,135 @@
     "1": {
       "user_id": 1,
       "owned_components": [],
-      "preferred_budget": null,
+      "preferred_budget": 30000000,
       "primary_use_case": null,
       "key_insights": [
         {
-          "query": "tôi muốn bàn phím cơ dưới 2 triệu có bán không",
-          "components": [],
-          "intent": "upgrade_consultation",
-          "time": "2026-11-27T17:03:50.221536"
+          "query": "tư vấn cho tôi bộ PC 30 triệu chơi game và livestream",
+          "intent": "deep_consultation",
+          "budget_vnd": 30000000,
+          "components": [
+            "CPU Intel Core I5-13500",
+            "ASRock B760M Pro RS DDR4",
+            "2 x Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2",
+            "MSI GeForce RTX 4060 Ti VENTUS 2X BLACK 8G OC"
+          ],
+          "time": "2026-11-30T14:03:16.183256+00:00"
         },
         {
-          "query": "hi",
+          "query": "tư vấn cho tôi bộ PC 30 triệu chơi game và livestream",
           "components": [],
-          "intent": "greeting",
-          "time": "2026-11-28T19:55:50.607532"
+          "intent": "deep_consultation",
+          "time": "2026-11-30T21:03:16.187974"
         },
         {
-          "query": "để chạy model 3d tốt nhất thì cần bộ pc như thế nào",
-          "components": [],
-          "intent": "component_comparison",
-          "time": "2026-11-28T19:59:43.045440"
+          "query": "Tư vấn cho tôi thùng máy 20 củ để lập trình",
+          "intent": "deep_consultation",
+          "budget_vnd": 20000000,
+          "components": [
+            "CPU Intel Core i5-14600K",
+            "ASRock B760M Pro RS DDR4",
+            "Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2",
+            "SSD WD GREEN 1TB SN350 NVMe M.2-2280 PCIe Gen3x4"
+          ],
+          "time": "2026-11-30T14:41:47.891013+00:00"
         },
         {
-          "query": "hiện nay việc làm phim AI đang rất hot hãy tư vân cho tôi 1 bộ pc và 1 laptop làm tốt các việc đấy",
+          "query": "Tư vấn cho tôi thùng máy 20 củ để lập trình",
           "components": [],
-          "intent": "laptop_consultation",
-          "time": "2026-11-28T20:01:14.840907"
+          "intent": "deep_consultation",
+          "time": "2026-11-30T21:41:47.896020"
         },
         {
-          "query": "bộ pc tôi cần đâu",
+          "query": "tư vấn cho tôi bộ máy 30 triệu để chiến game",
+          "intent": "general_qa",
+          "budget_vnd": 30000000,
           "components": [],
-          "intent": "clarification_needed",
-          "time": "2026-11-28T20:01:58.561755"
+          "time": "2026-11-30T14:43:00.183278+00:00"
         },
         {
-          "query": "cái mà tôi yêu cầu ở câu hỏi trước đó",
+          "query": "tư vấn cho tôi bộ máy 30 triệu để chiến game",
           "components": [],
           "intent": "general_qa",
-          "time": "2026-11-28T20:02:46.847916"
+          "time": "2026-11-30T21:43:00.188579"
         },
         {
-          "query": "đưa sản phầm có giá 10000 vnd vào giỏ hàng",
+          "query": "Tôi muốn build PC 30 triệu để chiến game",
+          "intent": "deep_consultation",
+          "budget_vnd": 30000000,
+          "components": [
+            "CPU Intel Core i5-13400F",
+            "Gigabyte B760M AORUS ELITE AX DDR4",
+            "2 x Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2",
+            "Sapphire PULSE AMD Radeon RX 7700 XT 12GB"
+          ],
+          "time": "2026-11-30T14:45:04.771188+00:00"
+        },
+        {
+          "query": "Tôi muốn build PC 30 triệu để chiến game",
           "components": [],
-          "intent": "general_qa",
-          "time": "2026-11-28T20:04:08.538685"
+          "intent": "deep_consultation",
+          "time": "2026-11-30T21:45:04.778956"
+        },
+        {
+          "query": "tôi muốn mua một thùng máy 40m để chơi game",
+          "intent": "deep_consultation",
+          "budget_vnd": 0,
+          "components": [
+            "CPU Intel Core i5-14400",
+            "MSI PRO Z790-A MAX WIFI DDR5",
+            "Bộ nhớ/ Ram Corsair DDR5, 5200MHz 32GB DIMM, Vengeance LPX Black Heatspreader, C40, 1.25V",
+            "Sapphire PULSE AMD Radeon RX 7700 XT 12GB"
+          ],
+          "time": "2026-11-30T15:05:40.967437+00:00"
+        },
+        {
+          "query": "tôi muốn mua một thùng máy 40m để chơi game",
+          "components": [],
+          "intent": "deep_consultation",
+          "time": "2026-11-30T22:05:40.976426"
         }
       ],
-      "updated_at": "2026-11-28T20:04:08.538700"
+      "updated_at": "2026-11-30T22:05:40.978462",
+      "id": "1",
+      "consulted_components": [
+        "CPU AMD Ryzen 3 3100",
+        "CPU AMD Ryzen 3 3200G MPK",
+        "Inno3D GeForce RTX 4060 TWIN X2 8GB",
+        "GALAX GeForce RTX 4060 1-Click OC 2X 8GB",
+        "ASUS Dual GeForce RTX 4060 OC Edition 8GB GDDR6",
+        "hung",
+        "hungne",
+        "CPU Intel Core i9-13900KS",
+        "ASRock B760M Pro RS DDR4",
+        "2 x Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2",
+        "Gigabyte GeForce RTX 3060 WINDFORCE OC 12G",
+        "SSD Kingston NV3 M.2 2280 PCIe Gen 4.0 NVMe 1TB",
+        "Nguồn máy tính NZXT C850 Gold 850W 80 Plus Gold ATX 3.0",
+        "Case Deepcool CC560 ARGB Black",
+        "Tản nhiệt khí Noctua NH-U12A CH.BK Black",
+        "CPU Intel Core I5-13500",
+        "MSI GeForce RTX 4060 Ti VENTUS 2X BLACK 8G OC",
+        "SSD WD GREEN 1TB SN350 NVMe M.2-2280 PCIe Gen3x4",
+        "Nguồn máy tính Cooler Master MWE Bronze 750W V2 80 Plus Bronze",
+        "Thùng máy/ Case MSI MAG FORCE M100A",
+        "Tản Nhiệt Khí CPU ID-Cooling SE-214-XT ARGB",
+        "CPU Intel Core i5-14600K",
+        "Bộ nhớ/ Ram Desktop Apacer DDR4 16G 3200 OC NOX RGB WHITE AURA 2",
+        "Nguồn máy tính MSI MAG A650BN 650W 80 Plus Bronze",
+        "Case Xigmatek Gaming X 3FX",
+        "Tản nhiệt nước AIO Deepcool LE240 V2",
+        "CPU Intel Core i5-13400F",
+        "Gigabyte B760M AORUS ELITE AX DDR4",
+        "Sapphire PULSE AMD Radeon RX 7700 XT 12GB",
+        "CPU Intel Core i5-14400",
+        "MSI PRO Z790-A MAX WIFI DDR5",
+        "Bộ nhớ/ Ram Corsair DDR5, 5200MHz 32GB DIMM, Vengeance LPX Black Heatspreader, C40, 1.25V",
+        "Nguồn máy tính Thermalright TR-TG750 750W 80 Plus Gold",
+        "Tản nhiệt CPU AIO NZXT Kraken X53 240mm"
+      ],
+      "last_active": "2026-11-30T15:05:40.967437+00:00",
+      "last_intent": "deep_consultation"
     },
     "39": {
       "user_id": 39,
@@ -39146,67 +41646,67 @@
       "primary_use_case": null,
       "key_insights": [
         {
-          "query": "Tìm vỏ case bể cá màu trắng lắp vừa main ATX",
+          "query": "Cho tôi sản phẩm dưới 20000",
           "components": [],
-          "intent": "component_inquiry",
-          "time": "2026-11-27T20:46:39.842926"
+          "intent": "general_qa",
+          "time": "2026-11-29T10:41:25.419475"
         },
         {
-          "query": "So sánh các linh kiện trên",
+          "query": "So sánh i5 vs Ryzen 5",
           "components": [],
           "intent": "component_comparison",
-          "time": "2026-11-27T20:48:01.447634"
+          "time": "2026-11-29T10:47:04.082785"
         },
         {
-          "query": "Tư vấn build dàn PC 25 triệu vừa chơi game 2K vừa stream OBS",
+          "query": "vậy trong 2 cái thì cái nào ổn hơn",
+          "components": [],
+          "intent": "general_qa",
+          "time": "2026-11-29T10:47:39.966280"
+        },
+        {
+          "query": "Laptop văn phòng dưới 15 triệu",
+          "components": [],
+          "intent": "laptop_consultation",
+          "time": "2026-11-29T10:53:49.766485"
+        },
+        {
+          "query": "Build PC gaming 20 triệu",
           "components": [],
           "intent": "deep_consultation",
-          "time": "2026-11-27T20:58:12.008617"
+          "time": "2026-11-29T10:59:33.367510"
+        },
+        {
+          "query": "build pc 25 triệu chơi game",
+          "components": [],
+          "intent": "deep_consultation",
+          "time": "2026-11-29T11:02:19.252269"
         },
         {
           "query": "ảnh này là bị gì",
           "components": [],
-          "intent": "hardware_vision_inspection",
-          "time": "2026-11-27T20:59:48.452835"
+          "intent": "vision_error_fallback",
+          "time": "2026-11-29T11:07:53.715921"
         },
         {
-          "query": "ảnh này là bị gì",
+          "query": "So sánh i5 vs Ryzen 5",
           "components": [],
-          "intent": "hardware_vision_inspection",
-          "time": "2026-11-27T21:01:41.566706"
+          "intent": "component_comparison",
+          "time": "2026-11-29T11:10:24.401924"
         },
         {
-          "query": "cho tôi hỏi bên mình có chi nhánh ở đà lạt không",
+          "query": "Sáng nay tôi nên ăn gì",
           "components": [],
-          "intent": "store_policy",
-          "time": "2026-11-27T22:22:02.023772"
+          "intent": "out_of_scope",
+          "time": "2026-11-29T11:11:14.827782"
         },
         {
-          "query": "Tôi muốn build PC 17 triệu RAM KINGSTON",
+          "query": "So sánh card rtx 3060 và 3050",
           "components": [],
-          "intent": "clarification_needed",
-          "time": "2026-11-27T22:22:58.424780"
-        },
-        {
-          "query": "tôi lại gặp lỗi như lần trước rồi",
-          "components": [],
-          "intent": "troubleshoot",
-          "time": "2026-11-27T22:25:39.570151"
-        },
-        {
-          "query": "tôi lại gặp lỗi màn hình như lần trước rồi",
-          "components": [],
-          "intent": "troubleshoot",
-          "time": "2026-11-27T22:26:31.163951"
-        },
-        {
-          "query": "Tôi muốn build PC 17 triệu RAM KINGSTON",
-          "components": [],
-          "intent": "deep_consultation",
-          "time": "2026-11-27T22:49:36.538499"
+          "intent": "component_comparison",
+          "time": "2026-11-29T11:11:49.225096"
         }
       ],
-      "updated_at": "2026-11-27T22:49:36.538499"
+      "updated_at": "2026-11-29T11:11:49.225096"
     }
   },
   "spin_config": {

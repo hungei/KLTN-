@@ -193,7 +193,7 @@ class TestMultiTurnMemory(unittest.TestCase):
         res4 = run_hybrid_orchestrator(user_query=q4, session_id=seq_sid)
         self.assertEqual(res4.get("intent"), "store_policy")
         ans4 = res4.get("answer", "")
-        self.assertIn("Trả góp", ans4)
+        self.assertTrue("trả góp" in ans4.lower(), f"Expected 'trả góp' in answer: {ans4}")
 
         # Ngữ cảnh so sánh phải được Flush sạch sẽ
         ctx4 = agent_memory.get_comparison_context(seq_sid)

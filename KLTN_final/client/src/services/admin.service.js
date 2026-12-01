@@ -20,6 +20,15 @@ export async function createAdminProduct(payload) {
   return data
 }
 
+export async function uploadProductImage(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  const { data } = await api.post('/admin/products/upload-image', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  })
+  return data
+}
+
 export async function updateAdminProduct(productId, payload) {
   const { data } = await api.put(`/admin/products/${productId}`, payload)
   return data

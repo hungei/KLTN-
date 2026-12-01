@@ -2238,15 +2238,69 @@ class InMemoryStore:
             "top_customers": top_customers
         }
 
-    # ── Quản lý phiên hội thoại & Memory của từng khách hàng ──
+    # ── Quản lý phiên hội thoại & Memory của từng khách hàng (Tích hợp MongoDB techshop) ──
+    def _get_mongo_collection(self, col_name: str):
+        try:
+            from app.services.pg_sync import _get_mongo_client
+            client = _get_mongo_client()
+            if client is not None:
+                return client["techshop"][col_name]
+        except Exception:
+            pass
+        return None
+
     def get_user_chat_sessions(self, user_id: int) -> List[Dict[str, Any]]:
+        # 1. Ưu tiên đọc từ MongoDB collection chat_sessions
+        col = self._get_mongo_collection("chat_sessions")
+        if col is not None:
+            try:
+                cursor = col.find({"$or": [{"user_id": int(user_id)}, {"user_id": str(user_id)}]}).sort("updated_at", -1)
+                mongo_sessions = []
+                for doc in cursor:
+                    s_id = str(doc.get("id") or doc.get("_id"))
+                    clean_doc = {
+                        "id": s_id,
+                        "user_id": user_id,
+                        "title": doc.get("title", "Tư vấn phần cứng"),
+                        "messages": doc.get("messages", []),
+                        "created_at": doc.get("created_at", ""),
+                        "updated_at": doc.get("updated_at", "")
+                    }
+                    mongo_sessions.append(clean_doc)
+                    self.chat_sessions[s_id] = clean_doc
+                if mongo_sessions:
+                    return mongo_sessions
+            except Exception as e:
+                pass
+
+        # 2. Fallback sang self.chat_sessions
         sessions = [s for s in self.chat_sessions.values() if s.get("user_id") == user_id]
         sessions.sort(key=lambda x: x.get("updated_at", ""), reverse=True)
         return sessions
 
     def get_chat_session(self, session_id: str, user_id: int) -> Optional[Dict[str, Any]]:
+        col = self._get_mongo_collection("chat_sessions")
+        if col is not None:
+            try:
+                doc = col.find_one({"$or": [{"_id": str(session_id)}, {"id": str(session_id)}]})
+                if doc:
+                    s_uid = doc.get("user_id")
+                    if str(s_uid) == str(user_id):
+                        clean_doc = {
+                            "id": str(session_id),
+                            "user_id": user_id,
+                            "title": doc.get("title", "Tư vấn phần cứng"),
+                            "messages": doc.get("messages", []),
+                            "created_at": doc.get("created_at", ""),
+                            "updated_at": doc.get("updated_at", "")
+                        }
+                        self.chat_sessions[session_id] = clean_doc
+                        return clean_doc
+            except Exception:
+                pass
+
         s = self.chat_sessions.get(session_id)
-        if s and s.get("user_id") == user_id:
+        if s and str(s.get("user_id")) == str(user_id):
             return s
         return None
 
@@ -2263,18 +2317,50 @@ class InMemoryStore:
             "updated_at": now
         }
         self.chat_sessions[session_id] = session_data
+
+        # Đồng bộ tức thì xuống MongoDB collection chat_sessions
+        col = self._get_mongo_collection("chat_sessions")
+        if col is not None:
+            try:
+                mongo_doc = {**session_data, "_id": str(session_id)}
+                col.replace_one({"_id": str(session_id)}, mongo_doc, upsert=True)
+            except Exception as e:
+                print(f"[MONGO_MEMORY] Warning saving chat session to MongoDB: {e}")
+
         self.persist()
         return session_data
 
     def delete_chat_session(self, session_id: str, user_id: int) -> bool:
         s = self.chat_sessions.get(session_id)
-        if s and s.get("user_id") == user_id:
+        is_owner = s and str(s.get("user_id")) == str(user_id)
+        
+        # Xóa trên MongoDB
+        col = self._get_mongo_collection("chat_sessions")
+        if col is not None:
+            try:
+                col.delete_one({"_id": str(session_id)})
+            except Exception:
+                pass
+
+        if s and is_owner:
             del self.chat_sessions[session_id]
             self.persist()
             return True
         return False
 
     def get_user_memory(self, user_id: int) -> Dict[str, Any]:
+        col = self._get_mongo_collection("user_memories")
+        if col is not None:
+            try:
+                doc = col.find_one({"$or": [{"_id": str(user_id)}, {"user_id": int(user_id)}, {"_id": int(user_id)}]})
+                if doc:
+                    doc.pop("_id", None)
+                    doc["user_id"] = user_id
+                    self.user_memories[user_id] = doc
+                    return doc
+            except Exception:
+                pass
+
         return self.user_memories.get(user_id, {
             "user_id": user_id,
             "owned_components": [],
@@ -2290,6 +2376,16 @@ class InMemoryStore:
         mem["user_id"] = user_id
         mem["updated_at"] = datetime.now().isoformat()
         self.user_memories[user_id] = mem
+
+        # Đồng bộ tức thì xuống MongoDB collection user_memories
+        col = self._get_mongo_collection("user_memories")
+        if col is not None:
+            try:
+                mongo_doc = {**mem, "_id": str(user_id)}
+                col.replace_one({"_id": str(user_id)}, mongo_doc, upsert=True)
+            except Exception as e:
+                print(f"[MONGO_MEMORY] Warning updating user memory to MongoDB: {e}")
+
         self.persist()
         return mem
 

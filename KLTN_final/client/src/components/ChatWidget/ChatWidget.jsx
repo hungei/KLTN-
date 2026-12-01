@@ -132,6 +132,9 @@ export default function ChatWidget() {
   const [isListening, setIsListening] = useState(false)
   const [speakingMsgId, setSpeakingMsgId] = useState(null)
   const [showHistory, setShowHistory] = useState(false)
+  const [isMobileViewport, setIsMobileViewport] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 640 : false))
+  const [visualViewportHeight, setVisualViewportHeight] = useState(null)
+  const [visualViewportTop, setVisualViewportTop] = useState(0)
 
   const bottomRef = useRef(null)
   const inputRef = useRef(null)
@@ -208,10 +211,58 @@ export default function ChatWidget() {
     }
   }, [messages, loading])
 
-  /* ── Focus input when opened ── */
+  /* ── Focus input when opened (chỉ auto-focus trên desktop có chuột, tránh tự bật bàn phím ảo trên mobile) ── */
   useEffect(() => {
-    if (open) setTimeout(() => inputRef.current?.focus(), 350)
+    if (!open) return
+    const isDesktop = typeof window !== 'undefined'
+      && window.matchMedia('(hover: hover) and (pointer: fine)').matches
+      && window.innerWidth >= 768
+    if (isDesktop) {
+      const timer = setTimeout(() => inputRef.current?.focus(), 350)
+      return () => clearTimeout(timer)
+    }
   }, [open])
+
+  /* ── Đồng bộ khung chat theo visualViewport trên mobile để không bị nhảy khung khi mở bàn phím ── */
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const updateViewport = () => {
+      const mobile = window.innerWidth < 640
+      setIsMobileViewport(mobile)
+      if (mobile && open && window.visualViewport) {
+        setVisualViewportHeight(Math.round(window.visualViewport.height))
+        setVisualViewportTop(Math.round(window.visualViewport.offsetTop || 0))
+      } else {
+        setVisualViewportHeight(null)
+        setVisualViewportTop(0)
+      }
+    }
+
+    updateViewport()
+    window.addEventListener('resize', updateViewport)
+    const vv = window.visualViewport
+    if (vv) {
+      vv.addEventListener('resize', updateViewport)
+      vv.addEventListener('scroll', updateViewport)
+    }
+    return () => {
+      window.removeEventListener('resize', updateViewport)
+      if (vv) {
+        vv.removeEventListener('resize', updateViewport)
+        vv.removeEventListener('scroll', updateViewport)
+      }
+    }
+  }, [open])
+
+  /* ── Khóa cuộn nền khi mở khung chat toàn màn hình trên mobile ── */
+  useEffect(() => {
+    if (!open || !isMobileViewport || typeof document === 'undefined') return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prevOverflow
+    }
+  }, [open, isMobileViewport])
 
   /* ── Listen to external trigger ── */
   useEffect(() => {
@@ -328,7 +379,21 @@ export default function ChatWidget() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3 sm:bottom-7 sm:right-7">
+    <div
+      className={
+        open && isMobileViewport
+          ? 'fixed inset-x-0 z-50 flex flex-col items-center px-2 py-2'
+          : 'fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-50 flex flex-col items-end gap-2.5'
+      }
+      style={
+        open && isMobileViewport
+          ? {
+              top: `${visualViewportTop}px`,
+              height: visualViewportHeight ? `${visualViewportHeight}px` : '100dvh',
+            }
+          : undefined
+      }
+    >
 
       {/* ── Chat Window ── */}
       <AnimatePresence>
@@ -340,9 +405,23 @@ export default function ChatWidget() {
             initial="hidden"
             animate="show"
             exit="exit"
-            className={`${isExpanded ? 'w-[min(96vw,840px)]' : 'w-[min(94vw,480px)]'} overflow-hidden rounded-2xl bg-white dark:bg-slate-900
-                       border border-surface-200 dark:border-slate-800 shadow-2xl flex flex-col transition-all duration-300`}
-            style={{ height: isExpanded ? 'min(90vh,750px)' : 'min(84vh,630px)', transformOrigin: 'bottom right' }}
+            className={`${
+              isMobileViewport
+                ? 'w-full h-full'
+                : isExpanded
+                  ? 'w-[min(96vw,840px)]'
+                  : 'w-[min(94vw,480px)]'
+            } overflow-hidden rounded-2xl bg-white dark:bg-slate-900
+                       border border-surface-200 dark:border-slate-800 shadow-2xl flex flex-col transition-all duration-200`}
+            style={
+              isMobileViewport
+                ? { transformOrigin: 'bottom center' }
+                : {
+                    height: isExpanded ? 'min(calc(100dvh - 100px), 680px)' : 'min(calc(100dvh - 100px), 540px)',
+                    maxHeight: 'calc(100dvh - 100px)',
+                    transformOrigin: 'bottom right'
+                  }
+            }
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3.5 border-b border-surface-100 dark:border-slate-800 bg-surface-50/60 dark:bg-slate-900/60 backdrop-blur-sm">
@@ -407,8 +486,8 @@ export default function ChatWidget() {
 
             {/* Khung hiển thị Lịch sử phiên chat (Session History Drawer) */}
             {showHistory ? (
-              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-surface-50/50">
-                <div className="flex items-center justify-between pb-2 border-b border-surface-200">
+              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-surface-50/50 dark:bg-slate-900/95">
+                <div className="flex items-center justify-between pb-2 border-b border-surface-200 dark:border-slate-800">
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setShowHistory(false)}
@@ -454,8 +533,8 @@ export default function ChatWidget() {
                           }}
                           className={`group/session flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
                             isActive
-                              ? 'bg-brand/5 border-brand ring-1 ring-brand/20 shadow-xs'
-                              : 'bg-white border-surface-200 hover:border-brand/40 hover:shadow-xs'
+                              ? 'bg-brand/5 dark:bg-brand/15 border-brand ring-1 ring-brand/20 shadow-xs'
+                              : 'bg-white dark:bg-slate-800/90 border-surface-200 dark:border-slate-700 hover:border-brand/40 dark:hover:border-brand/60 hover:shadow-xs'
                           }`}
                         >
                           <div className="min-w-0 flex-1 pr-2">
@@ -577,7 +656,7 @@ export default function ChatWidget() {
                   ref={inputRef}
                   rows={1}
                   onPaste={handlePaste}
-                  className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none
+                  className="min-w-0 flex-1 bg-transparent text-base sm:text-sm text-ink outline-none
                              placeholder:text-ink-faint resize-none max-h-28 overflow-y-auto leading-relaxed py-0.5"
                   value={question}
                   onChange={(e) => {
@@ -602,7 +681,7 @@ export default function ChatWidget() {
                   className={`flex h-8 w-8 items-center justify-center rounded-lg transition-all flex-shrink-0 mb-0.5 cursor-pointer ${
                     selectedImage
                       ? 'bg-brand text-white shadow-xs'
-                      : 'bg-surface-200/70 text-ink-muted hover:bg-surface-200 hover:text-brand'
+                      : 'bg-surface-200/70 dark:bg-slate-700/80 text-ink-muted hover:bg-surface-200 dark:hover:bg-slate-700 hover:text-brand'
                   }`}
                   title="Gửi ảnh linh kiện để AI đọc thông số (hoặc bấm Ctrl+V)"
                 >
@@ -616,7 +695,7 @@ export default function ChatWidget() {
                   className={`flex h-8 w-8 items-center justify-center rounded-lg transition-all flex-shrink-0 mb-0.5 cursor-pointer ${
                     isListening
                       ? 'bg-rose-500 text-white animate-pulse shadow-md shadow-rose-500/30 ring-2 ring-rose-400'
-                      : 'bg-surface-200/70 text-ink-muted hover:bg-surface-200 hover:text-brand'
+                      : 'bg-surface-200/70 dark:bg-slate-700/80 text-ink-muted hover:bg-surface-200 dark:hover:bg-slate-700 hover:text-brand'
                   }`}
                   title={isListening ? 'Đang ghi âm (bấm để dừng)' : 'Nói câu hỏi qua Micro (Speech-to-Text)'}
                 >
@@ -664,8 +743,8 @@ export default function ChatWidget() {
             exit={{ opacity: 0, y: 8, scale: 0.85 }}
             transition={{ type: 'spring', damping: 20, stiffness: 300 }}
             onClick={() => setOpen(true)}
-            className="group/callout flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white
-                       border border-surface-200 shadow-xl hover:shadow-2xl hover:border-brand/50
+            className="group/callout flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900
+                       border border-surface-200 dark:border-slate-700 shadow-xl hover:shadow-2xl hover:border-brand/50
                        transition-all cursor-pointer max-w-[280px] select-none text-left"
           >
             <div className="relative flex-shrink-0 flex items-center justify-center">
@@ -694,7 +773,8 @@ export default function ChatWidget() {
         )}
       </AnimatePresence>
 
-      {/* ── Launcher Button ── */}
+      {/* ── Launcher Button (ẩn trên mobile khi đang mở chat để không chiếm chỗ bàn phím) ── */}
+      {!(open && isMobileViewport) && (
       <div className="relative group">
         {/* Breathing pulse ring */}
         {!open && (
@@ -748,6 +828,7 @@ export default function ChatWidget() {
           </AnimatePresence>
         </motion.button>
       </div>
+      )}
     </div>
   )
 }

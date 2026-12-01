@@ -6,6 +6,11 @@ class BuildContextMemory:
     Quản lý bộ nhớ hội thoại và trạng thái cấu hình PC theo phiên (session).
     Giúp Multi-Agent ghi nhớ các linh kiện đang được thảo luận và các phản biện qua các lượt chat.
     """
+    MAX_SESSIONS = 500
+    SESSION_TTL_SECONDS = 6 * 3600
+    MAX_HISTORY_PER_SESSION = 40
+    MAX_INSIGHTS_PER_SESSION = 30
+
     def __init__(self):
         # Lưu trữ lịch sử chat: session_id -> list of message dicts
         self._history: Dict[str, List[Dict[str, Any]]] = {}
@@ -17,23 +22,64 @@ class BuildContextMemory:
         self._comparison_contexts: Dict[str, Dict[str, Any]] = {}
         # Lưu trữ ngân sách gần nhất đã trao đổi: session_id -> budget_vnd
         self._last_budgets: Dict[str, int] = {}
+        # Lưu trữ yêu cầu build PC đang chờ người dùng bổ sung thông tin (Clarification First)
+        self._pending_clarifications: Dict[str, Dict[str, Any]] = {}
+        # Theo dõi thời gian truy cập gần nhất của mỗi session để tự động dọn dẹp (TTL + LRU)
+        self._session_last_access: Dict[str, float] = {}
+
+    def _touch_session(self, session_id: str):
+        """Ghi nhận timestamp truy cập và dọn dẹp các phiên hết hạn / vượt ngưỡng bộ nhớ."""
+        import time
+        now = time.time()
+        self._session_last_access[session_id] = now
+
+        if len(self._session_last_access) > self.MAX_SESSIONS:
+            # 1. Xóa các session quá hạn TTL
+            expired = [
+                sid for sid, ts in list(self._session_last_access.items())
+                if (now - ts) > self.SESSION_TTL_SECONDS and sid != session_id
+            ]
+            for sid in expired:
+                self.clear_session(sid)
+
+            # 2. Nếu vẫn vượt MAX_SESSIONS, xóa các session cũ nhất (LRU)
+            if len(self._session_last_access) > self.MAX_SESSIONS:
+                oldest = sorted(
+                    ((sid, ts) for sid, ts in self._session_last_access.items() if sid != session_id),
+                    key=lambda x: x[1]
+                )
+                to_evict = len(self._session_last_access) - self.MAX_SESSIONS
+                for sid, _ in oldest[:to_evict]:
+                    self.clear_session(sid)
+
+    def set_pending_clarification(self, session_id: str, query: str):
+        """Lưu lại yêu cầu gốc khi AI hỏi làm rõ thông tin (ngân sách / mục đích) để nối mạch lượt sau."""
+        if query and query.strip():
+            self._touch_session(session_id)
+            self._pending_clarifications[session_id] = {
+                "query": query.strip(),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+
+    def get_pending_clarification(self, session_id: str = "default_user") -> Optional[Dict[str, Any]]:
+        """Truy xuất yêu cầu đang chờ làm rõ của phiên hội thoại."""
+        return self._pending_clarifications.get(session_id)
+
+    def clear_pending_clarification(self, session_id: str):
+        """Xóa trạng thái chờ làm rõ sau khi đã đủ dữ kiện để tư vấn."""
+        self._pending_clarifications.pop(session_id, None)
 
     def set_last_budget(self, session_id: str, budget: int):
-        """Lưu ngân sách gần nhất của phiên để các câu hỏi nối tiếp có thể kế thừa."""
+        """Lưu ngân sách gần nhất của riêng phiên session_id (cô lập tuyệt đối giữa các người dùng)."""
         if budget and budget > 0:
+            self._touch_session(session_id)
             self._last_budgets[session_id] = int(budget)
-            if session_id != "default_user":
-                self._last_budgets["default_user"] = int(budget)
 
     def get_last_budget(self, session_id: str = "default_user") -> Optional[int]:
-        """Truy xuất ngân sách gần nhất trong phiên hội thoại."""
+        """Truy xuất ngân sách gần nhất trong đúng phiên hội thoại session_id."""
         b = self._last_budgets.get(session_id)
-        if not b and session_id != "default_user":
-            b = self._last_budgets.get("default_user")
         if not b:
             b = self._build_contexts.get(session_id, {}).get("budget_vnd")
-        if not b and session_id != "default_user":
-            b = self._build_contexts.get("default_user", {}).get("budget_vnd")
         if not b:
             insights = self._insights.get(session_id, [])
             for ins in reversed(insights):
@@ -160,8 +206,6 @@ class BuildContextMemory:
                 # Tránh các linh kiện so sánh đơn lẻ làm ô nhiễm 8 slot linh kiện khi build dàn full
                 if session_id in self._build_contexts:
                     self._build_contexts[session_id].pop("recent_components", None)
-                if "default_user" in self._build_contexts:
-                    self._build_contexts["default_user"].pop("recent_components", None)
             return True
         return False
 
@@ -225,8 +269,9 @@ class BuildContextMemory:
 
     def add_message(self, session_id: str, role: str, content: str, metadata: Optional[Dict[str, Any]] = None):
         """
-        Ghi nhận một tin nhắn mới vào lịch sử hội thoại.
+        Ghi nhận một tin nhắn mới vào lịch sử hội thoại (có giới hạn bộ nhớ theo phiên).
         """
+        self._touch_session(session_id)
         if session_id not in self._history:
             self._history[session_id] = []
 
@@ -237,50 +282,48 @@ class BuildContextMemory:
             "metadata": metadata or {}
         }
         self._history[session_id].append(message)
+        if len(self._history[session_id]) > self.MAX_HISTORY_PER_SESSION:
+            self._history[session_id] = self._history[session_id][-self.MAX_HISTORY_PER_SESSION:]
 
     def update_build_context(self, session_id: str, components: Dict[str, Any]):
         """
         Cập nhật hoặc ghi đè các linh kiện đang được chọn trong phiên làm việc.
         Ví dụ: components = {"CPU": "Ryzen 5 7500F", "GPU": "RTX 4060"}
         """
+        self._touch_session(session_id)
         if session_id not in self._build_contexts:
             self._build_contexts[session_id] = {}
         self._build_contexts[session_id].update(components)
 
     def get_build_context(self, session_id: str = "default_user") -> Dict[str, Any]:
         """
-        Lấy trạng thái cấu hình hiện tại của phiên.
+        Lấy trạng thái cấu hình hiện tại của đúng phiên session_id.
         """
-        ctx = self._build_contexts.get(session_id, {})
-        if not ctx and session_id != "default_user":
-            ctx = self._build_contexts.get("default_user", {})
-        return ctx
+        return self._build_contexts.get(session_id, {})
 
     def clear_session(self, session_id: str):
         """
-        Xóa lịch sử và ngữ cảnh của một phiên.
+        Xóa toàn bộ lịch sử, ngữ cảnh, trạng thái làm rõ và ngân sách của một phiên.
         """
         self._history.pop(session_id, None)
         self._build_contexts.pop(session_id, None)
         self._insights.pop(session_id, None)
         self._comparison_contexts.pop(session_id, None)
         self._last_budgets.pop(session_id, None)
+        self._pending_clarifications.pop(session_id, None)
+        self._session_last_access.pop(session_id, None)
 
     def get_last_bot_message(self, session_id: str = "default_user") -> Optional[str]:
-        """Lấy câu trả lời gần nhất của trợ lý trong phiên."""
+        """Lấy câu trả lời gần nhất của trợ lý trong đúng phiên."""
         history = self.get_history(session_id)
-        if not history and session_id != "default_user":
-            history = self.get_history("default_user")
         for msg in reversed(history):
             if msg.get("role") in ("assistant", "bot"):
                 return msg.get("content", "")
         return None
 
     def get_last_bot_metadata(self, session_id: str = "default_user") -> Dict[str, Any]:
-        """Lấy metadata của câu trả lời gần nhất từ trợ lý."""
+        """Lấy metadata của câu trả lời gần nhất từ trợ lý trong đúng phiên."""
         history = self.get_history(session_id)
-        if not history and session_id != "default_user":
-            history = self.get_history("default_user")
         for msg in reversed(history):
             if msg.get("role") in ("assistant", "bot"):
                 return msg.get("metadata", {})
@@ -292,8 +335,6 @@ class BuildContextMemory:
         Bảo toàn danh sách linh kiện và bảng đề xuất thay vì cắt cụt.
         """
         history = self.get_history(session_id, limit=limit)
-        if not history and session_id != "default_user":
-            history = self.get_history("default_user", limit=limit)
         if not history:
             return ""
         lines = []
@@ -378,7 +419,7 @@ class BuildContextMemory:
         return comps
 
     def get_recent_components(self, session_id: str = "default_user") -> List[Any]:
-        """Lấy danh sách các linh kiện đã được thảo luận ở lượt chat gần nhất."""
+        """Lấy danh sách các linh kiện đã được thảo luận ở lượt chat gần nhất của đúng phiên."""
         # 1. Kiểm tra build context trực tiếp của phiên
         ctx = self.get_build_context(session_id)
         if ctx.get("components") and isinstance(ctx["components"], list) and len(ctx["components"]) > 0:
@@ -386,13 +427,6 @@ class BuildContextMemory:
         ctx_comps = self._build_contexts.get(session_id, {}).get("recent_components")
         if ctx_comps and isinstance(ctx_comps, list) and len(ctx_comps) > 0:
             return list(ctx_comps)
-        if session_id != "default_user":
-            ctx_def = self.get_build_context("default_user")
-            if ctx_def.get("components") and isinstance(ctx_def["components"], list) and len(ctx_def["components"]) > 0:
-                return list(ctx_def["components"])
-            ctx_def_rc = self._build_contexts.get("default_user", {}).get("recent_components")
-            if ctx_def_rc and isinstance(ctx_def_rc, list) and len(ctx_def_rc) > 0:
-                return list(ctx_def_rc)
 
         # 2. Kiểm tra metadata của tin nhắn bot gần nhất
         meta = self.get_last_bot_metadata(session_id)
@@ -445,7 +479,10 @@ class BuildContextMemory:
             "components": components or self.extract_components_from_text(answer),
             "timestamp": datetime.now(timezone.utc).isoformat()
         }
+        self._touch_session(session_id)
         self._insights[session_id].append(insight)
+        if len(self._insights[session_id]) > self.MAX_INSIGHTS_PER_SESSION:
+            self._insights[session_id] = self._insights[session_id][-self.MAX_INSIGHTS_PER_SESSION:]
 
     def find_matching_insight(self, session_id: str, query: str) -> Optional[Dict[str, Any]]:
         """

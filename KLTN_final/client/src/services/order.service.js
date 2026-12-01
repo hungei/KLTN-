@@ -19,3 +19,10 @@ export async function searchWarranty(query) {
   const { data } = await api.get('/orders/warranty/search', { params: { q: query } })
   return data
 }
+
+export async function sendInvoiceEmail(orderId, email = null) {
+  const payload = email ? { email } : {}
+  const { data } = await api.post(`/orders/${orderId}/send-invoice-email`, payload)
+  return data
+}
+

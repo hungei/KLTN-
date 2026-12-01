@@ -16,7 +16,15 @@ from pydantic import BaseModel
 
 def _split_env(value: str | None) -> list[str]:
     if not value:
-        return ["http://localhost:5173"]
+        return [
+            "http://localhost:5173",
+            "http://103.161.17.60",
+            "https://103.161.17.60",
+            "http://aibuild.ap.vn",
+            "https://aibuild.ap.vn",
+            "http://www.aibuild.ap.vn",
+            "https://www.aibuild.ap.vn",
+        ]
     return [item.strip() for item in value.split(",") if item.strip()]
 
 
@@ -32,7 +40,8 @@ class Settings(BaseModel):
     gemini_api_key: str | None = os.getenv("GEMINI_API_KEY")
     gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
     cors_origins: list[str] = _split_env(os.getenv("CORS_ORIGINS"))
-    ai_advisor_url: str = os.getenv("AI_ADVISOR_URL", "http://localhost:8000")
+    ai_advisor_url: str = os.getenv("AI_ADVISOR_URL", "http://127.0.0.1:8000")
+    internal_sync_token: str = os.getenv("INTERNAL_SYNC_TOKEN", "")
     
     # Cấu hình SMTP gửi Email (Đơn hàng & Khuyến mãi)
     smtp_server: str = os.getenv("SMTP_SERVER", "smtp.gmail.com")

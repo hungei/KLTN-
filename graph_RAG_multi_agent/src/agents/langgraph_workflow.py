@@ -13,7 +13,11 @@ Kiến trúc Master Graph:
 
 from __future__ import annotations
 
-from typing import Dict, Any, Optional
+from typing import Dict, Any, List, Optional
+
+# Cache compiled StateGraph singletons để tránh compile lại trên mỗi request
+_CACHED_LANGGRAPH_PIPELINE: Optional[Any] = None
+_CACHED_HYBRID_ORCHESTRATOR: Optional[Any] = None
 
 # Export toàn bộ state, helpers, nodes và routers để đảm bảo tương thích 100% với các module bên ngoài và tests
 from src.agents.nodes.state import PCBuildState
@@ -38,6 +42,7 @@ from src.agents.nodes.fast_lane_nodes import (
     node_component_comparison_handler,
     node_upgrade_consultation_handler,
     node_laptop_consultation_handler,
+    node_desktop_consultation_handler,
     node_general_qa_handler,
     node_store_policy_handler,
     node_crewai_deep_consultation_handler,
@@ -59,8 +64,11 @@ from src.agents.nodes.router import (
 # 1. Pipeline Tư Vấn Cấu Hình Độc Lập (Standalone Recommendation Pipeline)
 # ===========================================================================
 
-def build_langgraph_pipeline():
-    """Khởi tạo StateGraph của LangGraph cho luồng tư vấn cấu hình PC."""
+def build_langgraph_pipeline(use_cache: bool = True):
+    """Khởi tạo và cache StateGraph của LangGraph cho luồng tư vấn cấu hình PC."""
+    global _CACHED_LANGGRAPH_PIPELINE
+    if use_cache and _CACHED_LANGGRAPH_PIPELINE is not None:
+        return _CACHED_LANGGRAPH_PIPELINE
     try:
         from langgraph.graph import StateGraph, END
 
@@ -88,7 +96,10 @@ def build_langgraph_pipeline():
         workflow.add_edge("refiner_adjust", "finalize_verdict")
         workflow.add_edge("finalize_verdict", END)
 
-        return workflow.compile()
+        compiled = workflow.compile()
+        if use_cache:
+            _CACHED_LANGGRAPH_PIPELINE = compiled
+        return compiled
     except Exception as e:
         print(f"[LangGraphWorkflow] Cannot compile StateGraph: {e}")
         return None
@@ -342,7 +353,7 @@ def run_langgraph_observatory_trace(user_query: str, budget_vnd: int = 0) -> Dic
             "execution_time_seconds": total_time,
             "llm_engine": os.getenv("GROQ_MODEL_NAME", "qwen/qwen3.8-27b") + " (via Groq Cloud LPU)",
             "fallback_engine": os.getenv("OPENAI_MODEL_NAME", "gemini-3.1-flash-lite"),
-            "knowledge_graph": "Neo4j Hardware Ground Truth (bolt://localhost:7687)",
+            "knowledge_graph": f"Neo4j Hardware Ground Truth ({os.getenv('NEO4J_URI', 'bolt://localhost:7687')})",
             "pipeline": "LangGraph StateGraph v2.0 (Parallel Propose + Debate Loop)",
         },
         "query": user_query,
@@ -373,8 +384,11 @@ def run_langgraph_observatory_trace(user_query: str, budget_vnd: int = 0) -> Dic
 # 2. Hybrid Multi-Agent Orchestrator (LangGraph Master + CrewAI Specialist)
 # ===========================================================================
 
-def build_hybrid_orchestrator():
-    """Khởi tạo StateGraph điều phối Hybrid LangGraph + CrewAI."""
+def build_hybrid_orchestrator(use_cache: bool = True):
+    """Khởi tạo và cache StateGraph điều phối Hybrid LangGraph + CrewAI."""
+    global _CACHED_HYBRID_ORCHESTRATOR
+    if use_cache and _CACHED_HYBRID_ORCHESTRATOR is not None:
+        return _CACHED_HYBRID_ORCHESTRATOR
     try:
         from langgraph.graph import StateGraph, END
 
@@ -390,6 +404,7 @@ def build_hybrid_orchestrator():
         workflow.add_node("basic_compatibility_handler", node_basic_compatibility_handler)
         workflow.add_node("store_policy_handler", node_store_policy_handler)
         workflow.add_node("laptop_consultation_handler", node_laptop_consultation_handler)
+        workflow.add_node("desktop_consultation_handler", node_desktop_consultation_handler)
         workflow.add_node("crewai_deep_consultation_handler", node_crewai_deep_consultation_handler)
         workflow.add_node("out_of_scope_handler", node_out_of_scope_handler)
         workflow.add_node("clarification_handler", node_clarification_handler)
@@ -411,6 +426,7 @@ def build_hybrid_orchestrator():
                 "basic_compatibility": "basic_compatibility_handler",
                 "store_policy": "store_policy_handler",
                 "laptop_consultation": "laptop_consultation_handler",
+                "desktop_consultation": "desktop_consultation_handler",
                 "deep_consultation": "crewai_deep_consultation_handler",
                 "out_of_scope": "out_of_scope_handler",
                 "clarification_needed": "clarification_handler",
@@ -427,13 +443,17 @@ def build_hybrid_orchestrator():
         workflow.add_edge("basic_compatibility_handler", "hybrid_finalize")
         workflow.add_edge("store_policy_handler", "hybrid_finalize")
         workflow.add_edge("laptop_consultation_handler", "hybrid_finalize")
+        workflow.add_edge("desktop_consultation_handler", "hybrid_finalize")
         workflow.add_edge("crewai_deep_consultation_handler", "hybrid_finalize")
         workflow.add_edge("out_of_scope_handler", "hybrid_finalize")
         workflow.add_edge("clarification_handler", "hybrid_finalize")
         workflow.add_edge("email_quote_handler", "hybrid_finalize")
         workflow.add_edge("hybrid_finalize", END)
 
-        return workflow.compile()
+        compiled = workflow.compile()
+        if use_cache:
+            _CACHED_HYBRID_ORCHESTRATOR = compiled
+        return compiled
     except Exception as e:
         print(f"[HybridOrchestrator] Cannot compile StateGraph: {e}")
         return None
@@ -452,9 +472,9 @@ def run_hybrid_orchestrator(
     - LangGraph đóng gói và trả kết quả cuối cùng.
     """
     from src.agents.memory import agent_memory
-    from src.services.neo4j_memory_service import (
+    from src.services.mongo_memory_service import (
         is_authenticated_user,
-        get_user_graph_memory,
+        get_user_mongo_memory,
         detect_owned_components,
         check_owned_components_specs
     )
@@ -462,9 +482,9 @@ def run_hybrid_orchestrator(
     user_mem = {}
     owned_comps: List[str] = []
 
-    # 1. Nạp bộ nhớ đồ thị từ Neo4j nếu là tài khoản đã đăng nhập
+    # 1. Nạp bộ nhớ hội thoại & linh kiện từ MongoDB nếu là tài khoản đã đăng nhập
     if is_authenticated_user(user_id):
-        user_mem = get_user_graph_memory(user_id)
+        user_mem = get_user_mongo_memory(user_id)
         if user_mem.get("owned_components"):
             for comp_name in user_mem["owned_components"]:
                 # Lọc bỏ các triệu chứng lỗi bị lưu nhầm trước đây
@@ -529,13 +549,25 @@ def run_hybrid_orchestrator(
         "execution_route": None
     }
 
+    from src.services.advisor_intelligence import enrich_advisor_response
+
     app = build_hybrid_orchestrator()
     if app:
         result = app.invoke(initial_state)
+        final_intent = result.get("intent", "deep_consultation")
+        final_route = result.get("execution_route", "hybrid_langgraph")
+        enriched_ans = enrich_advisor_response(
+            user_query=user_query,
+            answer=result.get("final_output", ""),
+            intent=final_intent,
+            budget_vnd=result.get("budget_vnd") or effective_budget,
+            build_context=agent_memory.get_build_context(session_id),
+            execution_route=final_route,
+        )
         return {
-            "answer": result.get("final_output", ""),
-            "intent": result.get("intent", "deep_consultation"),
-            "execution_route": result.get("execution_route", "hybrid_langgraph"),
+            "answer": enriched_ans,
+            "intent": final_intent,
+            "execution_route": final_route,
             "state": result
         }
     else:
@@ -560,16 +592,29 @@ def run_hybrid_orchestrator(
             s1 = {**s0, **node_store_policy_handler(s0)}
         elif intent == "laptop_consultation":
             s1 = {**s0, **node_laptop_consultation_handler(s0)}
+        elif intent == "desktop_consultation":
+            s1 = {**s0, **node_desktop_consultation_handler(s0)}
         elif intent == "out_of_scope":
             s1 = {**s0, **node_out_of_scope_handler(s0)}
         elif intent == "clarification_needed":
             s1 = {**s0, **node_clarification_handler(s0)}
+        elif intent == "email_quote":
+            s1 = {**s0, **node_email_quote_handler(s0)}
         else:
             s1 = {**s0, **node_crewai_deep_consultation_handler(s0)}
         s2 = {**s1, **node_hybrid_finalize(s1)}
+        final_route = s2.get("execution_route", "hybrid_langgraph_fallback")
+        enriched_ans = enrich_advisor_response(
+            user_query=user_query,
+            answer=s2.get("final_output", ""),
+            intent=intent,
+            budget_vnd=s2.get("budget_vnd") or effective_budget,
+            build_context=agent_memory.get_build_context(session_id),
+            execution_route=final_route,
+        )
         return {
-            "answer": s2.get("final_output", ""),
+            "answer": enriched_ans,
             "intent": intent,
-            "execution_route": s2.get("execution_route", "hybrid_langgraph_fallback"),
+            "execution_route": final_route,
             "state": s2
         }

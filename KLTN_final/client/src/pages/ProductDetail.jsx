@@ -275,6 +275,9 @@ export default function ProductDetail() {
             </div>
           )}
           <motion.img src={heroImage} alt={p.name}
+            onError={(e) => {
+              if (e.currentTarget.src !== meta.img) e.currentTarget.src = meta.img
+            }}
             whileHover={{ scale: 1.05 }} transition={{ duration: 0.5, ease: EASE_PREMIUM }}
             className="max-h-[300px] w-auto object-contain drop-shadow-lg" draggable={false} />
           {imageUrls.length > 1 && (

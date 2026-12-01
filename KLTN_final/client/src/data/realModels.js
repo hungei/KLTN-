@@ -448,41 +448,43 @@ export function pickRealSpec(type, product, opts = {}) {
   const custom = customSpec(type, product)
   if (custom) return custom
 
-  // 1. Tra cứu trực tiếp 1-1 từ file dữ liệu sản phẩm 3D riêng (products3dCatalog.json)
-  const mapped3d =
-    product?.model3d ||
-    products3dCatalog?.productIdTo3dModelMap?.[String(product?.id)] ||
-    products3dCatalog?.skuTo3dModelMap?.[String(product?.sku)]
-  const mk = mapped3d?.modelKey
+  const h = haystack(product)
 
-  if (mk) {
-    if (type === 'case' && CASES[mk]) return CASES[mk]
-    if (type === 'motherboard' && MOTHERBOARDS[mk]) {
-      const mb = MOTHERBOARDS[mk]
-      return { ...mb, label: product?.name || mb.label }
-    }
-    if (type === 'cpu' && CPUS[mk]) return CPUS[mk]
-    if (type === 'cpu_cooler') {
-      if (mk === 'corsairH150i') return null // Để CoolerModel.jsx dựng cụm Bơm + Két 360mm tách rời từ corsair_h150i_elitie_cpu_liquid_cooler.glb
-      if (COOLERS[mk]) return COOLERS[mk]
-    }
-    if (type === 'ram' && RAMS[mk]) return RAMS[mk]
-    if (type === 'gpu' && GPUS[mk]) return GPUS[mk]
-    if (type === 'psu' && PSUS[mk]) return PSUS[mk]
-    if (type === 'storage') {
-      if (SSDS[mk]) return SSDS[mk]
-      if (HDDS[mk]) return HDDS[mk]
+  // 1. Nếu là sản phẩm được AI đề xuất (aiRecommended), ưu tiên nhận diện mô hình 3D thực tế theo tên/thông số của linh kiện
+  if (!product?.aiRecommended) {
+    const mapped3d =
+      product?.model3d ||
+      products3dCatalog?.productIdTo3dModelMap?.[String(product?.id)] ||
+      products3dCatalog?.skuTo3dModelMap?.[String(product?.sku)]
+    const mk = mapped3d?.modelKey
+
+    if (mk) {
+      if (type === 'case' && CASES[mk]) return CASES[mk]
+      if (type === 'motherboard' && MOTHERBOARDS[mk]) {
+        const mb = MOTHERBOARDS[mk]
+        return { ...mb, label: product?.name || mb.label }
+      }
+      if (type === 'cpu' && CPUS[mk]) return CPUS[mk]
+      if (type === 'cpu_cooler') {
+        if (mk === 'corsairH150i') return null // Để CoolerModel.jsx dựng cụm Bơm + Két 360mm tách rời từ corsair_h150i_elitie_cpu_liquid_cooler.glb
+        if (COOLERS[mk]) return COOLERS[mk]
+      }
+      if (type === 'ram' && RAMS[mk]) return RAMS[mk]
+      if (type === 'gpu' && GPUS[mk]) return GPUS[mk]
+      if (type === 'psu' && PSUS[mk]) return PSUS[mk]
+      if (type === 'storage') {
+        if (SSDS[mk]) return SSDS[mk]
+        if (HDDS[mk]) return HDDS[mk]
+      }
     }
   }
-
-  const h = haystack(product)
 
   switch (type) {
     case 'case': {
       if (/dream|watercooling|tản nước custom|setup/i.test(h)) return CASES.dream_setup
       if (/custom|fbx|showcase/i.test(h)) return CASES.custom_gaming
       if (/desktop|master|gaming desktop/i.test(h)) return CASES.gaming_desktop
-      if (/lian\s*li|o11|dual\s*chamber|bể cá|be ca/i.test(h)) return CASES.lian_li
+      if (/lian\s*li|o11|dual\s*chamber|bể cá|be ca|aquarium|kinh cong|kính cong/i.test(h)) return CASES.lian_li
       if (/fractal|meshify/i.test(h)) return CASES.fractal
       return CASES.nzxt
     }
@@ -528,9 +530,9 @@ export function pickRealSpec(type, product, opts = {}) {
       const isAio = /aio|liquid|nước|nuoc|ryuo|kraken|ryujin|panorama|360|280|240|h150|h100|elite/.test(h)
       // When AIO, CoolerModel.jsx renders the real corsair_h150i_elitie_cpu_liquid_cooler.glb split assembly (pump on CPU + 360mm radiator & 3 Corsair fans under roof)
       if (isAio) return null
-      if (/hyper|212|spectrum|gammaxx/.test(h)) return COOLERS.hyper212
+      if (/hyper|212|spectrum|gammaxx|ag400|ak400|cr1000|cr-1000|cr 1000|t400i/i.test(h)) return COOLERS.hyper212
       if (/rbg|rgb|dual/i.test(h)) return COOLERS.coolerRgb
-      if (/twin|nh-d15|assassin|peerless|cooler.*2/i.test(h)) return COOLERS.pcCooler2
+      if (/twin|nh-d15|assassin|peerless|ak620|ag620|cooler.*2/i.test(h)) return COOLERS.pcCooler2
       if (/compact|mini|120|liquid-cooler/i.test(h)) return COOLERS.liquidCooler
       if (/pc.*cooler$|cooler.*mini/i.test(h)) return COOLERS.pcCoolerMini
       return COOLERS.cmTower
@@ -552,7 +554,7 @@ export function pickRealSpec(type, product, opts = {}) {
       if (/gold|mạ vàng|hoàng kim/i.test(h)) {
         return GPUS.gold_gpu
       }
-      if (/4060|7600|dual|2x|twin|ventus 2x|compact/i.test(h)) {
+      if (/4060|7600|dual|2x|twin|ventus 2x|compact|1650|1660|3050|3060/i.test(h)) {
         return GPUS.buildcores_2slot
       }
       if (/7800|7900|6800|6900|radeon\s*vii|nitro\+|xtx/i.test(h)) {

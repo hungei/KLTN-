@@ -311,6 +311,54 @@ def _get_spec(item: dict | None, key: str) -> Any:
     return item.get(key)
 
 
+def _extract_tokens(val: Any) -> set[str]:
+    """Extract normalized alphanumeric tokens from spec string or list."""
+    if not val:
+        return set()
+    if isinstance(val, (list, tuple, set)):
+        raw_list = val
+    else:
+        raw_list = re.split(r"[/,|+;\s]+", str(val))
+    tokens = set()
+    for item in raw_list:
+        clean = re.sub(r"[\s\-_]", "", str(item)).upper()
+        if clean:
+            tokens.add(clean)
+    return tokens
+
+
+def _is_compatible_socket(s1: Any, s2: Any) -> bool:
+    t1 = _extract_tokens(s1)
+    t2 = _extract_tokens(s2)
+    if not t1 or not t2:
+        return True
+    if t1 & t2:
+        return True
+    for a in t1:
+        for b in t2:
+            if a in b or b in a:
+                return True
+    return False
+
+
+def _extract_ddr_types(val: Any) -> set[str]:
+    """Extract DDR types like DDR3, DDR4, DDR5, LPDDR5, etc."""
+    if not val:
+        return set()
+    found = set(re.findall(r"L?P?DDR\d+", str(val).upper()))
+    if not found:
+        return _extract_tokens(val)
+    return found
+
+
+def _is_compatible_ram(r1: Any, r2: Any) -> bool:
+    t1 = _extract_ddr_types(r1)
+    t2 = _extract_ddr_types(r2)
+    if not t1 or not t2:
+        return True
+    return bool(t1 & t2)
+
+
 def check_builder_compatibility(selections: dict[str, dict]) -> dict[str, Any]:
     """
     Enhanced compatibility check using normalized spec data.
@@ -335,21 +383,17 @@ def check_builder_compatibility(selections: dict[str, dict]) -> dict[str, Any]:
         cpu_socket = _get_spec(cpu, "socket")
         mb_socket = _get_spec(mb, "socket")
         if cpu_socket and mb_socket:
-            norm_cpu = re.sub(r"[\s\-_]", "", str(cpu_socket)).upper()
-            norm_mb = re.sub(r"[\s\-_]", "", str(mb_socket)).upper()
-            if norm_cpu != norm_mb:
+            if not _is_compatible_socket(cpu_socket, mb_socket):
                 errors.append(
                     f"Socket CPU ({cpu_socket}) không khớp với socket Mainboard ({mb_socket})."
                 )
 
     # ── RAM ↔ Mainboard DDR Type ────────────────────────────────────────────
     if ram and mb:
-        ram_type = _get_spec(ram, "ramType")
-        mb_ram_type = _get_spec(mb, "ramType")
+        ram_type = _get_spec(ram, "ramType") or _get_spec(ram, "memory_type")
+        mb_ram_type = _get_spec(mb, "ramType") or _get_spec(mb, "memory_types")
         if ram_type and mb_ram_type:
-            norm_ram = re.sub(r"[\s\-_]", "", str(ram_type)).upper()
-            norm_mb_ram = re.sub(r"[\s\-_]", "", str(mb_ram_type)).upper()
-            if norm_ram != norm_mb_ram and norm_ram not in norm_mb_ram and norm_mb_ram not in norm_ram:
+            if not _is_compatible_ram(ram_type, mb_ram_type):
                 errors.append(
                     f"RAM {ram_type} không tương thích với Mainboard hỗ trợ {mb_ram_type}."
                 )
@@ -357,23 +401,29 @@ def check_builder_compatibility(selections: dict[str, dict]) -> dict[str, Any]:
     # ── CPU RAM support ↔ RAM type ──────────────────────────────────────────
     if cpu and ram:
         cpu_ram = _get_spec(cpu, "ramSupport")
-        ram_type = _get_spec(ram, "ramType")
+        ram_type = _get_spec(ram, "ramType") or _get_spec(ram, "memory_type")
         if cpu_ram and ram_type:
-            norm_cpu_ram = re.sub(r"[\s\-_]", "", str(cpu_ram)).upper()
-            norm_ram = re.sub(r"[\s\-_]", "", str(ram_type)).upper()
-            if norm_ram not in norm_cpu_ram:
+            if not _is_compatible_ram(cpu_ram, ram_type):
                 warnings.append(
                     f"CPU hỗ trợ {cpu_ram}, nhưng RAM đang chọn là {ram_type}."
                 )
 
     # ── Mainboard form factor ↔ Case ────────────────────────────────────────
     if mb and case:
-        mb_ff = _get_spec(mb, "formFactor")
-        case_supported = _get_spec(case, "supportedMainboards") or ""
+        mb_ff = _get_spec(mb, "formFactor") or _get_spec(mb, "form_factor")
+        case_supported = _get_spec(case, "supportedMainboards") or _get_spec(case, "supported_form_factors") or ""
         if mb_ff and case_supported:
-            norm_ff = re.sub(r"[\s\-_]", "", str(mb_ff)).upper()
-            norm_case = re.sub(r"[\s\-_]", "", str(case_supported)).upper()
-            if norm_ff not in norm_case:
+            mb_tokens = _extract_tokens(mb_ff)
+            case_tokens = _extract_tokens(case_supported)
+            matched = False
+            for m in mb_tokens:
+                for c in case_tokens:
+                    if m in c or c in m:
+                        matched = True
+                        break
+                if matched:
+                    break
+            if not matched:
                 errors.append(
                     f"Mainboard {mb_ff} không vừa với Case chỉ hỗ trợ {case_supported}."
                 )
@@ -381,11 +431,9 @@ def check_builder_compatibility(selections: dict[str, dict]) -> dict[str, Any]:
     # ── Cooler socket compatibility ─────────────────────────────────────────
     if cooler and cpu:
         cpu_socket = _get_spec(cpu, "socket")
-        cooler_sockets = _get_spec(cooler, "supportedSockets") or ""
+        cooler_sockets = _get_spec(cooler, "supportedSockets") or _get_spec(cooler, "supported_sockets") or ""
         if cpu_socket and cooler_sockets:
-            norm_cpu = re.sub(r"[\s\-_]", "", str(cpu_socket)).upper()
-            norm_cooler = re.sub(r"[\s\-_]", "", str(cooler_sockets)).upper()
-            if norm_cpu not in norm_cooler:
+            if not _is_compatible_socket(cpu_socket, cooler_sockets):
                 errors.append(
                     f"Tản nhiệt không hỗ trợ socket {cpu_socket} của CPU."
                 )

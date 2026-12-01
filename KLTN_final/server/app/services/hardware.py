@@ -4,6 +4,7 @@ import re
 from typing import Any
 
 from app.services.data_store import Product, store
+from app.services.builder_data import _is_compatible_socket, _is_compatible_ram
 
 
 def _to_int(value: Any) -> int:
@@ -116,19 +117,22 @@ def build_compatibility_report(product_ids: list[int]) -> dict[str, Any]:
     if cpu and motherboard:
         cpu_socket = cpu.technical_attributes.get("socket")
         motherboard_socket = motherboard.technical_attributes.get("socket")
-        if cpu_socket and motherboard_socket and cpu_socket != motherboard_socket:
+        if cpu_socket and motherboard_socket and not _is_compatible_socket(cpu_socket, motherboard_socket):
             errors.append(f"Socket CPU {cpu_socket} không khớp với socket mainboard {motherboard_socket}.")
 
     if motherboard and case:
-        motherboard_form_factor = motherboard.technical_attributes.get("form_factor")
-        supported_form_factors = case.technical_attributes.get("supported_form_factors", [])
-        if motherboard_form_factor and motherboard_form_factor not in supported_form_factors:
-            errors.append(f"Mainboard {motherboard_form_factor} không phù hợp với case hiện tại.")
+        motherboard_form_factor = motherboard.technical_attributes.get("form_factor") or motherboard.technical_attributes.get("formFactor")
+        supported_form_factors = case.technical_attributes.get("supported_form_factors") or case.technical_attributes.get("supportedMainboards") or []
+        if motherboard_form_factor and supported_form_factors:
+            s_ff = str(supported_form_factors).upper()
+            m_ff = str(motherboard_form_factor).upper()
+            if m_ff not in s_ff:
+                errors.append(f"Mainboard {motherboard_form_factor} không phù hợp với case hiện tại.")
 
     if ram and motherboard:
-        memory_type = ram.technical_attributes.get("memory_type")
-        supported_memory_types = motherboard.technical_attributes.get("memory_types", [])
-        if memory_type and memory_type not in supported_memory_types:
+        memory_type = ram.technical_attributes.get("memory_type") or ram.technical_attributes.get("ramType")
+        supported_memory_types = motherboard.technical_attributes.get("memory_types") or motherboard.technical_attributes.get("ramType") or []
+        if memory_type and supported_memory_types and not _is_compatible_ram(memory_type, supported_memory_types):
             errors.append(f"RAM {memory_type} không được mainboard hỗ trợ.")
 
     total_load = sum(product.estimated_wattage for product in selected_products if product.component_type != "psu")
@@ -227,5 +231,9 @@ def recommend_build(question: str) -> dict[str, Any]:
             }
         )
 
-    candidates.sort(key=lambda item: item["total_price"])
+    if budget and budget > 0:
+        # Chọn cấu hình tối ưu hiệu năng sát với trần ngân sách mà không vượt quá
+        candidates.sort(key=lambda item: item["total_price"], reverse=True)
+    else:
+        candidates.sort(key=lambda item: item["total_price"])
     return candidates[0] if candidates else {}

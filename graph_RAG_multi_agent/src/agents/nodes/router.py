@@ -2,12 +2,37 @@
 from __future__ import annotations
 
 from typing import Dict, Any, Optional
+import re
 
 from src.agents.nodes.state import PCBuildState
 from src.services.store_knowledge import (
     classify_user_intent,
     classify_user_intent_with_llm,
 )
+
+
+def _extract_clarification_budget_vnd(text: str, allow_bare_number: bool = False) -> int:
+    """Trích xuất ngân sách VND từ câu trả lời bổ sung của khách hàng (VD: 'tốn khoảng 25 triệu', '25tr', '25 củ', '25')."""
+    if not text:
+        return 0
+    low = text.lower().strip()
+    m = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:triệu|trieu|tr|củ|cu|m)\b", low)
+    if m:
+        val = float(m.group(1).replace(",", "."))
+        if 3 <= val <= 300:
+            return int(val * 1_000_000)
+    m_vnd = re.search(r"(\d{1,3}(?:[.,]\d{3}){2,})\s*(?:vnd|vnđ|đ|đồng)?", low)
+    if m_vnd:
+        val = int(re.sub(r"[.,]", "", m_vnd.group(1)))
+        if 3_000_000 <= val <= 300_000_000:
+            return val
+    if allow_bare_number:
+        m_bare = re.search(r"^(?:tầm|khoảng|tốn khoảng|cỡ|ngân sách|tầm khoảng|chừng)?\s*(\d{1,3})\s*$", low)
+        if m_bare:
+            val = int(m_bare.group(1))
+            if 5 <= val <= 200:
+                return val * 1_000_000
+    return 0
 
 
 def should_refine_loop(state: PCBuildState) -> str:
@@ -48,17 +73,86 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
 
     q_lower = query.lower().strip()
 
-    # Fast-track 0: Chốt chặn Scope, Clarification & General QA Guardrails (< 5ms)
+    # Fast-track 0: Chốt chặn Scope, Clarification Guardrails & Nối mạch bổ sung thông tin (< 5ms)
     rule_intent = classify_user_intent(query)
-    if rule_intent in ("out_of_scope", "clarification_needed", "general_qa"):
+
+    # Nếu lượt trước AI vừa hỏi làm rõ thông tin build PC (ngân sách / mục đích / màn hình),
+    # và lượt này người dùng cung cấp thêm dữ kiện (VD: "tốn khoảng 25 triệu", "chơi game tầm 20tr")
+    # -> Tự động gộp với yêu cầu gốc và đi thẳng vào DEEP_CONSULTATION, không bị lạc sang GENERAL_QA!
+    pending_clar = agent_memory.get_pending_clarification(session_id)
+    if pending_clar and rule_intent not in (
+        "out_of_scope", "store_policy", "troubleshoot", "email_quote",
+        "laptop_consultation", "desktop_consultation", "component_comparison"
+    ):
+        extracted_budget = _extract_clarification_budget_vnd(query, allow_bare_number=True)
+        purpose_keywords = [
+            "chơi game", "chiến game", "gaming", "game", "đồ họa", "render", "văn phòng",
+            "học tập", "lập trình", "code", "dev", "ai", "học máy", "giả lập", "ảo hóa",
+            "edit", "dựng phim", "3d", "livestream", "stream", "đa dụng", "làm việc",
+            "cs2", "valorant", "lol", "cyberpunk", "gta", "blender", "premiere", "photoshop", "autocad", "2k", "4k", "1080p"
+        ]
+        screen_keywords = [
+            "chưa có màn", "đã có màn", "có sẵn màn", "có màn rồi", "có rồi", "chưa có",
+            "chỉ thùng", "chỉ cây", "chỉ pc", "cả màn", "kèm màn", "không cần màn", "chưa có phụ kiện"
+        ]
+        has_purpose_ans = any(pk in q_lower for pk in purpose_keywords)
+        has_screen_ans = any(sk in q_lower for sk in screen_keywords)
+
+        if extracted_budget > 0 or has_purpose_ans or has_screen_ans:
+            merged_query = f"{pending_clar['query']} ({query.strip()})"
+            if extracted_budget > 0 or has_purpose_ans or classify_user_intent(merged_query) == "deep_consultation":
+                agent_memory.clear_pending_clarification(session_id)
+                agent_memory.flush_on_intent_shift(session_id, "deep_consultation")
+                if extracted_budget > 0:
+                    agent_memory.set_last_budget(session_id, extracted_budget)
+                print(f"\n🎯 [ROUTER TRIAGE] Nối mạch làm rõ: '{merged_query[:80]}' -> Nhóm: [DEEP_CONSULTATION] (Fast-track < 5ms)")
+                res: Dict[str, Any] = {
+                    "intent": "deep_consultation",
+                    "user_query": merged_query,
+                }
+                if extracted_budget > 0:
+                    res["budget_vnd"] = extracted_budget
+                return res
+            else:
+                # Mới trả lời màn hình/phụ kiện nhưng vẫn chưa có ngân sách hay mục đích -> lưu gộp để không mất dữ kiện
+                agent_memory.set_pending_clarification(session_id, merged_query)
+                print(f"\n🎯 [ROUTER TRIAGE] Cập nhật ngữ cảnh làm rõ: '{merged_query[:80]}' -> Nhóm: [CLARIFICATION_NEEDED]")
+                return {"intent": "clarification_needed", "user_query": merged_query}
+
+    if rule_intent in ("out_of_scope", "clarification_needed"):
         agent_memory.flush_on_intent_shift(session_id, rule_intent)
+        if rule_intent == "clarification_needed":
+            # Chỉ lưu làm yêu cầu gốc nếu chưa có yêu cầu gốc giàu ngữ cảnh hơn (tránh ghi đè bằng câu như "bộ pc của tôi đâu")
+            if not pending_clar or any(k in q_lower for k in ["build", "ráp", "lắp", "cấu hình", "vga", "gpu", "cpu", "asus", "msi", "gigabyte", "rtx", "ryzen", "intel"]):
+                agent_memory.set_pending_clarification(session_id, query)
         print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [{rule_intent.upper()}] (Fast-track < 5ms)")
         return {"intent": rule_intent}
+
+    rebuild_repair_keywords = [
+        "tiến hành sửa", "sửa cho tôi", "sửa lại cấu hình", "sửa cấu hình",
+        "sửa lại giúp", "sửa giúp tôi", "tiến hành đi", "sửa hộ tôi",
+        "fix lại", "fix cấu hình", "chỉnh lại cấu hình", "sửa lỗi", "sửa lại dàn",
+        "nâng cấp lại", "nâng cấp cấu hình", "tối ưu lại", "tối ưu lại cấu hình",
+        "thay main", "đổi main", "sửa main", "lệch socket", "amd gắn intel",
+        "intel gắn amd", "0 đồng", "không đưa ra được giá", "tổng cộng 0", "chưa tương thích",
+        "sửa lại bảng", "sửa lại giá",
+        "giữ nguyên cấu hình", "nâng ổ ssd", "nâng ram", "báo lại tổng tiền", "cắt giảm giúp", "cắt giảm xuống"
+    ]
+    if rule_intent == "deep_consultation" or any(kw in q_lower for kw in rebuild_repair_keywords):
+        agent_memory.clear_pending_clarification(session_id)
+        agent_memory.flush_on_intent_shift(session_id, "deep_consultation")
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [DEEP_CONSULTATION] (Fast-track < 5ms)")
+        return {"intent": "deep_consultation"}
 
     if rule_intent == "laptop_consultation":
         agent_memory.flush_on_intent_shift(session_id, rule_intent)
         print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [LAPTOP_CONSULTATION]")
         return {"intent": "laptop_consultation"}
+
+    if rule_intent == "desktop_consultation":
+        agent_memory.flush_on_intent_shift(session_id, rule_intent)
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [DESKTOP_CONSULTATION]")
+        return {"intent": "desktop_consultation"}
 
     if rule_intent == "email_quote":
         print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [EMAIL_QUOTE]")
@@ -126,19 +220,6 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         agent_memory.flush_on_intent_shift(session_id, rule_intent)
         print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [GREETING] (Fast-track < 5ms)")
         return {"intent": "greeting"}
-
-    rebuild_repair_keywords = [
-        "tiến hành sửa", "sửa cho tôi", "sửa lại cấu hình", "sửa cấu hình",
-        "sửa lại giúp", "sửa giúp tôi", "tiến hành đi", "sửa hộ tôi",
-        "fix lại", "fix cấu hình", "chỉnh lại cấu hình", "sửa lỗi", "sửa lại dàn",
-        "nâng cấp lại", "nâng cấp cấu hình", "tối ưu lại", "tối ưu lại cấu hình",
-        "thay main", "đổi main", "sửa main", "lệch socket", "amd gắn intel",
-        "intel gắn amd", "0 đồng", "không đưa ra được giá", "tổng cộng 0", "chưa tương thích",
-        "sửa lại bảng", "sửa lại giá",
-        "giữ nguyên cấu hình", "nâng ổ ssd", "nâng ram", "báo lại tổng tiền", "cắt giảm giúp", "cắt giảm xuống"
-    ]
-    if rule_intent == "deep_consultation" or any(kw in q_lower for kw in rebuild_repair_keywords):
-        return {"intent": "deep_consultation"}
 
     from src.agents.definition import get_default_llm
     llm = get_default_llm()

@@ -840,9 +840,6 @@ export default function PC3DViewer({
       setIsDreamSetup(true)
       setInspectedPart(null)
       handleSelectPreset(DREAM_SETUP_CAMERA_PRESETS[0])
-    } else if (activeBuildPreset && activeBuildPreset !== 'dream_pc' && isDreamSetup) {
-      setIsDreamSetup(false)
-      handleSelectPreset(CAMERA_PRESETS[0])
     }
   }, [activeBuildPreset])
 
@@ -851,10 +848,8 @@ export default function PC3DViewer({
     setIsDreamSetup(next)
     setInspectedPart(null)
     if (next) {
-      onApplyPreset?.('dream_pc')
       handleSelectPreset(DREAM_SETUP_CAMERA_PRESETS[0])
     } else {
-      onApplyPreset?.('flagship')
       handleSelectPreset(CAMERA_PRESETS[0])
     }
   }
@@ -1022,23 +1017,24 @@ export default function PC3DViewer({
         </div>
       )}
 
-      {/* ── Top HUD: Balanced & Symmetrical (Hidden during 360 Inspect) ──── */}
+      {/* ── Top HUD: Balanced & Responsive (Hidden during 360 Inspect) ──── */}
       {!inspectedPart && (
-        <div className="pc3d-hud-top flex items-center justify-between pointer-events-none">
+        <div className="pc3d-hud-top flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 pointer-events-none">
           {/* Left: Studio Environment & Dream Gaming Setup 3D Transition */}
-          <div className="flex items-center gap-1.5 pointer-events-auto">
+          <div className="flex items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0">
             {/* Showroom Sáng vs Dark Studio Toggle */}
             <button
               type="button"
               onClick={() => setEnvKey((k) => (k === 'showroom' ? 'buildcores' : 'showroom'))}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all shadow-md ${
+              className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all shadow-md whitespace-nowrap ${
                 isLight
                   ? 'bg-white/95 text-slate-800 border border-slate-200/80 hover:bg-slate-50'
                   : 'bg-slate-950/85 text-amber-300 border border-amber-500/30 hover:bg-slate-900'
               }`}
             >
-              <Sun className={`h-3.5 w-3.5 ${isLight ? 'text-amber-500' : 'text-amber-400'}`} />
-              <span>{isLight ? 'Showroom Sáng' : 'Dark Studio'}</span>
+              <Sun className={`h-3.5 w-3.5 shrink-0 ${isLight ? 'text-amber-500' : 'text-amber-400'}`} />
+              <span className="hidden sm:inline">{isLight ? 'Showroom Sáng' : 'Dark Studio'}</span>
+              <span className="sm:hidden">{isLight ? 'Sáng' : 'Tối'}</span>
             </button>
 
             {/* Dream Setup 3D Full Gaming Room Switcher */}
@@ -1046,19 +1042,20 @@ export default function PC3DViewer({
               type="button"
               onClick={handleToggleDreamSetup}
               title="Chuyển cảnh sang Góc Gaming Dream Setup 3D hoàn chỉnh (Bàn ghế, 2 Màn hình, Phím Chuột, Loa, Tai nghe & Dàn PC)"
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black transition-all shadow-lg select-none cursor-pointer ${
+              className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-black transition-all shadow-lg select-none cursor-pointer whitespace-nowrap ${
                 isDreamSetup
-                  ? 'bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 text-white ring-2 ring-purple-300 shadow-purple-500/50 scale-105'
-                  : 'bg-gradient-to-r from-purple-950/90 to-indigo-950/90 text-purple-200 border border-purple-500/50 hover:border-purple-400 hover:scale-102 hover:shadow-purple-500/30'
+                  ? 'bg-gradient-to-r from-purple-600 via-pink-600 to-indigo-600 text-white ring-2 ring-purple-300 shadow-purple-500/50 sm:scale-105'
+                  : 'bg-gradient-to-r from-purple-950/90 to-indigo-950/90 text-purple-200 border border-purple-500/50 hover:border-purple-400 hover:shadow-purple-500/30'
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5 text-purple-300 animate-pulse" />
-              <span>{isDreamSetup ? 'Thoát Góc Gaming 3D' : 'Dream Setup 3D (Góc Gaming)'}</span>
+              <Sparkles className="h-3.5 w-3.5 text-purple-300 animate-pulse shrink-0" />
+              <span className="hidden sm:inline">{isDreamSetup ? 'Thoát Góc Gaming 3D' : 'Dream Setup 3D (Góc Gaming)'}</span>
+              <span className="sm:hidden">{isDreamSetup ? 'Thoát 3D' : 'Dream 3D'}</span>
             </button>
           </div>
 
           {/* Center: Camera Preset Dropdown Menu */}
-          <div className="relative pointer-events-auto">
+          <div className="relative pointer-events-auto shrink-0">
             <button
               type="button"
               onPointerDown={(e) => e.stopPropagation()}
@@ -1067,17 +1064,17 @@ export default function PC3DViewer({
                 setShowCameraMenu((m) => !m)
               }}
               title="Nhấn để đổi góc nhìn camera 3D"
-              className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-white/15 backdrop-blur-xl shadow-lg transition-all text-xs font-bold text-white select-none cursor-pointer"
+              className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-white/15 backdrop-blur-xl shadow-lg transition-all text-[11px] sm:text-xs font-bold text-white select-none cursor-pointer whitespace-nowrap"
             >
-              <Camera className="h-3 w-3 text-cyan-400" />
-              <span>{activeCameraList[safePresetIndex]?.name}</span>
-              <ChevronDown className="h-3 w-3 text-slate-400" />
+              <Camera className="h-3 w-3 text-cyan-400 shrink-0" />
+              <span className="max-w-[115px] sm:max-w-none truncate">{activeCameraList[safePresetIndex]?.name}</span>
+              <ChevronDown className="h-3 w-3 text-slate-400 shrink-0" />
             </button>
 
             {showCameraMenu && (
               <div
                 onPointerDown={(e) => e.stopPropagation()}
-                className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-52 bg-slate-950/95 border border-white/15 rounded-2xl p-1.5 shadow-2xl backdrop-blur-2xl z-50 flex flex-col gap-0.5"
+                className="absolute top-full left-0 sm:left-1/2 sm:-translate-x-1/2 mt-2 w-52 bg-slate-950/95 border border-white/15 rounded-2xl p-1.5 shadow-2xl backdrop-blur-2xl z-50 flex flex-col gap-0.5"
               >
                 {activeCameraList.map((p, idx) => (
                   <button
@@ -1103,12 +1100,12 @@ export default function PC3DViewer({
           </div>
 
           {/* Right: Symmetrical Action Icons Pill */}
-          <div className="flex items-center gap-1 p-1 rounded-full bg-slate-950/80 border border-white/15 backdrop-blur-xl shadow-xl pointer-events-auto">
+          <div className="flex items-center gap-0.5 sm:gap-1 p-0.5 sm:p-1 rounded-full bg-slate-950/80 border border-white/15 backdrop-blur-xl shadow-xl pointer-events-auto shrink-0">
             <button
               type="button"
               onClick={() => setShowGlass((g) => !g)}
               title={`${showGlass ? 'Tháo' : 'Lắp'} kính cường lực (G)`}
-              className={`h-7 w-7 flex items-center justify-center rounded-full transition-colors ${
+              className={`h-6 w-6 sm:h-7 sm:w-7 flex items-center justify-center rounded-full transition-colors ${
                 !showGlass ? 'bg-cyan-500/30 text-cyan-300' : 'text-slate-300 hover:text-white hover:bg-white/10'
               }`}
             >
@@ -1118,7 +1115,7 @@ export default function PC3DViewer({
               type="button"
               onClick={() => setAutoRotate((r) => !r)}
               title="Tự động xoay 360° (Space)"
-              className={`h-7 w-7 flex items-center justify-center rounded-full transition-colors ${
+              className={`h-6 w-6 sm:h-7 sm:w-7 flex items-center justify-center rounded-full transition-colors ${
                 autoRotate ? 'bg-cyan-500/30 text-cyan-300' : 'text-slate-300 hover:text-white hover:bg-white/10'
               }`}
             >
@@ -1128,7 +1125,7 @@ export default function PC3DViewer({
               type="button"
               onClick={resetCamera}
               title="Đặt lại góc nhìn (R)"
-              className="h-7 w-7 flex items-center justify-center rounded-full text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+              className="h-6 w-6 sm:h-7 sm:w-7 flex items-center justify-center rounded-full text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -1136,7 +1133,7 @@ export default function PC3DViewer({
               type="button"
               onClick={takeScreenshot}
               title="Chụp ảnh cấu hình"
-              className="h-7 w-7 flex items-center justify-center rounded-full text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+              className="h-6 w-6 sm:h-7 sm:w-7 flex items-center justify-center rounded-full text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
             >
               <ImageDown className="h-3.5 w-3.5" />
             </button>
@@ -1144,7 +1141,7 @@ export default function PC3DViewer({
               type="button"
               onClick={toggleFullscreen}
               title="Toàn màn hình"
-              className="h-7 w-7 flex items-center justify-center rounded-full text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+              className="h-6 w-6 sm:h-7 sm:w-7 flex items-center justify-center rounded-full text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
             >
               {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
             </button>
@@ -1152,7 +1149,7 @@ export default function PC3DViewer({
               type="button"
               onClick={() => setShowHelp((h) => !h)}
               title="Hướng dẫn phím tắt"
-              className={`h-7 w-7 flex items-center justify-center rounded-full transition-colors ${
+              className={`hidden sm:flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
                 showHelp ? 'bg-cyan-500/30 text-cyan-300' : 'text-slate-300 hover:text-white hover:bg-white/10'
               }`}
             >
@@ -1183,7 +1180,7 @@ export default function PC3DViewer({
       )}
 
       {/* ── Bottom HUD: Symmetrical VinFast Carousel & Controls ── */}
-      <div className="pc3d-hud-bottom flex items-center justify-between gap-1 sm:gap-2 pointer-events-none">
+      <div className="pc3d-hud-bottom flex flex-wrap sm:flex-nowrap items-center justify-center sm:justify-between gap-1.5 sm:gap-2 pointer-events-none">
         {/* Left: Hotspot Toggle & Chunked Streaming Progress Indicator */}
         <div className="flex items-center gap-1 sm:gap-1.5 pointer-events-auto shrink-0">
           {/* Hotspots Toggle */}

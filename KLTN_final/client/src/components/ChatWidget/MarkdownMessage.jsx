@@ -4,7 +4,7 @@ import remarkGfm from 'remark-gfm'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Laptop, Cpu, ShoppingCart, ExternalLink, HardDrive, Monitor,
-  CheckCircle2, Loader2, Zap, Fan, Box, Layers, CheckCheck
+  CheckCircle2, Loader2, Zap, Fan, Box, Layers, CheckCheck, Eye
 } from 'lucide-react'
 import { formatPrice } from '../../utils/formatPrice.js'
 import { useCart } from '../../context/CartContext.jsx'
@@ -80,6 +80,35 @@ const BLACKLIST_KEYWORDS = [
   'chú ý', 'giải pháp', 'điều', 'kết quả', 'mục tiêu'
 ]
 
+export function inferProductType(name = '', rawCat = '') {
+  const lowN = (name || '').toLowerCase()
+  const lowC = (rawCat || '').toLowerCase()
+
+  // 1. Nhận diện ưu tiên theo tên cụ thể của thiết bị ngoại vi & linh kiện
+  if (lowN.includes('chuột') || lowN.includes('mouse')) return 'Chuột'
+  if (lowN.includes('bàn phím') || lowN.includes('keyboard')) return 'Bàn phím'
+  if (lowN.includes('tai nghe') || lowN.includes('headphone') || lowN.includes('loa') || lowN.includes('soundbar')) return 'Âm thanh'
+  if (lowN.includes('phần mềm') || lowN.includes('windows') || lowN.includes('office') || lowN.includes('antivirus')) return 'Phần mềm'
+  if (lowN.includes('màn hình') || lowN.includes('monitor')) return 'Màn hình'
+
+  // 2. Linh kiện PC cốt lõi
+  if (lowC.includes('cpu') || lowN.includes('cpu ') || lowN.includes('core i') || lowN.includes('ryzen')) return 'CPU'
+  if (lowC.includes('gpu') || lowC.includes('vga') || lowN.includes('card màn hình') || lowN.includes('vga') || lowN.includes('geforce') || lowN.includes('radeon') || lowN.includes('rtx') || lowN.includes('gtx')) return 'VGA / GPU'
+  if (lowC.includes('mainboard') || lowN.includes('mainboard') || lowN.includes('bo mạch')) return 'Mainboard'
+  if (lowC.includes('ram') || lowN.includes(' ram') || lowN.startsWith('ram') || lowN.includes('bộ nhớ/ ram') || lowN.includes('bộ nhớ')) return 'RAM'
+  if (lowC.includes('storage') || lowC.includes('ssd') || lowN.includes('ssd') || lowN.includes('ổ cứng') || lowN.includes('nvme')) return 'Ổ cứng'
+  if (lowC.includes('psu') || lowC.includes('nguồn') || lowN.includes('nguồn') || lowN.includes('psu') || lowN.includes('power')) return 'Nguồn'
+  if (lowC.includes('cooler') || lowC.includes('tản') || lowN.includes('tản nhiệt') || lowN.includes('cooler') || lowN.includes('aio')) return 'Tản nhiệt'
+  if (lowC.includes('case') || lowN.includes('vỏ case') || lowN.includes('thùng máy') || lowN.includes('case')) return 'Case'
+
+  // 3. Máy tính để bàn & Laptop
+  if (lowN.includes('máy tính để bàn') || lowN.includes('pc đồng bộ') || lowN.includes('pc lắp sẵn')) return 'Desktop PC'
+  if (lowN.includes('laptop') || lowN.includes('macbook') || lowN.includes('thinkpad') || lowN.includes('zenbook') || lowC.includes('laptop')) return 'Laptop'
+
+  if (rawCat && rawCat !== 'Product' && rawCat !== 'Linh kiện' && rawCat !== 'linhkien') return rawCat
+  return 'Linh kiện'
+}
+
 /**
  * Trích xuất toàn bộ danh sách sản phẩm được AI đề xuất trong văn bản trả lời:
  * - Hỗ trợ định dạng Laptop (Lựa chọn #1, #2, #3 kèm SKU và Giá)
@@ -100,6 +129,7 @@ function extractProductsFromMarkdown(text) {
     const addProd = (name, rawName, sku, price, catType) => {
       let cleanN = safeCleanString(name.replace(/\*\*/g, '').replace(/`/g, ''))
       cleanN = cleanN.replace(/^(?:phương án|lựa chọn|mẫu|option)\s*#?\d*[:.–\s]*/i, '').trim()
+      cleanN = cleanN.replace(/^[\d.\s–—#-]+/, '').trim()
       if (!cleanN || cleanN.length < 3) return
       // Loại bỏ nếu tên kết thúc bằng dấu hai chấm hoặc dấu câu (tiêu đề đoạn/mục)
       if (/[:?.!]$/.test(cleanN)) return
@@ -120,10 +150,20 @@ function extractProductsFromMarkdown(text) {
 
       seenNames.add(lowN)
       const isLap = catType.toLowerCase().includes('laptop') || lowN.includes('laptop')
+      
+      // Bóc tách số lượng từ rawName (Ví dụ: "2 x Bộ nhớ/ Ram Desktop Apacer..." -> quantity = 2)
+      let quantity = 1
+      const safeRaw = safeCleanString(rawName) || cleanN
+      const mQty = safeRaw.match(/^(?:(\d+)\s*[xX*]|\((\d+)\s*[xX*]\))/)
+      if (mQty) {
+        quantity = parseInt(mQty[1] || mQty[2], 10) || 1
+      }
+
       products.push({
         id: sku || `prod_${Date.now()}_${products.length}`,
         name: cleanN,
-        rawName: safeCleanString(rawName) || cleanN,
+        rawName: safeRaw,
+        quantity: quantity,
         sku: sku || 'Chính hãng',
         price: price || 0,
         category: isLap ? 'laptop' : 'linhkien',
@@ -144,8 +184,8 @@ function extractProductsFromMarkdown(text) {
 
       // 1.1 Khối tra cứu linh kiện đơn lẻ:
       // ### 📋 THÔNG TIN CHI TIẾT LINH KIỆN: Card màn hình ASUS Dual...
-      // hoặc ### 📋 THÔNG TIN CHI TIẾT LINH KIỆN #1: ...
-      const mInquiry = heading.match(/(?:THÔNG TIN CHI TIẾT LINH KIỆN|CHI TIẾT LINH KIỆN|CHI TIẾT SẢN PHẨM|TRA CỨU SẢN PHẨM|SẢN PHẨM GỢI Ý|LỰA CHỌN KHUYÊN DÙNG)(?:\s*#\d+)?[:\s-]+([^\n]+)/i)
+      // hoặc ### 🏆 SẢN PHẨM RẺ NHẤT: ...
+      const mInquiry = heading.match(/(?:THÔNG TIN CHI TIẾT LINH KIỆN|CHI TIẾT LINH KIỆN|CHI TIẾT SẢN PHẨM|TRA CỨU SẢN PHẨM|SẢN PHẨM GỢI Ý|LỰA CHỌN KHUYÊN DÙNG|SẢN PHẨM RẺ NHẤT|SẢN PHẨM ĐẮT NHẤT|SẢN PHẨM MẮC NHẤT|TOP SẢN PHẨM)(?:[^\n:]*?)?[:\s-]+([^\n]+)/i)
       if (mInquiry) {
         const rawTitle = mInquiry[1].replace(/^[📋⚙️🔍💻💡🏆\s#\d:–-]+/, '').trim()
         if (rawTitle && !BLACKLIST_KEYWORDS.some(kw => rawTitle.toLowerCase().includes(kw))) {
@@ -154,7 +194,7 @@ function extractProductsFromMarkdown(text) {
           const mCat = s.match(/(?:Loại linh kiện|Phân loại)[^\n`]*`([^`]+)`/i)
           const sku = mSku ? mSku[1].trim() : ''
           const pNum = mPrice ? parseInt(mPrice[1].replace(/[.,]/g, ''), 10) : 0
-          const cat = mCat ? mCat[1].trim() : 'Linh kiện'
+          const cat = inferProductType(rawTitle, mCat ? mCat[1].trim() : '')
           addProd(rawTitle, rawTitle, sku, pNum, cat)
           continue
         }
@@ -164,20 +204,29 @@ function extractProductsFromMarkdown(text) {
       const mPrice = s.match(/Giá.*?([\d]{1,3}(?:[.,]\d{3})+)/i)
       const hasSku = Boolean(mSku && mSku[1].trim().length >= 3)
       const hasPrice = Boolean(mPrice)
-      const isLaptopHeading = lowHeading.includes('laptop') || /acer|asus|dell|hp|lenovo|msi|macbook|thinkpad|legion|tuf|rog|vivobook|zenbook|loq|victus|pavilion|ideapad/i.test(lowHeading)
+      const isLaptopHeading = lowHeading.includes('laptop') || lowHeading.includes('macbook') || /^(?:💻\s*)?(?:lựa chọn\s*#?\d*[:\s-]*)?laptop/i.test(heading)
 
-      if ((isLaptopHeading || hasSku) && (hasSku || hasPrice)) {
+      if (isLaptopHeading && (hasSku || hasPrice)) {
         const cleanTitle = heading.replace(/^[💻\s#\d:–-]+/, '').replace(/^Lựa chọn\s*#?\d*[:.–\s]*/i, '').trim()
         if (cleanTitle && !BLACKLIST_KEYWORDS.some(kw => cleanTitle.toLowerCase().includes(kw))) {
           const sku = mSku ? mSku[1].trim() : ''
           const pNum = mPrice ? parseInt(mPrice[1].replace(/[.,]/g, ''), 10) : 0
           addProd(cleanTitle, cleanTitle, sku, pNum, 'Laptop')
         }
+      } else if (hasSku && hasPrice) {
+        const cleanTitle = heading.replace(/^[📋⚙️🔍💻💡🏆\s#\d:–-]+/, '').replace(/^Lựa chọn\s*#?\d*[:.–\s]*/i, '').trim()
+        if (cleanTitle && !BLACKLIST_KEYWORDS.some(kw => cleanTitle.toLowerCase().includes(kw))) {
+          const sku = mSku ? mSku[1].trim() : ''
+          const pNum = mPrice ? parseInt(mPrice[1].replace(/[.,]/g, ''), 10) : 0
+          const mCat = s.match(/(?:Loại linh kiện|Phân loại)[^\n`]*`([^`]+)`/i)
+          const cat = inferProductType(cleanTitle, mCat ? mCat[1].trim() : '')
+          addProd(cleanTitle, cleanTitle, sku, pNum, cat)
+        }
       }
     }
 
-    // 2. Quét bảng ráp PC 8 món chuẩn (Deterministic PC Build Table)
-    const pcBuildRowRegex = /\|\s*\d+\s*\|\s*(?:[^\w\s]*\s*)?\*\*?([A-Za-z0-9\s/]+?)\*\*?\s*\|\s*([^|]+?)\s*\|\s*([\d.,]+)\s*(?:VND|VNĐ|đ|₫)\s*\|/gi
+    // 2. Quét bảng ráp PC chuẩn (Hỗ trợ 4 cột hoặc 5 cột, có hoặc không có in đậm, có hoặc không có emoji)
+    const pcBuildRowRegex = /\|\s*\d+\s*\|\s*(?:[^\w\s]*\s*)?(?:\*{1,2})?([A-Za-z0-9\s/]+?)(?:\*{1,2})?\s*\|\s*([^|]+?)\s*\|\s*([\d.,]+)\s*(?:VND|VNĐ|đ|₫)/gi
     let pcMatch
     const VALID_PC_CATS = new Set(['cpu', 'mainboard', 'main', 'ram', 'gpu', 'vga', 'storage', 'ssd', 'hdd', 'psu', 'nguồn', 'case', 'cooler', 'tản'])
     while ((pcMatch = pcBuildRowRegex.exec(safeText)) !== null) {
@@ -302,46 +351,51 @@ function findBestStoreMatch(items, product) {
   }
 
   const pName = (product.name || '').toLowerCase()
-  const isLinhKien = (product.category || '').toLowerCase() === 'linhkien'
+  const pType = (product.type || product.category || '').toLowerCase()
 
-  // 2. Lọc loại trừ sản phẩm không đúng phân loại
-  const filtered = items.filter(it => {
-    const itName = (it.name || '').toLowerCase()
-    const itCat = (it.category_slug || it.category || '').toLowerCase()
-    if (product.category === 'laptop' && !itCat.includes('laptop')) return false
-    if (isLinhKien) {
-      if (itCat.includes('laptop')) return false
-      // Không gán bộ PC dựng sẵn vào linh kiện lẻ
-      if (itName.includes('bộ linh kiện lắp ráp') || itName.includes('pc gaming apollo') || itName.includes('pc phong vũ')) {
-        return false
-      }
-    }
-    return true
-  })
-
-  const candidates = filtered.length > 0 ? filtered : items
-
-  // 3. Chấm điểm theo độ khớp model và token
-  const cleanQ = pName.replace(/[^\w\s-]/g, ' ')
+  // 2. Chấm điểm theo độ khớp model và token kèm phạt phân loại sai
+  const cleanQ = pName.replace(/[\/().,-]/g, ' ')
   const tokens = cleanQ.split(/\s+/).filter(t => t.length >= 2)
   const modelTokens = tokens.filter(t => /\d/.test(t))
 
   let best = null
-  let maxScore = -9999
+  let maxScore = -999999
 
-  for (const it of candidates) {
+  for (const it of items) {
     const itName = (it.name || '').toLowerCase()
+    const itCat = (it.category_slug || it.category || '').toLowerCase()
+
+    // Phạt cực nặng nếu sản phẩm thuộc loại linh kiện khác hẳn (ví dụ đang tìm Mainboard mà kết quả là RAM)
+    if (anyMatches(pType, ['mainboard', 'motherboard', 'main']) && (itName.includes('ram') || itCat.includes('ram') || itCat.includes('laptop'))) {
+      continue
+    }
+    if (anyMatches(pType, ['ram']) && (itName.includes('mainboard') || itName.includes('vga') || itCat.includes('laptop'))) {
+      continue
+    }
+    if (anyMatches(pType, ['cpu']) && (itName.includes('tản') || itName.includes('cooler') || itName.includes('fan'))) {
+      continue
+    }
+    if (anyMatches(pType, ['gpu', 'vga']) && (!itName.includes('vga') && !itName.includes('geforce') && !itName.includes('radeon') && !itName.includes('rtx') && !itName.includes('gtx'))) {
+      continue
+    }
+
     let score = 0
 
     if (modelTokens.length > 0) {
-      const modelMatches = modelTokens.filter(m => itName.includes(m)).length
-      if (modelMatches === modelTokens.length) score += 1500
-      else if (modelMatches > 0) score += modelMatches * 400
-      else score -= 1000
+      for (const m of modelTokens) {
+        if (itName.includes(m)) {
+          score += 4000
+        } else {
+          score -= 1000
+        }
+      }
     }
 
-    const tokenMatches = tokens.filter(t => itName.includes(t)).length
-    score += tokenMatches * 50
+    for (const t of tokens) {
+      if (itName.includes(t)) {
+        score += 150
+      }
+    }
 
     if (score > maxScore) {
       maxScore = score
@@ -349,7 +403,13 @@ function findBestStoreMatch(items, product) {
     }
   }
 
-  return best || candidates[0]
+  return best || items[0]
+}
+
+function anyMatches(str, keywords) {
+  if (!str) return false
+  const s = str.toLowerCase()
+  return keywords.some(k => s.includes(k))
 }
 
 /**
@@ -357,34 +417,26 @@ function findBestStoreMatch(items, product) {
  */
 async function searchProductSmart(product) {
   const rawQuery = product.sku && product.sku !== 'Chính hãng' ? product.sku : product.name?.replace(/\(.*?\)/g, '').trim()
-  const query = safeCleanString(rawQuery)
+  let query = safeCleanString(rawQuery)
   if (!query) return null
 
-  const params = { q: query }
-  if (product.category) params.category = product.category
+  // Làm sạch tiền tố tiếng Việt dài và ký tự gây phân tách sai
+  const cleanQ = query
+    .replace(/^(?:Bộ nhớ\/ Ram Desktop|Bộ nhớ\/ Ram|Bộ nhớ trong\/ RAM|Ổ cứng gắn trong\/ SSD|Ổ cứng SSD|Thùng máy\/ Case|Thùng máy|Vỏ máy tính|Nguồn máy tính|Bộ vi xử lý\/ CPU|Tản nhiệt nước AIO|Tản nhiệt khí|VGA|Card đồ họa)\s+/i, '')
+    .replace(/[\/(),]/g, ' ')
+    .trim()
 
+  // 1. Thử tìm với cleanQ
   try {
-    const items = await getProducts(params)
+    const items = await getProducts({ q: cleanQ })
     if (Array.isArray(items) && items.length > 0) {
       const match = findBestStoreMatch(items, product)
       if (match) return match
     }
   } catch {}
 
-  // Fallback 1: Lọc bỏ tiền tố danh mục tiếng Việt dài ("Nguồn máy tính", "Thùng máy", v.v.)
-  const stripped = query.replace(/^(?:Ngu[oồ]n(?: m[aá]y t[ií]nh)?|Th[uù]ng m[aá]y|V[oỏ] m[aá]y t[ií]nh|T[aả]n nhi[eệ]t(?: kh[ií] CPU)?|Bo m[aạ]ch ch[uủ]|B[oộ] nh[oớ] RAM|B[oộ] nh[oớ]|Card [đd][oồ] h[oọ]a|[OỔ] c[uứ]ng SSD|[OỔ] c[uứ]ng HDD)\s+/i, '').trim()
-  if (stripped && stripped !== query) {
-    try {
-      const items = await getProducts({ q: stripped, category: product.category })
-      if (Array.isArray(items) && items.length > 0) {
-        const match = findBestStoreMatch(items, product)
-        if (match) return match
-      }
-    } catch {}
-  }
-
-  // Fallback 2: Trích xuất các mã model chứa số (ví dụ C650B, M100A, A410, RTX 4060)
-  const modelTokens = query.split(/\s+/).filter(t => /\d/.test(t) && t.length >= 3)
+  // 2. Thử tìm với modelTokens (ví dụ: "B650M HDV", "7500F", "RTX 4060", "LE240 V2")
+  const modelTokens = cleanQ.split(/\s+/).filter(t => /\d/.test(t) && t.length >= 3)
   if (modelTokens.length > 0) {
     try {
       const modelQuery = modelTokens.slice(0, 2).join(' ')
@@ -395,6 +447,15 @@ async function searchProductSmart(product) {
       }
     } catch {}
   }
+
+  // 3. Fallback tìm với query ban đầu
+  try {
+    const items = await getProducts({ q: query })
+    if (Array.isArray(items) && items.length > 0) {
+      const match = findBestStoreMatch(items, product)
+      if (match) return match
+    }
+  } catch {}
 
   return null
 }
@@ -434,16 +495,14 @@ export function ProductMiniCard({ product }) {
         targetProduct = await searchProductSmart(product)
       }
 
-      if (targetProduct && targetProduct.id) {
-        // Kiểm tra nếu là cặp RAM 2 thanh (2x), tự động thêm 2 sản phẩm vào giỏ
-        const rawN = (product.rawName || product.name || '').toLowerCase()
-        const qty = /^(?:2\s*[x*]|\(2\s*[x*]\))/.test(rawN) ? 2 : 1
+      const rawN = (product.rawName || product.name || '').toLowerCase()
+      const mQty = rawN.match(/^(?:(\d+)\s*[xX*]|\((\d+)\s*[xX*]\))/)
+      const qty = product.quantity || (mQty ? (parseInt(mQty[1] || mQty[2], 10) || 1) : 1)
 
+      if (targetProduct && targetProduct.id) {
         add(targetProduct, qty)
         addToast(`Đã thêm ${qty > 1 ? qty + 'x ' : ''}"${targetProduct.name.slice(0, 32)}..." vào giỏ hàng`, 'success')
       } else {
-        const rawN = (product.rawName || product.name || '').toLowerCase()
-        const qty = /^(?:2\s*[x*]|\(2\s*[x*]\))/.test(rawN) ? 2 : 1
         add({
           id: product.sku && product.sku !== 'Chính hãng' ? product.sku : product.id,
           name: product.name,
@@ -452,7 +511,7 @@ export function ProductMiniCard({ product }) {
           category: product.category || 'linhkien',
           imageUrls: []
         }, qty)
-        addToast(`Đã thêm "${product.name.slice(0, 32)}..." vào giỏ hàng`, 'success')
+        addToast(`Đã thêm ${qty > 1 ? qty + 'x ' : ''}"${product.name.slice(0, 32)}..." vào giỏ hàng`, 'success')
       }
     } catch (err) {
       console.warn('handleAddToCart error:', err)
@@ -468,9 +527,9 @@ export function ProductMiniCard({ product }) {
   const displayPrice = product.price > 0 ? product.price : (realProduct?.price ?? 0)
 
   return (
-    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 rounded-xl border border-surface-200 bg-white shadow-xs hover:border-brand/40 hover:shadow-sm transition-all duration-200">
+    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 rounded-xl border border-surface-200 dark:border-slate-700 bg-white dark:bg-slate-900/90 shadow-xs hover:border-brand/40 hover:shadow-sm transition-all duration-200">
       <div className="flex items-center gap-3 min-w-0 flex-1">
-        <div className="h-11 w-11 flex-shrink-0 flex items-center justify-center rounded-lg bg-surface-50 border border-surface-200 overflow-hidden text-brand p-1">
+        <div className="h-11 w-11 flex-shrink-0 flex items-center justify-center rounded-lg bg-surface-50 dark:bg-slate-800 border border-surface-200 dark:border-slate-700 overflow-hidden text-brand p-1">
           {displayImage ? (
             <img
               src={displayImage}
@@ -494,7 +553,7 @@ export function ProductMiniCard({ product }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-surface-100 text-ink-muted">
-              {product.type || (realProduct?.category === 'laptop' ? 'Laptop' : 'Linh kiện')}
+              {inferProductType(displayName, realProduct?.component_type || realProduct?.category || product.type)}
             </span>
             <span className="text-[10px] text-positive-600 font-medium flex items-center gap-0.5">
               <CheckCircle2 className="h-3 w-3 inline" /> Sẵn hàng
@@ -511,10 +570,10 @@ export function ProductMiniCard({ product }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto justify-end border-t sm:border-t-0 pt-2 sm:pt-0 border-surface-100 shrink-0">
+      <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto justify-end border-t sm:border-t-0 pt-2 sm:pt-0 border-surface-100 dark:border-slate-800 shrink-0">
         <Link
           to={realProduct?.id ? `/products/${encodeURIComponent(String(realProduct.id))}` : `/products?q=${safeEncodeURIComponent(product.sku && product.sku !== 'Chính hãng' ? product.sku : (product.name || '').replace(/\(.*?\)/g, '').trim())}`}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-surface-200 text-xs font-medium text-ink hover:text-brand hover:border-brand/40 transition-colors bg-surface-50 hover:bg-white shrink-0"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-surface-200 dark:border-slate-700 text-xs font-medium text-ink hover:text-brand hover:border-brand/40 transition-colors bg-surface-50 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 shrink-0"
           title="Xem chi tiết sản phẩm"
         >
           <ExternalLink className="h-3 w-3" />
@@ -523,7 +582,7 @@ export function ProductMiniCard({ product }) {
         <button
           onClick={handleAddToCart}
           disabled={adding}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-100 hover:bg-surface-200 text-ink text-xs font-medium border border-surface-200 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-100 dark:bg-slate-800 hover:bg-surface-200 dark:hover:bg-slate-700 text-ink text-xs font-medium border border-surface-200 dark:border-slate-700 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 shrink-0"
           title="Thêm sản phẩm này vào giỏ hàng"
         >
           {adding ? (
@@ -544,7 +603,9 @@ export function ProductMiniCard({ product }) {
 export default function MarkdownMessage({ content, isBot = true }) {
   const { add } = useCart()
   const { addToast } = useToast()
+  const navigate = useNavigate()
   const [addingAll, setAddingAll] = useState(false)
+  const [opening3D, setOpening3D] = useState(false)
 
   const cleanContent = useMemo(() => safeCleanString(content), [content])
 
@@ -553,26 +614,106 @@ export default function MarkdownMessage({ content, isBot = true }) {
     return extractProductsFromMarkdown(cleanContent)
   }, [cleanContent, isBot])
 
+  // Nhận diện cấu hình PC (nếu có từ 3 linh kiện máy tính trở lên hoặc sản phẩm có phân loại linh kiện)
+  const isPcBuild = useMemo(() => {
+    if (!products || products.length < 3) return false
+    const validCats = ['cpu', 'mainboard', 'main', 'gpu', 'vga', 'ram', 'ssd', 'storage', 'psu', 'nguồn', 'case', 'cooler', 'tản']
+    const pcCount = products.filter(p => {
+      const typeStr = (p.type || '').toLowerCase()
+      const catStr = (p.category || '').toLowerCase()
+      return validCats.some(c => typeStr.includes(c)) || catStr === 'linhkien'
+    }).length
+    return pcCount >= 3
+  }, [products])
+
+  const handleOpen3DBuilder = async () => {
+    if (opening3D) return
+    setOpening3D(true)
+    try {
+      addToast('Đang kết nối và đồng bộ linh kiện sang phòng lab 3D...', 'info')
+
+      // Đóng gói mảng linh kiện AI và làm giàu bằng dữ liệu thật từ kho hàng (ảnh, ID, specs)
+      const aiItems = await Promise.all(
+        products.map(async (prod) => {
+          let storeProd = null
+          try {
+            storeProd = await searchProductSmart(prod)
+          } catch {}
+
+          const rawN = (prod.rawName || prod.name || '').toLowerCase()
+          const mQty = rawN.match(/^(?:(\d+)\s*[xX*]|\((\d+)\s*[xX*]\))/)
+          const qty = prod.quantity || (mQty ? (parseInt(mQty[1] || mQty[2], 10) || 1) : 1)
+
+          const finalPrice = prod.price > 0
+            ? prod.price
+            : ((storeProd?.price || 0) * qty)
+
+          return {
+            ...prod,
+            id: storeProd?.id || prod.id,
+            name: storeProd?.name || prod.name,
+            rawName: prod.rawName || prod.name,
+            sku: storeProd?.sku || prod.sku,
+            price: finalPrice,
+            unitPrice: storeProd?.price || (qty > 1 ? Math.round(finalPrice / qty) : finalPrice),
+            quantity: qty,
+            imageUrls: storeProd?.image_urls || storeProd?.imageUrls || (storeProd?.image ? [storeProd.image] : null),
+            specs: {
+              ...(storeProd?.technical_attributes || storeProd?.technicalAttributes || {}),
+              ...(storeProd?.specs || {}),
+              ...(prod.specs || {}),
+            },
+            technicalAttributes: {
+              ...(storeProd?.technical_attributes || storeProd?.technicalAttributes || {}),
+              ...(storeProd?.specs || {}),
+              ...(prod.specs || {}),
+            },
+            componentType: prod.type || prod.category,
+            aiType: prod.type,
+            requestedQty: qty,
+          }
+        })
+      )
+
+      // Trích xuất tổng giá chính xác từ bài tư vấn AI nếu có
+      let consultedTotal = 0
+      const mTotal = cleanContent.match(/(?:Tổng\s*(?:chi\s*phí|tiền|giá|cộng)|TỔNG\s*CỘNG)[^\d\n]*?([\d]{1,3}(?:[.,]\d{3})+)\s*(?:VND|VNĐ|đ|₫)/i)
+      if (mTotal) {
+        consultedTotal = parseInt(mTotal[1].replace(/[.,]/g, ''), 10) || 0
+      }
+      const sumItems = aiItems.reduce((acc, p) => acc + (Number(p.price) || 0), 0)
+      const finalTotalPrice = consultedTotal > 0 ? consultedTotal : sumItems
+
+      localStorage.setItem('techshop_ai_build_3d', JSON.stringify({
+        timestamp: Date.now(),
+        products: aiItems,
+        totalPrice: finalTotalPrice,
+      }))
+
+      // Sử dụng timestamp để đảm bảo location.search luôn thay đổi khi bấm nút
+      navigate(`/builder?source=ai_advisor&t=${Date.now()}`)
+    } catch (e) {
+      console.warn('Cannot save AI build to localStorage:', e)
+      navigate('/builder')
+    } finally {
+      setOpening3D(false)
+    }
+  }
+
   const handleAddAllToCart = async () => {
     if (!products.length || addingAll) return
     setAddingAll(true)
     let count = 0
     try {
       for (const prod of products) {
-        let target = null
-        const rawQuery = prod.sku && prod.sku !== 'Chính hãng' ? prod.sku : prod.name?.replace(/\(.*?\)/g, '').trim()
-        const query = safeCleanString(rawQuery)
-        if (query) {
-          try {
-            const items = await getProducts({ q: query })
-            if (Array.isArray(items) && items.length > 0) {
-              target = items.find(it => prod.sku && String(it.sku).trim() === String(prod.sku).trim()) || items[0]
-            }
-          } catch {}
-        }
+        let target = await searchProductSmart(prod)
 
-        if (target) {
-          add(target, 1)
+        const rawN = (prod.rawName || prod.name || '').toLowerCase()
+        const mQty = rawN.match(/^(?:(\d+)\s*[xX*]|\((\d+)\s*[xX*]\))/)
+        const qty = prod.quantity || (mQty ? (parseInt(mQty[1] || mQty[2], 10) || 1) : 1)
+
+        if (target && target.id) {
+          add(target, qty)
         } else {
           add({
             id: prod.sku && prod.sku !== 'Chính hãng' ? prod.sku : prod.id,
@@ -581,11 +722,11 @@ export default function MarkdownMessage({ content, isBot = true }) {
             price: prod.price || 0,
             category: prod.category || 'linhkien',
             imageUrls: []
-          }, 1)
+          }, qty)
         }
-        count++
+        count += qty
       }
-      addToast(`Đã thêm toàn bộ ${count} sản phẩm được tư vấn vào giỏ hàng!`, 'success')
+      addToast(`Đã thêm toàn bộ ${count} món linh kiện được tư vấn vào giỏ hàng!`, 'success')
     } catch {
       addToast('Có lỗi xảy ra khi thêm sản phẩm vào giỏ', 'error')
     } finally {
@@ -596,31 +737,68 @@ export default function MarkdownMessage({ content, isBot = true }) {
   return (
     <MarkdownContentErrorBoundary fallbackText={cleanContent}>
       <div className="space-y-3">
+      {/* Banner 3D Builder nổi bật ngay trên đầu câu trả lời nếu AI tư vấn cấu hình PC */}
+      {isPcBuild && (
+        <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-gradient-to-r from-cyan-950/40 via-indigo-950/40 to-slate-900 border border-cyan-500/40 shadow-sm">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-9 w-9 rounded-lg bg-cyan-500/20 flex items-center justify-center shrink-0 border border-cyan-400/40 text-cyan-400">
+              <Eye className="h-5 w-5 animate-pulse" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-white truncate">
+                Mô phỏng lắp ráp PC 3D xoay 360°
+              </p>
+              <p className="text-[11px] text-cyan-300/80 truncate">
+                Đã đồng bộ {products.length} linh kiện vào thùng máy 3D thực tế
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={handleOpen3DBuilder}
+            disabled={opening3D}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs font-bold shadow-md hover:shadow-cyan-500/20 transition-all shrink-0 cursor-pointer disabled:opacity-60"
+          >
+            {opening3D ? <Loader2 className="h-3 w-3 animate-spin" /> : <ExternalLink className="h-3 w-3" />}
+            <span>{opening3D ? 'Đang kết nối 3D...' : 'Mở xem 3D'}</span>
+          </button>
+        </div>
+      )}
+
       {/* Nội dung tin nhắn parse Markdown */}
       <div className="markdown-content text-sm leading-relaxed select-text space-y-2">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           components={{
-            // Bảng biểu Markdown với thanh cuộn ngang khi bảng dài
+            // Bảng biểu Markdown với thanh cuộn ngang khi bảng dài (tương thích đầy đủ Light & Dark Mode)
             table: ({ children }) => (
-              <div className="my-3 overflow-x-auto rounded-xl border border-surface-200 shadow-xs bg-white">
-                <table className="min-w-full text-xs text-left divide-y divide-surface-200">
+              <div className="my-3 overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs bg-white dark:bg-slate-900/95">
+                <table className="min-w-full text-xs text-left divide-y divide-slate-200 dark:divide-slate-700/80">
                   {children}
                 </table>
               </div>
             ),
             thead: ({ children }) => (
-              <thead className="bg-surface-100/80 text-ink font-semibold border-b border-surface-200">
+              <thead className="bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold border-b border-slate-200 dark:border-slate-700">
                 {children}
               </thead>
             ),
+            tbody: ({ children }) => (
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900/95">
+                {children}
+              </tbody>
+            ),
+            tr: ({ children }) => (
+              <tr className="hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors">
+                {children}
+              </tr>
+            ),
             th: ({ children }) => (
-              <th className="px-3 py-2 text-ink font-bold whitespace-nowrap">
+              <th className="px-3 py-2.5 text-slate-900 dark:text-slate-100 font-bold whitespace-nowrap">
                 {children}
               </th>
             ),
             td: ({ children }) => (
-              <td className="px-3 py-2 text-ink-muted border-t border-surface-100/80">
+              <td className="px-3 py-2 text-slate-700 dark:text-slate-200 border-t border-slate-100 dark:border-slate-800/80">
                 {children}
               </td>
             ),
@@ -671,7 +849,7 @@ export default function MarkdownMessage({ content, isBot = true }) {
             ),
             // Inline code
             code: ({ children }) => (
-              <code className="rounded bg-surface-200/60 px-1 py-0.5 text-xs font-mono text-brand font-medium">
+              <code className="rounded bg-surface-200/60 dark:bg-slate-800 px-1 py-0.5 text-xs font-mono text-brand font-medium">
                 {children}
               </code>
             ),
@@ -730,19 +908,32 @@ export default function MarkdownMessage({ content, isBot = true }) {
               <span>📦</span> Sản phẩm đề xuất sẵn có ({products.length}):
             </p>
             {products.length >= 2 && (
-              <button
-                onClick={handleAddAllToCart}
-                disabled={addingAll}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-                title="Thêm toàn bộ danh sách sản phẩm này vào giỏ hàng"
-              >
-                {addingAll ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <ShoppingCart className="h-3.5 w-3.5" />
+              <div className="flex flex-wrap items-center gap-2">
+                {isPcBuild && (
+                  <button
+                    onClick={handleOpen3DBuilder}
+                    disabled={opening3D}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-semibold shadow-xs transition-all hover:shadow-md cursor-pointer disabled:opacity-60"
+                    title="Mở cấu hình này trong mô hình 3D xoay 360 độ"
+                  >
+                    {opening3D ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Eye className="h-3.5 w-3.5" />}
+                    <span>{opening3D ? 'Đang kết nối 3D...' : 'Xem mô hình 3D'}</span>
+                  </button>
                 )}
-                <span>{addingAll ? 'Đang thêm toàn bộ...' : `Thêm tất cả vào giỏ (${products.length} món)`}</span>
-              </button>
+                <button
+                  onClick={handleAddAllToCart}
+                  disabled={addingAll}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                  title="Thêm toàn bộ danh sách sản phẩm này vào giỏ hàng"
+                >
+                  {addingAll ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <ShoppingCart className="h-3.5 w-3.5" />
+                  )}
+                  <span>{addingAll ? 'Đang thêm toàn bộ...' : `Thêm tất cả vào giỏ (${products.length} món)`}</span>
+                </button>
+              </div>
             )}
           </div>
           <div className="grid gap-2">

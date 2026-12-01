@@ -16,11 +16,11 @@ from dotenv import load_dotenv
 load_dotenv()
 
 VISION_MODELS = [
-    "gemini-3-flash-preview",
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
     "gemini-flash-lite-latest",
-    "gemini-3.6-flash",
 ]
-GEMINI_KEY = os.getenv("GOOGLE_API_KEY") or os.getenv("OPENAI_API_KEY")
+GEMINI_KEY = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY")
 
 
 def clean_base64_image(image_input: str) -> Tuple[str, str]:
@@ -107,7 +107,7 @@ async def analyze_hardware_image(
         }
 
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
+            async with httpx.AsyncClient(timeout=timeout_seconds) as client:
                 resp = await client.post(url, json=payload)
                 if resp.status_code == 200:
                     data = resp.json()

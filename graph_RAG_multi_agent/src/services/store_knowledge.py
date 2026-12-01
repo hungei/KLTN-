@@ -300,7 +300,7 @@ def classify_user_intent(query: str) -> str:
     out_of_scope_keywords = [
         "du lịch", "đi chơi", "vé máy bay", "khách sạn", "resort", "nghỉ dưỡng",
         "thời trang", "quần áo", "váy", "giày dép", "túi xách", "son môi", "mỹ phẩm",
-        "ẩm thực", "nấu ăn", "món ăn", "quán ăn", "nhà hàng", "công thức nấu",
+        "ẩm thực", "nấu ăn", "món ăn", "quán ăn", "nhà hàng", "công thức nấu", "bún chả", "bún", "phở", "quán", "quán ngon", "ăn uống", "đồ ăn", "thức ăn", "uống gì", "ăn gì", "cafe", "cà phê", "trà sữa",
         "xe máy", "ô tô", "mua xe", "xe đạp", "xe hơi", "bằng lái",
         "bất động sản", "nhà đất", "tình yêu", "hẹn hò", "tâm sự", "thú cưng", "chó mèo", "thời tiết",
         # Các sản phẩm máy chủ chuyên dụng và Apple/Điện thoại ngoài hệ sinh thái TechShop
@@ -400,6 +400,21 @@ def classify_user_intent(query: str) -> str:
         return "laptop_consultation"
 
     # -------------------------------------------------------------------------
+    # 3.6. Kiểm tra Tư vấn / Tra cứu Máy tính để bàn / PC Lắp sẵn / Đồng bộ (Desktop Consultation)
+    # -------------------------------------------------------------------------
+    desktop_keywords = [
+        "pc lắp sẵn", "pc dựng sẵn", "máy tính để bàn", "pc đồng bộ", "pc nguyên bộ",
+        "thùng pc lắp sẵn", "dàn pc lắp sẵn", "pc gaming lắp sẵn", "pc văn phòng lắp sẵn",
+        "máy bộ", "máy tính đồng bộ", "hp pro tower", "hp omnidesk", "msi mpg infinite",
+        "gaming apollo", "pc pv gaming", "phong vũ gaming", "pc ráp sẵn", "máy ráp sẵn",
+        "mua máy tính để bàn", "tư vấn máy tính để bàn", "tư vấn pc lắp sẵn"
+    ]
+    if any(dk in query_lower for dk in desktop_keywords):
+        return "desktop_consultation"
+    if ("máy tính để bàn" in query_lower) or (("lắp sẵn" in query_lower or "ráp sẵn" in query_lower or "đồng bộ" in query_lower) and ("pc" in query_lower or "máy" in query_lower or "thùng" in query_lower)):
+        return "desktop_consultation"
+
+    # -------------------------------------------------------------------------
     # 4. Kiểm tra so sánh 2 linh kiện (Component Comparison)
     # -------------------------------------------------------------------------
     compare_keywords = [
@@ -461,7 +476,8 @@ def classify_user_intent(query: str) -> str:
         "bộ máy tính", "cả dàn", "nguyên cây", "build máy", "build máy tính", "ráp máy", "ráp pc", "ráp máy tính",
         "lắp máy", "lắp pc", "lắp máy tính", "cấu hình máy", "cấu hình pc", "build case", "thùng máy", "bộ pc",
         "dàn pc gaming", "dàn máy gaming", "tư vấn máy", "tư vấn pc", "tư vấn dàn", "mua máy tính", "mua pc", "tư vấn cấu hình",
-        "linh kiện còn lại", "món còn lại", "phần còn lại", "các món còn lại", "cả thùng máy", "thùng máy lẫn", "trọn bộ"
+        "linh kiện còn lại", "món còn lại", "phần còn lại", "các món còn lại", "cả thùng máy", "thùng máy lẫn", "trọn bộ",
+        "bộ máy", "cây máy", "thùng pc", "cây pc", "dàn máy tính", "máy chiến game", "máy chơi game", "máy làm việc", "máy lập trình"
     ])
 
     if ((any(kw in query_lower for kw in single_comp_action_keywords) or (has_single_comp_mention and has_buy_choice_intent))
@@ -492,7 +508,7 @@ def classify_user_intent(query: str) -> str:
         return "basic_compatibility"
 
     # -------------------------------------------------------------------------
-    # 7. Tra cứu thông số, giá bán hoặc Liệt kê danh mục sản phẩm (Specs / Catalog Listing)
+    # 7. Tra cứu thông số, giá bán hoặc Liệt kê danh mục sản phẩm (Specs / Catalog Listing / Superlatives)
     # -------------------------------------------------------------------------
     inquiry_keywords = [
         "giá bao nhiêu", "bao nhiêu tiền", "thông số", "specs", "thông tin về",
@@ -501,7 +517,19 @@ def classify_user_intent(query: str) -> str:
         "mấy gb", "mấy nhân", "mấy luồng", "xung nhịp", "tdp", "ăn bao nhiêu watt",
         "tiêu thụ điện", "khe cắm", "có cổng gì", "đánh giá", "có tốt không",
         "liệt kê", "danh sách", "có những", "có các", "các dòng", "các loại", "những mẫu",
-        "mẫu nào", "danh mục", "bên shop có", "có bán những", "tất cả các", "sản phẩm nào", "linh kiện nào"
+        "mẫu nào", "danh mục", "bên shop có", "có bán những", "tất cả các", "sản phẩm nào", "linh kiện nào",
+        # Các mẫu câu hỏi tìm kiếm sản phẩm / hỏi tồn tại sản phẩm trong shop
+        "tìm sản phẩm", "muốn tìm sản phẩm", "muốn tìm", "tìm kiếm sản phẩm", "tìm kiếm", "tra cứu",
+        "tìm giúp", "tìm cho", "tìm hộ", "tìm linh kiện", "tìm món", "tìm đồ",
+        "shop có không", "có không", "có bán không", "shop có bán không", "bên shop có không", "bên shop có bán không",
+        "có bán", "shop có", "có sản phẩm", "có linh kiện", "có món nào", "có con nào", "có mẫu nào",
+        # Từ khóa cực trị giá / tra cứu giá sản phẩm rẻ nhất - đắt nhất / mắc nhất toàn cửa hàng hoặc theo danh mục
+        "rẻ nhất", "re nhat", "giá rẻ nhất", "gia re nhat", "thấp nhất", "thap nhat", "giá thấp nhất", "gia thap nhat",
+        "ít tiền nhất", "tiết kiệm nhất", "mềm nhất", "bình dân nhất",
+        "đắt nhất", "dat nhat", "giá cao nhất", "gia cao nhat", "cao nhất", "xịn nhất", "khủng nhất", "cao cấp nhất",
+        "mắc nhất", "mac nhat", "giá mắc nhất", "gia mac nhat", "mắc nhất shop", "mắc nhất trong đây", "mắc nhất trong shop",
+        "sản phẩm rẻ nhất", "sản phẩm đắt nhất", "sản phẩm mắc nhất", "món rẻ nhất", "món đắt nhất", "món mắc nhất", "đồ rẻ nhất", "đồ đắt nhất", "đồ mắc nhất",
+        "rẻ nhất trong đây", "rẻ nhất shop", "rẻ nhất của shop", "đắt nhất trong đây", "đắt nhất shop", "đắt nhất của shop"
     ]
     comp_mentions = [
         "rtx", "gtx", "radeon", "rx 6", "rx 7", "intel arc", "core i3", "core i5",
@@ -534,7 +562,7 @@ def classify_user_intent(query: str) -> str:
     out_of_scope_keywords = [
         "du lịch", "đi chơi", "vé máy bay", "khách sạn", "resort", "nghỉ dưỡng",
         "thời trang", "quần áo", "váy", "giày dép", "túi xách", "son môi", "mỹ phẩm",
-        "ẩm thực", "nấu ăn", "món ăn", "quán ăn", "nhà hàng", "công thức nấu",
+        "ẩm thực", "nấu ăn", "món ăn", "quán ăn", "nhà hàng", "công thức nấu", "bún chả", "bún", "phở", "quán", "quán ngon", "ăn uống", "đồ ăn", "thức ăn", "uống gì", "ăn gì", "cafe", "cà phê", "trà sữa",
         "xe máy", "ô tô", "mua xe", "xe đạp", "xe hơi", "bằng lái",
         "bất động sản", "nhà đất", "tình yêu", "hẹn hò", "tâm sự"
     ]
@@ -577,14 +605,19 @@ def classify_user_intent(query: str) -> str:
         "tư vấn máy", "tư vấn pc", "tư vấn dàn", "ráp máy", "ráp pc", "mua máy tính", "mua pc",
         "cần tư vấn máy", "tư vấn cấu hình", "build máy", "build máy tính", "lắp máy", "lắp máy tính",
         "cấu hình máy", "cấu hình pc", "build case", "thùng máy", "bộ pc", "dàn pc gaming", "dàn máy gaming",
-        "ráp case", "ráp dàn", "ráp máy tính"
+        "ráp case", "ráp dàn", "ráp máy tính",
+        "bộ máy", "cây máy", "thùng pc", "cây pc", "dàn máy tính", "máy chiến game", "máy chơi game",
+        "máy làm việc", "máy lập trình", "bộ máy chơi game", "bộ máy chiến game", "thùng máy chiến game",
+        "tư vấn cho tôi bộ máy", "tư vấn bộ máy", "tư vấn thùng máy", "tư vấn dàn máy", "tư vấn dàn"
     ]
 
     has_build_kw = any(kw in query_lower for kw in build_pc_keywords)
-    has_budget = bool(re.search(r"\d+\s*(triệu|tr|củ|vnd|đ|k)\b", query_lower))
+    has_budget = bool(re.search(r"\d+\s*(triệu|tr|củ|vnd|đ|k|m|đồng)\b", query_lower))
     query_cleaned_for_purpose = re.sub(r"card\s+đồ\s+họa", "", query_lower)
     has_purpose = any(p in query_cleaned_for_purpose for p in [
-        "chơi game", "gaming", "đồ họa", "render", "văn phòng", "làm việc", "ai", "học tập",
+        "chơi game", "chiến game", "cày game", "đánh game", "quẩy game", "bắn game", "gaming", "game",
+        "đồ họa", "render", "văn phòng", "làm việc", "ai", "học tập", "lập trình", "code", "coder", "dev",
+        "edit video", "dựng phim", "livestream", "stream", "treo máy", "chạy máy ảo", "giả lập",
         "cs2", "valorant", "lol", "cyberpunk", "gta", "blender", "premiere", "photoshop", "autocad", "2k", "4k", "1080p"
     ])
 
@@ -624,6 +657,7 @@ VALID_INTENTS = {
     "out_of_scope",
     "clarification_needed",
     "laptop_consultation",
+    "desktop_consultation",
 }
 
 
@@ -668,19 +702,20 @@ def classify_user_intent_with_llm(
                 '4. "troubleshoot": Khách hỏi về lỗi máy tính, sự cố (màn hình đen, không lên nguồn, BSOD xanh màn hình, quạt rú, đèn debug LED, reset liên tục).\n'
                 '5. "basic_compatibility": Khách hỏi kiểm tra xem 2 hay nhiều linh kiện cụ thể có cắm vừa/tương thích với nhau không (CPU này cắm main kia được không, RAM này main nhận không).\n'
                 '6. "component_comparison": Khách yêu cầu so sánh đối đầu giữa 2 hay nhiều linh kiện/phụ kiện cụ thể (ví dụ: RTX 4060 vs RX 7600, Chuột G102 vs DeathAdder), hoặc hỏi chọn cái nào tốt nhất trong các lựa chọn ĐÃ ĐƯỢC NÊU ở các lượt chat trước.\n'
-                '7. "component_inquiry": Khách hỏi tra cứu thông số kỹ thuật, giá tiền của 1 linh kiện/phụ kiện cụ thể (như Chuột, Bàn phím, Tai nghe, Loa, Màn hình, Router Wifi, USB, Thẻ nhớ...), HOẶC hỏi shop có bán món đồ/phụ kiện đó không, HOẶC yêu cầu liệt kê thuần túy danh sách/danh mục sản phẩm hiện có theo loại/đặc tính (ví dụ: "Shop có bán chuột không?", "Bên shop có những chuột không dây nào?", "Thông số i5 13400F", "RTX 4060 giá bao nhiêu", "Có những bàn phím cơ nào?").\n'
+                '7. "component_inquiry": Khách hỏi tra cứu thông số kỹ thuật, giá tiền của 1 linh kiện/phụ kiện/sản phẩm cụ thể (như Chuột, Bàn phím, Laptop, Main, CPU, Màn hình, Tai nghe...), HOẶC hỏi shop có bán sản phẩm/món đồ đó không, HOẶC tìm kiếm một sản phẩm cụ thể theo tên (ví dụ: "Tôi muốn tìm sản phẩm hungne shop có không", "Shop có bán bàn phím Akko không", "Tìm sản phẩm X", "Cho tôi sản phẩm rẻ nhất trong đây", "Cho tôi sản phẩm mắc nhất trong shop", "RTX 4060 giá bao nhiêu").\n'
                 '8. "upgrade_consultation": Khách có nhu cầu tư vấn mua lẻ hoặc nâng cấp 1-2 linh kiện/phụ kiện theo ngân sách/nhu cầu (ví dụ: "Có khoảng 10 triệu nên mua card màn hình nào để chơi game?", "Tầm 1 triệu nên mua chuột gaming nào?", "Tầm 2 triệu nên chọn bàn phím cơ nào?", "Tư vấn tai nghe chơi game 1tr5", "Tầm 5 triệu nên mua CPU nào?"). Bất kỳ câu hỏi nào có dạng "Có X triệu / tầm X triệu nên mua/chọn [linh kiện/phụ kiện] nào" BẮT BUỘC phân loại là "upgrade_consultation".\n'
                 '9. "store_policy": Khách hỏi về chính sách bảo hành, đổi trả, trả góp, giờ làm việc cửa hàng.\n'
                 '10. "greeting": Chào hỏi, cảm ơn, hỏi hệ thống là ai.\n'
                 '11. "general_qa": Các câu hỏi kiến thức công nghệ chung khác hoặc thắc mắc giải thích thêm theo ngữ cảnh hội thoại.\n'
-                '12. "laptop_consultation": Khách có nhu cầu tìm kiếm, hỏi giá, tư vấn hoặc so sánh máy tính xách tay / Laptop (ví dụ: "Tư vấn laptop 20 triệu", "Laptop gaming tầm 25tr", "Có laptop văn phòng mỏng nhẹ nào?", "Nên mua laptop Asus hay Lenovo?").\n\n'
+                '12. "laptop_consultation": Khách có nhu cầu tìm kiếm, hỏi giá, tư vấn hoặc so sánh máy tính xách tay / Laptop (ví dụ: "Tư vấn laptop 20 triệu", "Laptop gaming tầm 25tr", "Có laptop văn phòng mỏng nhẹ nào?", "Nên mua laptop Asus hay Lenovo?").\n'
+                '13. "desktop_consultation": Khách có nhu cầu tìm kiếm, hỏi giá, tư vấn hoặc mua máy tính để bàn / PC lắp sẵn / PC đồng bộ nguyên bộ (ví dụ: "Tư vấn cho mình bộ PC lắp sẵn tầm 15 triệu", "Có máy tính để bàn nào tầm 10-20 triệu không?", "PC đồng bộ văn phòng tầm 10tr", "PC HP Pro Tower giá bao nhiêu?", "Tư vấn PC gaming lắp sẵn", "Tìm bộ máy tính để bàn").\n\n'
                 'LƯU Ý ĐẶC BIỆT VỀ NGỮ CẢNH HỘI THOẠI (MULTI-TURN CONTEXT):\n'
                 '- Nếu câu hỏi của người dùng là câu hỏi nối tiếp có chứa đại từ chỉ định ("trong 3 cái vừa nêu", "nó", "cái này", "con đó", "thay con kia"), '
                 'hãy nhìn vào [NGỮ CẢNH HỘI THOẠI TRƯỚC ĐÓ] để trích xuất tên chính xác các linh kiện liên quan vào "components".\n'
                 '- Ví dụ: Nếu bot vừa gợi ý [RTX 4060, RX 7600, RTX 3060] và khách hỏi "trong 3 cái bạn vừa nêu thì cái nào chơi game tốt nhất", '
                 'hãy phân loại là "component_comparison" và trích xuất "components": ["RTX 4060", "RX 7600", "RTX 3060"].\n\n'
                 'Chỉ trả về định dạng JSON duy nhất:\n'
-                '{"intent": "<nhãn_được_chọn>", "extracted_entities": {"category": "<Cooler/Case/GPU/CPU/RAM/Storage/Mainboard/PSU/Mouse/Keyboard/Audio/Monitor/Networking/Software/Laptop>", "components": [...], "budget": ..., "workload": "..."}}'
+                '{"intent": "<nhãn_được_chọn>", "extracted_entities": {"category": "<Cooler/Case/GPU/CPU/RAM/Storage/Mainboard/PSU/Mouse/Keyboard/Audio/Monitor/Networking/Software/Laptop/Desktop>", "components": [...], "budget": ..., "workload": "..."}}'
             )
             user_content = query
             if conversation_context and conversation_context.strip():

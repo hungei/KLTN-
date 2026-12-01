@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+set -e
+
+APP_DIR="/var/www/kltn"
+cd "$APP_DIR"
+
+echo "=========================================================="
+echo "  CAP NHAT & DONG BO HE THONG KLTN TREN VPS (ZERO-DRIFT)"
+echo "=========================================================="
+
+# 1. Cap nhat thu vien Python cho Store API (5000)
+echo "[1/5] Cap nhat Python dependencies (Store API)..."
+cd "$APP_DIR/KLTN_final/server"
+if [ ! -d "venv" ]; then
+  python3 -m venv venv
+fi
+./venv/bin/pip install -q -r requirements.txt
+
+# 2. Cap nhat thu vien Python cho AI Advisor (8000)
+echo "[2/5] Cap nhat Python dependencies (AI Advisor)..."
+cd "$APP_DIR/graph_RAG_multi_agent"
+if [ ! -d "venv" ]; then
+  python3 -m venv venv
+fi
+./venv/bin/pip install -q -r requirements.txt
+
+# 3. Build lai Frontend React + 3D PC Builder
+echo "[3/5] Build Frontend (VITE_API_URL=/api)..."
+cd "$APP_DIR/KLTN_final/client"
+npm ci --prefer-offline --no-audit || npm install --no-audit
+VITE_API_URL=/api npm run build
+
+# 4. Dong bo cau hinh Nginx va kiem tra cu phap
+echo "[4/5] Cap nhat Nginx reverse proxy..."
+if [ -f "$APP_DIR/deploy/nginx_kltn.conf" ]; then
+  cp "$APP_DIR/deploy/nginx_kltn.conf" /etc/nginx/sites-available/kltn
+  ln -sf /etc/nginx/sites-available/kltn /etc/nginx/sites-enabled/kltn
+  nginx -t
+  systemctl reload nginx
+fi
+
+# 5. Khoi dong lai PM2 services va kiem tra Health Check
+echo "[5/5] Restart PM2 services (ai-advisor & store-api)..."
+if pm2 describe ai-advisor >/dev/null 2>&1; then
+  pm2 restart ai-advisor --update-env
+else
+  cd "$APP_DIR/graph_RAG_multi_agent"
+  pm2 start "$APP_DIR/graph_RAG_multi_agent/venv/bin/python" --interpreter none --name ai-advisor -- -m uvicorn src.main:app --host 127.0.0.1 --port 8000
+fi
+
+if pm2 describe store-api >/dev/null 2>&1; then
+  pm2 restart store-api --update-env
+else
+  cd "$APP_DIR/KLTN_final/server"
+  pm2 start "$APP_DIR/KLTN_final/server/venv/bin/python" --interpreter none --name store-api -- -m uvicorn app.main:app --host 127.0.0.1 --port 5000
+fi
+
+pm2 save
+
+echo "Kiem tra Health Check cuc bo..."
+sleep 4
+curl -fsS http://127.0.0.1:8000/health && echo " -> AI Advisor OK"
+curl -fsS http://127.0.0.1:5000/health || curl -fsS http://127.0.0.1:5000/docs >/dev/null && echo " -> Store API OK"
+
+echo "=========================================================="
+echo "  DONG BO VPS HOAN TAT THANH CONG!"
+echo "=========================================================="

@@ -3,7 +3,7 @@ import AdminLayout from '../../components/AdminLayout/AdminLayout.jsx'
 import { ExternalLink, RefreshCw, Cpu, Database, Network } from 'lucide-react'
 
 export default function AIObservatory() {
-  const observatoryUrl = 'http://localhost:8000/observatory'
+  const observatoryUrl = import.meta.env.VITE_AI_OBSERVATORY_URL || (import.meta.env.PROD ? '/observatory' : 'http://localhost:8000/observatory')
 
   const handleRefresh = () => {
     const iframe = document.getElementById('observatory-iframe')

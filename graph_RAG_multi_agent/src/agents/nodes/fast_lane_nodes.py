@@ -20,6 +20,7 @@ from src.database.cypher_queries import (
     calculate_cpu_performance_index,
     calculate_gpu_workload_capability,
     search_laptops_catalog,
+    search_desktop_catalog,
 )
 from src.services.store_knowledge import (
     search_store_policy,
@@ -471,7 +472,8 @@ def extract_component_keyword(query: str) -> Optional[str]:
     q = query.strip()
     q = re.sub(r'[\?\.!,;]+$', '', q).strip()
     tail_patterns = [
-        r'\s*(?:thông số(?:\s+kỹ thuật)?|thông tin|cấu hình|có tốt không|dùng tốt không|dùng được không|ổn không|được không|thế nào|thì sao|như thế nào|ra sao|nào|ạ|nhỉ|vậy|hả shop|hả ad|ha shop|ha ad)\s*$'
+        r'\s*(?:thông số(?:\s+kỹ thuật)?|thông tin|cấu hình|có tốt không|dùng tốt không|dùng được không|ổn không|được không|thế nào|thì sao|như thế nào|ra sao|nào|ạ|nhỉ|vậy|hả shop|hả ad|ha shop|ha ad)\s*$',
+        r'\s*(?:không\s+ạ|không\s+nhỉ|không\s+shop|khong\s+shop|không|khong|hông|ko|k)\s*$'
     ]
     for _ in range(2):
         for tp in tail_patterns:
@@ -479,8 +481,10 @@ def extract_component_keyword(query: str) -> Optional[str]:
     head_patterns = [
         r'^(?:cho\s+(?:tôi|mình|em|anh|chị)\s+)?(?:xin\s+|hỏi\s+|xem\s+|biết\s+)?(?:thông số(?:\s+kỹ thuật)?|thông tin(?:\s+chi tiết)?|cấu hình|review|đánh giá|chi tiết|báo giá|giá(?:\s+bán)?)\s*(?:của\s+|về\s+)?',
         r'^(?:cho\s+(?:tôi|mình|em|anh|chị)\s+)?(?:hỏi\s+về|tìm\s+|xem\s+|kiểm tra\s+)(?:linh kiện\s+|sản phẩm\s+)?',
+        r'^(?:bên\s+shop\s+có\s+|shop\s+có\s+|có\s+)?(?:bán\s+)?(?:sản\s+phẩm|linh\s+kiện|món\s+đồ|món|hàng|đồ)?\s+(?:nào\s+)?(?:tên\s+|mã\s+|hiệu\s+|là\s+)+',
         r'^(?:bên\s+shop\s+có\s+|shop\s+có\s+|có\s+)(?:bán\s+)?(?:những|các)?\s*',
         r'^(?:danh sách|liệt kê|các dòng|các mẫu|những dòng|những mẫu|xem|tìm)\s+',
+        r'^(?:sản\s+phẩm|linh\s+kiện|món)\s+(?:nào\s+)?(?:tên\s+|mã\s+|hiệu\s+|là\s+)+',
     ]
     cat_head = r'^(?:card(?:\s+màn\s+hình|\s+đồ\s+họa|\s+rời)?|vga|gpu|cpu|chip(?:\s+vi\s+xử\s+lý)?|vi\s+xử\s+lý|mainboard|main|bo\s+mạch(?:\s+chủ)?|ram|thanh\s+ram|bộ\s+nhớ|ssd|ổ\s+cứng(?:\s+ssd)?|nvme|nguồn(?:\s+máy\s+tính)?|psu|bộ\s+nguồn|tản\s+nhiệt(?:\s+khí|\s+nước)?|tản|cooler|fan(?:\s+cpu)?|case|vỏ(?:\s+case|\s+máy(?:\s+tính)?)?|thùng\s+máy)\s+'
     
@@ -536,6 +540,8 @@ def _extract_category_and_keywords(query: str, extracted_entities: Optional[Dict
             cat = "Networking"
         elif any(k in q_lower for k in ["laptop", "máy tính xách tay", "macbook"]):
             cat = "Laptop"
+        elif any(k in q_lower for k in ["máy tính để bàn", "pc lắp sẵn", "pc dựng sẵn", "pc đồng bộ", "pc nguyên bộ", "máy bộ"]):
+            cat = "Desktop"
         elif any(k in q_lower for k in ["thẻ nhớ", "usb", "ổ cứng di động"]):
             cat = "Storage"
         elif any(k in q_lower for k in ["phần mềm", "windows", "office", "bản quyền", "antivirus", "diệt virus"]):
@@ -721,6 +727,7 @@ def node_component_inquiry_handler(state: PCBuildState) -> Dict[str, Any]:
     HOẶC liệt kê danh sách sản phẩm theo câu hỏi người dùng (ví dụ: 'Bên shop có những dòng RAM DDR5 nào?',
     'Danh sách tản nhiệt nước AIO', 'Liệt kê các CPU').
     """
+    import re
     query = state.get("user_query", "")
     q_lower = query.lower()
 
@@ -744,7 +751,138 @@ def node_component_inquiry_handler(state: PCBuildState) -> Dict[str, Any]:
             "execution_route": "langgraph_component_inquiry"
         }
 
-    # 0.1 Kiểm tra yêu cầu LIỆT KÊ DANH SÁCH / DANH MỤC SẢN PHẨM
+    # 0.15 Kiểm tra truy vấn CỰC TRỊ GIÁ (RẺ NHẤT / ĐẮT NHẤT TOÀN SHOP HOẶC THEO DANH MỤC)
+    meta_entities = state.get("metadata", {}).get("extracted_entities", {})
+    cat, budget, keyword = _extract_category_and_keywords(query, meta_entities)
+
+    cheapest_keywords = [
+        "rẻ nhất", "re nhat", "giá rẻ nhất", "gia re nhat", "thấp nhất", "thap nhat",
+        "giá thấp nhất", "gia thap nhat", "ít tiền nhất", "tiết kiệm nhất", "mềm nhất", "bình dân nhất"
+    ]
+    expensive_keywords = [
+        "đắt nhất", "dat nhat", "giá cao nhất", "gia cao nhat", "cao nhất", "xịn nhất", "khủng nhất", "cao cấp nhất",
+        "mắc nhất", "mac nhat", "giá mắc nhất", "gia mac nhat", "mắc nhất shop", "mắc nhất trong đây"
+    ]
+    is_cheapest = any(kw in q_lower for kw in cheapest_keywords)
+    is_expensive = any(kw in q_lower for kw in expensive_keywords)
+
+    if is_cheapest or is_expensive:
+        sort_by = "price_asc" if is_cheapest else "price_desc"
+        superlative_label = "rẻ nhất (giá thấp nhất)" if is_cheapest else "đắt nhất (mắc nhất)"
+        superlative_title = "RẺ NHẤT" if is_cheapest else "ĐẮT NHẤT"
+        
+        super_comps = search_components_catalog(
+            category=cat,
+            sort_by=sort_by,
+            limit=8
+        )
+        # Lọc các node rác test nếu có và đảm bảo giá > 0
+        valid_comps = [
+            c for c in super_comps 
+            if not any(t in str(c.get("name", "")).lower() for t in ["test prod", "99999", "aaaa"]) 
+            and (c.get("price_vnd") or 0) > 0
+        ]
+        if not valid_comps and super_comps:
+            valid_comps = super_comps
+
+        # Kiểm tra xem người dùng có yêu cầu danh sách/top nhiều món hay hỏi đích danh 1 món rẻ nhất/đắt nhất
+        is_plural_request = any(w in q_lower for w in ["top", "danh sách", "các sản phẩm", "những sản phẩm", "các món", "những món", "liệt kê"])
+
+        if valid_comps:
+            best_comp = valid_comps[0]
+            best_price = best_comp.get("price_vnd") or best_comp.get("price", 0)
+            
+            # Lọc các sản phẩm có mức giá bằng đúng giá tốt nhất (nếu có trường hợp tie)
+            tied_comps = [c for c in valid_comps if (c.get("price_vnd") or c.get("price", 0)) == best_price]
+            cat_scope = f"trong danh mục **{cat.upper()}**" if cat else "tại toàn bộ hệ thống cửa hàng TechShop"
+
+            if not is_plural_request:
+                # ── TRƯỜNG HỢP HỎI 1 SẢN PHẨM RẺ NHẤT / ĐẮT NHẤT (MẶC ĐỊNH DUY NHẤT 1 SẢN PHẨM) ──
+                display_comps = [best_comp]
+
+                if len(display_comps) == 1:
+                    c = display_comps[0]
+                    c_name = c.get("name", "Sản phẩm")
+                    p_vnd = best_price
+                    c_price = f"{p_vnd:,} VND" if p_vnd else "Liên hệ"
+                    c_cat = c.get("category", "Sản phẩm")
+                    c_sku = c.get("sku") or c.get("id") or ""
+                    c_score = c.get("expert_score") or "8.5"
+                    stock_val = c.get("stock")
+                    stock_st = c.get("stock_status")
+                    if stock_val is not None and int(stock_val) > 0:
+                        stock_badge = f"🟢 Còn hàng ({stock_val} sản phẩm)"
+                    elif stock_st:
+                        stock_badge = f"🟢 {stock_st}" if "còn" in str(stock_st).lower() else f"🔴 {stock_st}"
+                    else:
+                        stock_badge = "🟢 Sẵn sàng phục vụ"
+
+                    desc_clean = re.sub(r'<[^>]+>', '', str(c.get("description", ""))).strip()
+                    desc_short = desc_clean[:220] + ("..." if len(desc_clean) > 220 else "")
+
+                    output_md = (
+                        f"Dạ chào bạn, sản phẩm có mức **{superlative_label}** hiện có {cat_scope} chính là:\n\n"
+                        f"### 🏆 SẢN PHẨM {superlative_title}: **{c_name}**\n\n"
+                        f"- 💰 **Giá niêm yết:** **{c_price}**\n"
+                        f"- 📦 **Phân loại:** `{c_cat}`" + (f" | **Mã SKU:** `{c_sku}`\n" if c_sku else "\n") +
+                        f"- 📊 **Tình trạng:** {stock_badge} | **Điểm chuyên gia:** `{c_score}/10`\n"
+                    )
+                    if desc_short:
+                        output_md += f"- 📝 **Mô tả:** {desc_short}\n\n"
+                    else:
+                        output_md += "\n"
+
+                    output_md += f"💡 Đây là sản phẩm đạt mức giá {superlative_label} tại shop hiện tại. Bạn có cần xem thêm chi tiết hoặc tư vấn sản phẩm cụ thể khác không ạ?"
+                else:
+                    output_md = f"Dạ chào bạn, hiện tại {cat_scope} có **{len(display_comps)} sản phẩm** cùng đạt mức **{superlative_label}** là **{best_price:,} VND**:\n\n"
+                    output_md += f"### 🏆 SẢN PHẨM {superlative_title} TẠI TECHSHOP\n\n"
+                    for idx, c in enumerate(display_comps, 1):
+                        c_name = c.get("name", "Sản phẩm")
+                        c_sku = c.get("sku") or c.get("id") or ""
+                        c_cat = c.get("category", "Sản phẩm")
+                        output_md += f"#### {idx}. **{c_name}**\n- 💰 **Giá:** **{best_price:,} VND** | 📦 `{c_cat}` | SKU: `{c_sku}`\n\n"
+
+                return {
+                    "inquiry_results": display_comps,
+                    "inquiry_result": display_comps[0],
+                    "final_output": output_md,
+                    "execution_route": "langgraph_component_superlative"
+                }
+
+            else:
+                # ── TRƯỜNG HỢP HỎI DANH SÁCH / TOP NHIỀU SẢN PHẨM ──
+                top_comps = valid_comps[:5]
+                output_md = f"Dạ chào bạn, dưới đây là top các sản phẩm có mức **{superlative_label}** hiện có trong {cat_scope}:\n\n"
+                output_md += f"### 🏆 TOP SẢN PHẨM {superlative_title} TẠI TECHSHOP\n\n"
+                for idx, c in enumerate(top_comps, 1):
+                    c_name = c.get("name", "Sản phẩm")
+                    p_vnd = c.get("price_vnd") or c.get("price", 0)
+                    c_price = f"{p_vnd:,} VND" if p_vnd else "Liên hệ"
+                    c_cat = c.get("category", "Sản phẩm")
+                    c_sku = c.get("sku") or c.get("id") or ""
+                    c_score = c.get("expert_score") or "8.5"
+                    stock_val = c.get("stock")
+                    stock_st = c.get("stock_status")
+                    if stock_val is not None and int(stock_val) > 0:
+                        stock_badge = f"🟢 Còn hàng ({stock_val} sản phẩm)"
+                    elif stock_st:
+                        stock_badge = f"🟢 {stock_st}" if "còn" in str(stock_st).lower() else f"🔴 {stock_st}"
+                    else:
+                        stock_badge = "🟢 Sẵn sàng phục vụ"
+
+                    output_md += f"#### {idx}. **{c_name}**\n"
+                    output_md += f"- 💰 **Giá niêm yết:** **{c_price}**\n"
+                    output_md += f"- 📦 **Phân loại:** `{c_cat}`" + (f" | **Mã SKU:** `{c_sku}`\n" if c_sku else "\n")
+                    output_md += f"- 📊 **Tình trạng:** {stock_badge} | **Điểm chuyên gia:** `{c_score}/10`\n\n"
+
+                output_md += f"💡 **Tư vấn thêm:** Bạn có muốn xem thêm thông số kỹ thuật chi tiết của sản phẩm nào ở trên hoặc cần mình tư vấn thêm cấu hình theo ngân sách không ạ?"
+                return {
+                    "inquiry_results": top_comps,
+                    "inquiry_result": top_comps[0],
+                    "final_output": output_md,
+                    "execution_route": "langgraph_component_superlative"
+                }
+
     listing_keywords = [
         "liệt kê", "danh sách", "có những", "có các", "các dòng", "các loại", "tất cả các",
         "những mẫu", "mẫu nào", "danh mục", "bên shop có", "có bán những", "tìm các", "xem các",
@@ -752,8 +890,6 @@ def node_component_inquiry_handler(state: PCBuildState) -> Dict[str, Any]:
         "có tản nào", "có case nào", "có nguồn nào", "có ssd nào", "dòng nào"
     ]
     is_listing = any(kw in q_lower for kw in listing_keywords)
-    meta_entities = state.get("metadata", {}).get("extracted_entities", {})
-    cat, budget, keyword = _extract_category_and_keywords(query, meta_entities)
 
     # 0.2 Tìm kiếm linh kiện đặc tả tính năng đặc thù (Feature-based Search)
     if cat == "Cooler":
@@ -890,7 +1026,7 @@ def node_component_inquiry_handler(state: PCBuildState) -> Dict[str, Any]:
                     found_comps.append(sub)
 
     # 1.2 Quét các linh kiện có tên hoặc model xuất hiện trong query trên đồ thị Neo4j (có ràng buộc Category)
-    cat_clause = f"n:{cat}" if cat else "(n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:PSU OR n:Cooler OR n:Case OR n:Storage)"
+    cat_clause = f"n:{cat}" if cat else "(n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:PSU OR n:Cooler OR n:Case OR n:Storage OR n:Desktop OR n:Laptop)"
     match_query = f"""
     MATCH (n)
     WHERE {cat_clause}
@@ -1726,6 +1862,9 @@ def node_store_policy_handler(state: PCBuildState) -> Dict[str, Any]:
                 f"Anh/chị cần em hỗ trợ thêm chi tiết nào cứ nhắn em, em luôn sẵn sàng giải đáp ạ!"
             )
 
+    if "THÔNG TIN CỬA HÀNG" not in soft_answer.upper():
+        soft_answer = f"### 🏢 THÔNG TIN CỬA HÀNG & CHÍNH SÁCH LAPTOPAI\n\n{soft_answer}"
+
     return {
         "policy_result": {"content": soft_answer, "title": "Thông tin Cửa hàng LaptopAI"},
         "final_output": soft_answer,
@@ -1749,6 +1888,7 @@ def node_crewai_deep_consultation_handler(state: PCBuildState) -> Dict[str, Any]
         clarification_output = format_clarification_advisory()
         try:
             from src.agents.memory import agent_memory
+            agent_memory.set_pending_clarification(session_id, query)
             agent_memory.add_message(session_id, role="assistant", content=clarification_output)
         except Exception:
             pass
@@ -2030,12 +2170,16 @@ def node_laptop_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
         detected_usage = "graphic"
 
     # 4. Truy vấn danh mục Laptop từ Neo4j
+    is_cheapest_laptop = any(kw in q_lower for kw in ["rẻ nhất", "re nhat", "giá rẻ nhất", "gia re nhat", "thấp nhất", "thap nhat", "tiết kiệm nhất"])
+    is_plural_lap = any(w in q_lower for w in ["top", "danh sách", "các", "những", "liệt kê"])
+    laptop_limit = 1 if (is_cheapest_laptop and not is_plural_lap) else 3
     laptops = search_laptops_catalog(
         query_text=query,
         budget_vnd=budget if budget > 0 else None,
         brand=detected_brand,
         usage=detected_usage,
-        limit=3
+        limit=laptop_limit,
+        sort_by="price_asc" if is_cheapest_laptop else "price_desc"
     )
 
     # 5. Nếu có LLM, tổng hợp lời khuyên chuyên gia ngắn gọn
@@ -2074,6 +2218,89 @@ def node_laptop_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
             "expert_advice": expert_advice
         },
         "execution_route": "fast_lane_laptop"
+    }
+
+
+def node_desktop_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
+    """
+    Node Fast Lane (Desktop PC Consultation):
+    Tư vấn máy tính để bàn (Desktop PC) lắp sẵn / đồng bộ theo ngân sách, thương hiệu và nhu cầu công việc/gaming/văn phòng.
+    Truy vấn trực tiếp danh mục Desktop PC có sẵn trong Neo4j (:Desktop) với đầy đủ thông số kỹ thuật (CPU, GPU, RAM, Storage, OS, Warranty),
+    giá niêm yết, mã SKU, và hệ thống đánh giá chuyên gia (Expert Score, Ưu điểm, Nhược điểm) để đảm bảo 100% chính xác và không ảo giác.
+    """
+    query = state.get("user_query", "")
+    session_id = state.get("session_id", "default_user")
+    q_lower = query.lower()
+
+    # 1. Trích xuất ngân sách
+    budget = state.get("budget_vnd", 0)
+    if not budget or budget == 0:
+        extracted_b = parse_vietnamese_budget(query)
+        if extracted_b and extracted_b > 0:
+            budget = extracted_b
+
+    # 2. Nhận diện thương hiệu (nếu có)
+    brands = ["hp", "msi", "asus", "dell", "lenovo", "acer", "phong vũ", "pv"]
+    detected_brand = None
+    for b in brands:
+        if b in q_lower:
+            detected_brand = "Phong Vũ" if b in ["phong vũ", "pv"] else b.upper() if b in ["hp", "msi"] else b.capitalize()
+            break
+
+    # 3. Nhận diện nhu cầu sử dụng (Usage / Workload)
+    detected_usage = None
+    if any(k in q_lower for k in ["game", "gaming", "chơi game", "cày game", "esport", "aaa", "cs2", "valorant", "lol", "apollo"]):
+        detected_usage = "gaming"
+    elif any(k in q_lower for k in ["văn phòng", "sinh viên", "học tập", "kinh tế", "kế toán", "làm việc"]):
+        detected_usage = "office"
+    elif any(k in q_lower for k in ["đồ họa", "render", "thiết kế", "kiến trúc", "3d", "video", "premiere", "photoshop", "workstation"]):
+        detected_usage = "graphic"
+
+    # 4. Truy vấn danh mục Desktop PC từ Neo4j
+    desktops = search_desktop_catalog(
+        query_text=query,
+        budget_vnd=budget if budget > 0 else None,
+        brand=detected_brand,
+        usage=detected_usage,
+        limit=3
+    )
+
+    # 5. Nếu có LLM, tổng hợp lời khuyên chuyên gia ngắn gọn
+    from src.agents.definition import get_default_llm
+    llm = get_default_llm()
+    expert_advice = ""
+    if llm and desktops:
+        try:
+            desktop_summaries = []
+            for idx, dt in enumerate(desktops, 1):
+                desktop_summaries.append(
+                    f"{idx}. {dt.get('name')} | Giá: {dt.get('price_vnd', 0):,} VNĐ | SKU: {dt.get('sku')} | "
+                    f"CPU: {dt.get('cpu')} | GPU: {dt.get('gpu')} | RAM: {dt.get('ram')} | Lưu trữ: {dt.get('storage')} | "
+                    f"HĐH: {dt.get('os')} | Điểm: {dt.get('expert_score')}/10 | Ưu điểm: {dt.get('professional_pros')} | Lưu ý: {dt.get('technical_cons')}"
+                )
+            prompt = (
+                f"Khách hàng cần tư vấn: '{query}'\n"
+                f"Ngân sách: {budget:,} VNĐ\n\n"
+                f"Danh sách máy tính để bàn (PC lắp sẵn/đồng bộ) shop đang CÒN HÀNG phù hợp nhất trong kho:\n"
+                + "\n".join(desktop_summaries) + "\n\n"
+                f"Đóng vai trò Chuyên gia tư vấn PC nguyên bộ của cửa hàng TechShop/LaptopAI, hãy viết một đoạn nhận xét/lời khuyên ngắn (khoảng 3-4 câu) "
+                f"phân tích sự khác biệt nổi bật và khuyên khách nên chọn bộ PC nào nhất theo đúng nhu cầu của họ. Trả lời trực tiếp, thân thiện, trung thực."
+            )
+            resp = llm.call([{"role": "user", "content": prompt}])
+            if resp:
+                expert_advice = resp.strip()
+        except Exception as e:
+            print(f"[node_desktop_consultation_handler] LLM reasoning error: {e}")
+
+    return {
+        "desktop_result": {
+            "desktops": desktops,
+            "budget": budget,
+            "brand": detected_brand,
+            "usage": detected_usage,
+            "expert_advice": expert_advice
+        },
+        "execution_route": "fast_lane_desktop"
     }
 
 
@@ -2219,6 +2446,9 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
     Đóng gói toàn bộ báo cáo phân tích hoặc kết quả tra cứu từ các nhánh,
     định dạng Markdown chuẩn, chuyên nghiệp để gửi cho người dùng.
     """
+    if state.get("final_output"):
+        return {"final_output": state.get("final_output")}
+
     intent = state.get("intent", "deep_consultation")
 
     if intent == "email_quote":
@@ -2255,6 +2485,12 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
         def _format_component_inquiry_card(comp: Dict[str, Any], index: Optional[int] = None) -> str:
             name = comp.get("name", "Linh kiện")
             cat = comp.get("category", "Hardware")
+            if cat in ("Product", "Hardware", "Linh kiện"):
+                try:
+                    from src.tools.sync_service import infer_neo4j_label
+                    cat = infer_neo4j_label(comp.get("category", ""), comp.get("component_type", ""), name)
+                except Exception:
+                    pass
             price = comp.get("price_vnd", 0)
             price_str = f"{price:,} VND" if price else "Đang cập nhật"
             score = comp.get("expert_score") or "N/A"
@@ -2398,11 +2634,14 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
         inq_comps = state.get("inquiry_results") or ([state.get("inquiry_result")] if state.get("inquiry_result") else [])
         if not inq_comps:
             query = state.get("user_query", "")
+            extracted_kw = extract_component_keyword(query)
+            target_name = f"'{extracted_kw}'" if extracted_kw else f"'{query}'"
             return {
                 "final_output": (
-                    f"### 🔍 TRA CỨU LINH KIỆN\n\n"
-                    f"Rất tiếc, hệ thống chưa tìm thấy linh kiện khớp chính xác với yêu cầu: **'{query}'** trong kho hàng TechShop.\n\n"
-                    f"💡 Bạn vui lòng kiểm tra lại tên mã (ví dụ: *RTX 4060, i5 13400F, Ryzen 5 7600, B650M*) hoặc yêu cầu danh sách các linh kiện nổi bật theo phân khúc nhé!"
+                    f"Dạ chào bạn, hiện tại hệ thống cửa hàng TechShop **chưa tìm thấy sản phẩm nào có tên hoặc mã {target_name}** (hoặc sản phẩm này hiện chưa kinh doanh tại shop ạ).\n\n"
+                    f"💡 **Gợi ý cho bạn:**\n"
+                    f"- Bạn vui lòng kiểm tra lại chính xác tên thương hiệu hoặc mã model sản phẩm (ví dụ: *Chuột Logitech G102, Bàn phím Akko, CPU Ryzen 5 7600, Card RTX 4060...*).\n"
+                    f"- Hoặc bạn có thể cho mình biết **nhu cầu sử dụng** và **ngân sách dự kiến** để mình gợi ý các sản phẩm phù hợp đang có sẵn hàng tại shop nhé!"
                 )
             }
 
@@ -2633,7 +2872,7 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
         action_verb = "chọn mua" if cat in ["Keyboard", "Audio"] else "nâng cấp linh kiện"
         output = (
             f"Dạ chào bạn, để {action_verb} **{cat.upper()}** trong tầm {budget_str}, mình đã tổng hợp các phương án sáng giá và tối ưu nhất có sẵn tại cửa hàng:\n\n"
-            f"### 🚀 TƯ VẤN {cat.upper()} ({budget_str.upper()})\n\n"
+            f"### 🚀 TƯ VẤN NÂNG CẤP {cat.upper()} ({budget_str.upper()})\n\n"
         )
         if not cands:
             output += (
@@ -2956,6 +3195,65 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
             l_names = [lp["name"] for lp in laptops if lp.get("name")]
             if l_names:
                 agent_memory.update_build_context(session_id, {"recent_components": l_names})
+        except Exception:
+            pass
+
+        return {"final_output": output}
+
+    elif intent == "desktop_consultation":
+        dt_res = state.get("desktop_result") or {}
+        desktops = dt_res.get("desktops", [])
+        budget = dt_res.get("budget", 0)
+        advice = dt_res.get("expert_advice", "")
+
+        if not desktops:
+            query = state.get("user_query", "")
+            return {
+                "final_output": (
+                    f"### 🖥️ TƯ VẤN MÁY TÍNH ĐỂ BÀN (PC LẮP SẴN / ĐỒNG BỘ)\n\n"
+                    f"Rất tiếc, hệ thống chưa tìm thấy bộ máy tính để bàn nào đang còn hàng khớp hoàn toàn với yêu cầu: **'{query}'**.\n\n"
+                    f"💡 **Gợi ý:** Bạn có thể mở rộng khoảng ngân sách hoặc cho biết nhu cầu cụ thể (văn phòng hay gaming) để mình lọc các cấu hình PC đồng bộ phù hợp nhất, hoặc shop có thể hỗ trợ tư vấn **tự ráp cấu hình linh kiện tối ưu** riêng cho bạn nhé!"
+                )
+            }
+
+        budget_str = f" với ngân sách khoảng **{budget:,} VNĐ**" if budget > 0 else ""
+        blocks = [
+            f"Dạ chào bạn, dựa trên nhu cầu của bạn{budget_str}, đây là các bộ **Máy tính để bàn (PC lắp sẵn / đồng bộ chính hãng)** đang sẵn hàng tại kho được đề xuất tối ưu nhất:\n"
+        ]
+
+        for idx, dt in enumerate(desktops, 1):
+            score_str = f"- ⭐ **Điểm chuyên gia:** `{dt.get('expert_score')}/10`\n" if dt.get('expert_score') else ""
+            card = (
+                f"### 🖥️ Lựa chọn #{idx}: {dt.get('name')}\n"
+                f"- 🏷️ **Mã SKU:** `{dt.get('sku')}` | 📦 **Tình trạng:** `{dt.get('stock_status', 'Còn hàng')}` (Kho: {dt.get('stock', 10)} bộ)\n"
+                f"- 💰 **Giá niêm yết:** **{dt.get('price_vnd', 0):,} VNĐ**\n"
+                f"{score_str}"
+                f"- ⚙️ **Thông số kỹ thuật:**\n"
+                f"  + **CPU:** {dt.get('cpu')}\n"
+                f"  + **Card đồ họa (VGA):** {dt.get('gpu')}\n"
+                f"  + **RAM:** {dt.get('ram')}\n"
+                f"  + **Ổ cứng:** {dt.get('storage')}\n"
+                f"  + **Hệ điều hành:** {dt.get('os', 'Windows 11')}\n"
+                f"  + **Bảo hành:** {dt.get('warranty', 'Bảo hành chính hãng')}\n"
+                f"- ✅ **Ưu điểm nổi bật:** {dt.get('professional_pros', 'Đồng bộ chính hãng, hoạt động bền bỉ, nhận máy cắm điện dùng ngay.')}\n"
+                f"- ⚠️ **Lưu ý nâng cấp:** {dt.get('technical_cons', 'Kiểm tra khả năng nâng cấp RAM/VGA về sau tùy nhu cầu.')}"
+            )
+            blocks.append(card)
+
+        if advice:
+            blocks.append(f"#### 💡 Nhận xét từ Chuyên viên Tư vấn PC:\n{advice}")
+
+        blocks.append(
+            "> 📌 **Chính sách hỗ trợ:** Toàn bộ dàn máy để bàn được hưởng chính sách bảo hành chính hãng tận nơi / tại shop, tặng gói vệ sinh tra keo tản nhiệt miễn phí trọn đời và hỗ trợ trả góp 0%. Bạn cần so sánh chi tiết hơn hoặc xem thêm mẫu nào khác không ạ?"
+        )
+        output = "\n\n---\n\n".join(blocks)
+
+        try:
+            from src.agents.memory import agent_memory
+            session_id = state.get("session_id", "default_user")
+            dt_names = [dt["name"] for dt in desktops if dt.get("name")]
+            if dt_names:
+                agent_memory.update_build_context(session_id, {"recent_components": dt_names})
         except Exception:
             pass
 

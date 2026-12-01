@@ -1,6 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, UploadFile, File
 from pydantic import BaseModel, Field
 from typing import Optional
+from pathlib import Path
+import shutil
+import uuid
 import csv
 import io
 import httpx
@@ -8,7 +11,8 @@ from fastapi.responses import StreamingResponse
 
 from app.api.routes.auth import require_admin
 from app.services.data_store import store
-from app.services.email_service import send_promotional_broadcast
+from app.services.email_service import send_promotional_broadcast, is_deliverable_email
+from app.core.paths import get_repo_root
 
 router = APIRouter()
 
@@ -175,20 +179,76 @@ async def update_order_status(order_id: int, payload: UpdateOrderStatusRequest, 
 
 # ─────────────────── Products (Admin) ───────────────────
 
+def _sync_headers(settings) -> dict:
+    token = getattr(settings, "internal_sync_token", "")
+    return {"X-Internal-Sync-Token": token} if token else {}
+
+
 async def _notify_ai_advisor_product_sync(product_data: dict):
     """Thông báo bất đồng bộ sang AI Advisor để cập nhật sản phẩm vào Neo4j Knowledge Graph."""
     from app.core.config import settings
-    advisor_url = getattr(settings, "ai_advisor_url", "http://localhost:8000")
+    advisor_url = getattr(settings, "ai_advisor_url", "http://127.0.0.1:8000")
     if not advisor_url:
         return
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
             await client.post(
                 f"{advisor_url.rstrip('/')}/api/v1/sync/product",
-                json=product_data
+                json=product_data,
+                headers=_sync_headers(settings),
             )
     except Exception as e:
         print(f"[AdminSync] Warning: Failed to sync product to AI Advisor: {e}")
+
+
+async def _notify_ai_advisor_product_delete(sku: str):
+    """Thông báo bất đồng bộ sang AI Advisor để xóa sản phẩm khỏi Neo4j Knowledge Graph."""
+    from app.core.config import settings
+    advisor_url = getattr(settings, "ai_advisor_url", "http://127.0.0.1:8000")
+    if not advisor_url or not sku:
+        return
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            await client.delete(
+                f"{advisor_url.rstrip('/')}/api/v1/sync/product/{sku}",
+                headers=_sync_headers(settings),
+            )
+    except Exception as e:
+        print(f"[AdminSync] Warning: Failed to delete product from AI Advisor: {e}")
+
+
+@router.post("/products/upload-image")
+async def upload_product_image(
+    file: UploadFile = File(...),
+    _admin=Depends(require_admin)
+):
+    """Tải lên hình ảnh sản phẩm trực tiếp từ máy tính lên máy chủ."""
+    if not file.content_type or not (file.content_type.startswith("image/") or file.content_type == "application/octet-stream"):
+        raise HTTPException(status_code=400, detail="Chỉ chấp nhận tệp định dạng hình ảnh (PNG, JPG, WEBP, GIF, SVG)")
+
+    repo_root = get_repo_root()
+    products_dir = repo_root / "Data" / "images" / "products"
+    products_dir.mkdir(parents=True, exist_ok=True)
+
+    orig_ext = Path(file.filename or "").suffix.lower()
+    if orig_ext not in [".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"]:
+        orig_ext = ".jpg"
+
+    safe_name = f"prod_{uuid.uuid4().hex[:12]}{orig_ext}"
+    dest_path = products_dir / safe_name
+
+    try:
+        with open(dest_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Không thể lưu hình ảnh: {str(e)}")
+
+    image_url = f"/images/products/{safe_name}"
+    return {
+        "status": "success",
+        "imageUrl": image_url,
+        "filename": safe_name
+    }
 
 
 @router.post("/products")
@@ -303,11 +363,46 @@ async def update_product(product_id: int, payload: UpdateProductRequest, backgro
 
 
 @router.delete("/products/{product_id}")
-async def delete_product(product_id: int, _admin=Depends(require_admin)):
+async def delete_product(product_id: int, background_tasks: BackgroundTasks, _admin=Depends(require_admin)):
+    prod = store.products.get(product_id)
+    sku = prod.sku if prod else None
     ok = store.delete_product(product_id)
     if not ok:
         raise HTTPException(status_code=404, detail="Không tìm thấy sản phẩm")
+    if sku:
+        background_tasks.add_task(_notify_ai_advisor_product_delete, sku)
     return {"message": "Xóa sản phẩm thành công"}
+
+
+@router.post("/sync-neo4j")
+async def trigger_full_neo4j_sync(_admin=Depends(require_admin)):
+    """Kích hoạt đồng bộ toàn bộ danh mục sản phẩm từ Web Store sang Neo4j Knowledge Graph."""
+    from app.core.config import settings
+    advisor_url = getattr(settings, "ai_advisor_url", "http://localhost:8000")
+    all_products = [
+        {
+            "id": p.id,
+            "name": p.name,
+            "sku": p.sku,
+            "price": p.price,
+            "category": p.category,
+            "stock": p.stock,
+            "description": p.description,
+            "component_type": getattr(p, "component_type", None),
+            "technical_attributes": getattr(p, "technical_attributes", {}),
+        }
+        for p in store.products.values()
+    ]
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.post(
+                f"{advisor_url.rstrip('/')}/api/v1/sync/catalog",
+                json={"products": all_products},
+                headers=_sync_headers(settings),
+            )
+            return resp.json()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Không thể kết nối AI Advisor để đồng bộ: {e}")
 
 
 # ─────────────────── Email Marketing / Promotions Broadcast ───────────────────
@@ -333,11 +428,11 @@ async def broadcast_promotions(
     Hỗ trợ gửi tới 'subscribers' (khách đăng ký nhận tin) hoặc 'all_users' (toàn bộ thành viên).
     """
     if payload.target == "all_users":
-        recipients = [u.email for u in store.list_users() if getattr(u, "email", None)]
+        recipients = [u.email for u in store.list_users() if is_deliverable_email(getattr(u, "email", None))]
     else:
-        recipients = list(store.subscribers)
+        recipients = [s for s in store.subscribers if is_deliverable_email(s)]
         if not recipients:
-            recipients = [u.email for u in store.list_users() if getattr(u, "email", None)]
+            recipients = [u.email for u in store.list_users() if is_deliverable_email(getattr(u, "email", None))]
 
     recipients = list(dict.fromkeys(recipients))
     if not recipients:

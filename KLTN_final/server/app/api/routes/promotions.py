@@ -9,7 +9,7 @@ import uuid
 from app.api.routes.auth import require_admin
 from app.core.paths import get_repo_root
 from app.services.data_store import store, Promotion
-from app.services.email_service import send_promotional_broadcast, generate_promotional_html
+from app.services.email_service import send_promotional_broadcast, generate_promotional_html, is_deliverable_email
 
 router = APIRouter()
 
@@ -29,7 +29,7 @@ class CreatePromotionRequest(BaseModel):
     themeClass: Optional[str] = "theme-fire"
     accentColor: Optional[str] = "#f43f5e"
     isActive: Optional[bool] = True
-    sendEmail: Optional[bool] = True
+    sendEmail: Optional[bool] = False
 
 
 class UpdatePromotionRequest(BaseModel):
@@ -72,11 +72,11 @@ def _serialize_promotion(p: Promotion) -> Dict[str, Any]:
 
 
 def _get_customer_recipients() -> List[str]:
-    """Lấy danh sách tất cả email khách hàng hợp lệ (user đăng ký + subscribers)."""
+    """Lấy danh sách tất cả email khách hàng hợp lệ (user đăng ký + subscribers), loại bỏ mock domains."""
     users_emails = [u.email.strip() for u in store.list_users() if getattr(u, "email", None) and "@" in u.email]
     sub_emails = [s.strip() for s in store.subscribers if s and "@" in s]
     all_targets = list(dict.fromkeys(users_emails + sub_emails))
-    return [e for e in all_targets if len(e) > 5 and "." in e.split("@")[-1]]
+    return [e for e in all_targets if is_deliverable_email(e)]
 
 
 # ─────────────────── Public Endpoint (Cho Trang Chủ Banner) ───────────────────
@@ -183,7 +183,7 @@ async def create_promotion(
 
     return {
         "status": "success",
-        "message": f"Tạo chương trình khuyến mãi '{promo.title}' thành công!",
+        "message": f"Tạo chương trình khuyến mãi '{promo.title}' thành công! Bạn có thể nhấn 'Gửi mail' bất kỳ lúc nào để phát sóng tới khách hàng.",
         "promotion": _serialize_promotion(promo),
         "sentEmailCount": sent_count,
         "isBannerActive": promo.is_active,

@@ -12,14 +12,18 @@ async def main():
     print("=== Testing Vision Image Routing Fixes ===")
 
     img_path = r"C:\Users\Admin\.gemini\antigravity\brain\5332072c-2409-4adc-8d17-07c44a601850\.user_uploaded\media_1795505787564_6b3447fb.jpg"
-    if not os.path.exists(img_path):
-        fallback_candidates = [
-            os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "BaoCao_GiaoDien_ChucNang", "screenshots", "01_trang_chu.png")),
-            os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "KLTN_final", "client", "public", "sepay-bank-qr.png")),
-        ]
-        img_path = next((p for p in fallback_candidates if os.path.exists(p)), img_path)
-    with open(img_path, "rb") as f:
-        b64 = base64.b64encode(f.read()).decode("utf-8")
+    candidates = [
+        img_path,
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "BaoCao_GiaoDien_ChucNang", "screenshots", "01_trang_chu.png")),
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "KLTN_final", "client", "public", "sepay-bank-qr.png")),
+    ]
+    found_path = next((p for p in candidates if os.path.exists(p)), None)
+    if found_path:
+        with open(found_path, "rb") as f:
+            b64 = base64.b64encode(f.read()).decode("utf-8")
+    else:
+        # Fallback 1x1 valid PNG in-memory if assets are absent on target machine
+        b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 
     # 1. Test sending Non-Hardware Image (Landscape / Web UI)
     print("\n--- 1. Testing Non-Hardware Image (Landscape / Web UI) ---")

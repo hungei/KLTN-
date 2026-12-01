@@ -2137,15 +2137,25 @@ def search_components_by_review_vector(
             except Exception as e:
                 print(f"[search_components_by_review_vector] Lỗi vector index {index_name}: {e}")
 
-    # Fallback tức thì bằng Full-text / Keyword Search nếu Vector Search không có kết quả hoặc gặp sự cố
+    # Fallback tức thì bằng Full-text / Keyword Search NẾU có từ khóa thực sự từ query
     if not all_candidates:
-        fallback_cat = cat_target or (categories_to_search[0] if categories_to_search else None)
-        kw_res = search_components_catalog(category=fallback_cat, max_price=max_price, limit=top_k)
-        for r in kw_res:
-            comp = dict(r)
-            comp.pop("embedding", None)
-            comp["similarity_score"] = 0.75
-            all_candidates.append(comp)
+        raw_tokens, _ = parse_search_tokens(query_text)
+        meaningful_tokens = [
+            t for t in (raw_tokens or [])
+            if len(t) >= 2 and t.lower() not in [
+                "shop", "bên", "có", "sản", "phẩm", "nào", "tên", "không", "khong",
+                "bán", "cho", "xin", "hỏi", "xem", "tìm", "mua", "cần", "linh", "kiện"
+            ]
+        ]
+        if meaningful_tokens:
+            kw_query = " ".join(meaningful_tokens)
+            fallback_cat = cat_target
+            kw_res = search_components_catalog(category=fallback_cat, keyword=kw_query, max_price=max_price, limit=top_k)
+            for r in kw_res:
+                comp = dict(r)
+                comp.pop("embedding", None)
+                comp["similarity_score"] = 0.65
+                all_candidates.append(comp)
 
     # Khử trùng lặp theo tên và sắp xếp theo similarity_score giảm dần
     seen_names = set()
@@ -2572,7 +2582,8 @@ def search_laptops_catalog(
     budget_vnd: Optional[int] = None,
     brand: Optional[str] = None,
     usage: Optional[str] = None,
-    limit: int = 3
+    limit: int = 3,
+    sort_by: str = "price_desc"
 ) -> List[Dict[str, Any]]:
     """
     Truy vấn danh mục sản phẩm Laptop từ cơ sở dữ liệu Neo4j theo ngân sách, thương hiệu, nhu cầu sử dụng (workload).
@@ -2639,6 +2650,7 @@ def search_laptops_catalog(
             )
 
     where_sql = " AND ".join(where_clauses)
+    order_price_clause = "price_vnd ASC" if sort_by == "price_asc" else "price_vnd DESC"
     cypher = f"""
     MATCH (l:Laptop)
     WHERE {where_sql}
@@ -2664,7 +2676,7 @@ def search_laptops_catalog(
            l.performance_benchmark_analysis as performance_benchmark_analysis,
            l.review_summary as review_summary
     ORDER BY (CASE WHEN l.stock_status = 'Còn hàng' THEN 1 ELSE 0 END) DESC,
-             price_vnd DESC,
+             {order_price_clause},
              coalesce(l.expert_score, 7.5) DESC
     LIMIT $limit
     """
@@ -2711,5 +2723,126 @@ def search_laptops_catalog(
     except Exception as e:
         print(f"[search_laptops_catalog] Error executing Cypher: {e}")
         return []
+
+
+def search_desktop_catalog(
+    query_text: str = "",
+    budget_vnd: Optional[int] = None,
+    brand: Optional[str] = None,
+    usage: Optional[str] = None,
+    limit: int = 3
+) -> List[Dict[str, Any]]:
+    """
+    Truy vấn danh mục máy tính để bàn / PC lắp sẵn nguyên bộ từ Neo4j (:Desktop:PC).
+    Đảm bảo khớp ngân sách, thương hiệu, nhu cầu (gaming, office, graphic, workstation).
+    """
+    from src.agents.nodes.helpers import parse_vietnamese_budget
+
+    effective_budget = budget_vnd
+    if not effective_budget or effective_budget <= 0:
+        extracted = parse_vietnamese_budget(query_text)
+        if extracted and extracted > 0:
+            effective_budget = extracted
+
+    where_clauses = ["(d.stock_status IS NULL OR d.stock_status <> 'Hết hàng')"]
+    params: Dict[str, Any] = {"limit": limit}
+
+    if effective_budget and effective_budget > 0:
+        where_clauses.append("coalesce(d.price_vnd, d.price, 0) <= $max_budget")
+        params["max_budget"] = int(effective_budget)
+        if effective_budget >= 15_000_000:
+            where_clauses.append("coalesce(d.price_vnd, d.price, 0) >= $min_budget")
+            params["min_budget"] = int(effective_budget * 0.4)
+
+    if brand and brand.strip():
+        b_clean = brand.strip().lower()
+        where_clauses.append("(toLower(coalesce(d.brand, '')) CONTAINS $brand_term OR toLower(d.name) CONTAINS $brand_term)")
+        params["brand_term"] = b_clean
+
+    if usage:
+        u_clean = usage.strip().lower()
+        if "game" in u_clean or "gaming" in u_clean:
+            where_clauses.append(
+                "(toLower(coalesce(d.usage, '')) = 'gaming' OR toLower(d.name) CONTAINS 'gaming' "
+                "OR toLower(d.name) CONTAINS 'apollo' OR toLower(coalesce(d.gpu, '')) CONTAINS 'rtx' "
+                "OR toLower(coalesce(d.gpu, '')) CONTAINS 'gtx' OR toLower(coalesce(d.gpu, '')) CONTAINS 'radeon rx')"
+            )
+        elif any(w in u_clean for w in ["văn phòng", "học tập", "sinh viên", "office"]):
+            where_clauses.append(
+                "(toLower(coalesce(d.usage, '')) = 'office' OR toLower(d.name) CONTAINS 'tower' "
+                "OR toLower(d.name) CONTAINS 'omnidesk' OR toLower(d.name) CONTAINS 'pro' "
+                "OR toLower(d.name) CONTAINS 'văn phòng')"
+            )
+        elif any(w in u_clean for w in ["đồ họa", "render", "thiết kế", "3d", "workstation"]):
+            where_clauses.append(
+                "(toLower(coalesce(d.usage, '')) = 'graphic' OR toLower(d.name) CONTAINS 'workstation' "
+                "OR toLower(coalesce(d.cpu, '')) CONTAINS 'i7' OR toLower(coalesce(d.cpu, '')) CONTAINS 'i9' "
+                "OR toLower(coalesce(d.cpu, '')) CONTAINS 'ryzen 7' OR toLower(coalesce(d.cpu, '')) CONTAINS 'ryzen 9')"
+            )
+
+    where_sql = " AND ".join(where_clauses)
+    cypher = f"""
+    MATCH (d:Desktop)
+    WHERE {where_sql}
+    RETURN d.name as name,
+           coalesce(d.clean_name, d.name) as clean_name,
+           coalesce(d.sku, 'N/A') as sku,
+           coalesce(d.brand, 'Khác') as brand,
+           coalesce(d.price_vnd, d.price, 0) as price_vnd,
+           coalesce(d.stock_status, 'Còn hàng') as stock_status,
+           coalesce(d.stock, 10) as stock,
+           coalesce(d.cpu, 'Đang cập nhật') as cpu,
+           coalesce(d.gpu, 'Đang cập nhật') as gpu,
+           coalesce(d.ram, 'Đang cập nhật') as ram,
+           coalesce(d.storage, 'Đang cập nhật') as storage,
+           coalesce(d.os, 'Windows 11') as os,
+           coalesce(d.warranty, 'Bảo hành chính hãng') as warranty,
+           coalesce(d.usage, 'Tiêu chuẩn') as usage,
+           coalesce(d.expert_score, 8.5) as expert_score,
+           coalesce(d.professional_pros, 'Đồng bộ chính hãng nguyên bộ, hoạt động bền bỉ, nhận máy dùng ngay.') as professional_pros,
+           coalesce(d.technical_cons, 'Khó nâng cấp linh kiện lẻ so với tự lắp ráp PC 8 món.') as technical_cons
+    ORDER BY (CASE WHEN d.stock_status = 'Còn hàng' THEN 1 ELSE 0 END) DESC,
+             price_vnd DESC,
+             coalesce(d.expert_score, 8.0) DESC
+    LIMIT $limit
+    """
+    try:
+        results = neo4j_db.execute_query(cypher, params)
+        if not results:
+            fallback_cypher = """
+            MATCH (d:Desktop)
+            WHERE (d.stock_status IS NULL OR d.stock_status <> 'Hết hàng')
+              AND ($max_budget IS NULL OR coalesce(d.price_vnd, d.price, 0) <= $max_budget)
+            RETURN d.name as name,
+                   coalesce(d.clean_name, d.name) as clean_name,
+                   coalesce(d.sku, 'N/A') as sku,
+                   coalesce(d.brand, 'Khác') as brand,
+                   coalesce(d.price_vnd, d.price, 0) as price_vnd,
+                   coalesce(d.stock_status, 'Còn hàng') as stock_status,
+                   coalesce(d.stock, 10) as stock,
+                   coalesce(d.cpu, 'Đang cập nhật') as cpu,
+                   coalesce(d.gpu, 'Đang cập nhật') as gpu,
+                   coalesce(d.ram, 'Đang cập nhật') as ram,
+                   coalesce(d.storage, 'Đang cập nhật') as storage,
+                   coalesce(d.os, 'Windows 11') as os,
+                   coalesce(d.warranty, 'Bảo hành chính hãng') as warranty,
+                   coalesce(d.usage, 'Tiêu chuẩn') as usage,
+                   coalesce(d.expert_score, 8.5) as expert_score,
+                   coalesce(d.professional_pros, 'Đồng bộ chính hãng nguyên bộ, hoạt động bền bỉ, nhận máy dùng ngay.') as professional_pros,
+                   coalesce(d.technical_cons, 'Khó nâng cấp linh kiện lẻ so với tự lắp ráp PC 8 món.') as technical_cons
+            ORDER BY (CASE WHEN d.stock_status = 'Còn hàng' THEN 1 ELSE 0 END) DESC,
+                     price_vnd DESC
+            LIMIT $limit
+            """
+            fallback_params = {
+                "max_budget": int(effective_budget * 1.2) if effective_budget else None,
+                "limit": limit
+            }
+            results = neo4j_db.execute_query(fallback_cypher, fallback_params)
+        return results or []
+    except Exception as e:
+        print(f"[search_desktop_catalog] Error executing Cypher: {e}")
+        return []
+
 
 

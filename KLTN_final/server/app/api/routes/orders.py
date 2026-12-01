@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from app.api.routes.auth import get_current_user
 from app.api.routes.admin import _notify_ai_advisor_product_sync
 from app.services.data_store import OrderItem, store
-from app.services.email_service import send_order_confirmation
+from app.services.email_service import send_order_confirmation, send_vat_invoice_email
 
 router = APIRouter()
 
@@ -55,6 +55,7 @@ def serialize_order(order, products_map: dict | None = None):
         "id": order.id,
         "userId": order.user_id,
         "customerName": user_obj.full_name if user_obj else "",
+        "customerEmail": getattr(user_obj, "email", "") if user_obj else "",
         "phone": order.phone,
         "shippingAddress": order.shipping_address,
         "status": order.status,
@@ -217,3 +218,45 @@ async def list_my_orders(current_user=Depends(get_current_user)):
 @router.get("/warranty/search")
 async def search_warranty(q: str):
     return store.search_warranty(q)
+
+
+class SendInvoiceEmailRequest(BaseModel):
+    email: Optional[str] = None
+
+
+@router.post("/{order_id}/send-invoice-email")
+async def send_invoice_email_endpoint(
+    order_id: int,
+    payload: Optional[SendInvoiceEmailRequest] = None,
+    current_user=Depends(get_current_user),
+):
+    order = store.get_order(order_id)
+    if not order:
+        raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng")
+    if getattr(current_user, "role", "") != "admin" and order.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền thao tác trên hóa đơn này")
+
+    user_obj = store.get_user(order.user_id)
+    target_email = (payload.email.strip() if payload and payload.email and payload.email.strip() else None)
+    if not target_email:
+        target_email = getattr(user_obj, "email", None) or getattr(current_user, "email", None)
+
+    if not target_email or "@" not in target_email:
+        raise HTTPException(status_code=400, detail="Vui lòng cung cấp địa chỉ email hợp lệ để nhận hóa đơn điện tử")
+
+    user_name = getattr(user_obj, "full_name", None) or getattr(current_user, "full_name", None) or getattr(current_user, "username", None) or target_email
+
+    res = send_vat_invoice_email(
+        recipient_email=target_email,
+        order=order,
+        user_name=user_name,
+    )
+
+    return {
+        "success": True,
+        "message": f"Hóa đơn điện tử VAT kiêm Phiếu xuất kho cho đơn hàng #{order_id} đã được gửi thành công tới {target_email}!",
+        "recipient": target_email,
+        "previewFile": res.get("preview_file"),
+        "mode": res.get("mode"),
+    }
+
