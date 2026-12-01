@@ -26,9 +26,13 @@ fi
 
 # 3. Build lai Frontend React + 3D PC Builder
 echo "[3/5] Build Frontend (VITE_API_URL=/api)..."
-cd "$APP_DIR/KLTN_final/client"
-npm install --no-audit --include=optional --legacy-peer-deps
-VITE_API_URL=/api npm run build
+cd "$APP_DIR/KLTN_final"
+if [ ! -d "node_modules/@rollup/rollup-linux-x64-gnu" ] && [ ! -d "client/node_modules/@rollup/rollup-linux-x64-gnu" ]; then
+  echo "  -> Phat hien thieu @rollup/rollup-linux-x64-gnu, dang cai lai node_modules chuan Linux..."
+  rm -rf node_modules client/node_modules package-lock.json client/package-lock.json
+  npm install --no-audit --include=optional --legacy-peer-deps
+fi
+VITE_API_URL=/api npm --workspace=client run build
 
 # 4. Dong bo cau hinh Nginx va kiem tra cu phap
 echo "[4/5] Cap nhat Nginx reverse proxy..."
