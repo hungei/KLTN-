@@ -48,7 +48,7 @@ function MessageBubble({ message, isLast, isLoading, isSpeaking, onToggleSpeak, 
         className={`relative group/bubble max-w-[94%] rounded-2xl px-4 py-3 text-sm leading-relaxed break-words shadow-xs
           ${isUser
             ? 'bg-brand text-white rounded-br-sm'
-            : 'bg-surface-50 text-ink rounded-bl-sm border border-surface-200/80'
+            : 'bg-slate-50 dark:bg-slate-800/95 text-slate-800 dark:text-slate-100 rounded-bl-sm border border-slate-200/80 dark:border-slate-700'
           }`}
       >
         {message.image && (
@@ -649,8 +649,8 @@ export default function ChatWidget() {
                   e.target.value = ''
                 }}
               />
-              <div className="flex items-end gap-2 rounded-xl border border-surface-200
-                              bg-surface-50 px-3 py-2 focus-within:border-brand focus-within:ring-2
+              <div className="flex items-end gap-2 rounded-xl border border-slate-200 dark:border-slate-700
+                              bg-slate-50 dark:bg-slate-800 px-3 py-2 focus-within:border-brand focus-within:ring-2
                               focus-within:ring-brand-100 transition-all duration-200">
                 <textarea
                   ref={inputRef}
