@@ -559,9 +559,15 @@ def _extract_category_and_keywords(query: str, extracted_entities: Optional[Dict
         if extracted_b and extracted_b > 0:
             budget = extracted_b
 
-    # Từ khóa đặc tả (keywords) - ưu tiên lấy từ khóa cụ thể từ câu hỏi
+    # Từ khóa đặc tả (keywords) - chuẩn hóa khoảng trắng model (VD: "ddr 4" -> "DDR4", "ddr 5" -> "DDR5", "m 2" -> "M.2")
+    normalized_query = re.sub(r"\bddr\s*([345])\b", r"DDR\1", query, flags=re.IGNORECASE)
+    normalized_query = re.sub(r"\bpcie\s*([345](?:\.\d)?)\b", r"PCIe \1", normalized_query, flags=re.IGNORECASE)
+    normalized_query = re.sub(r"\bm\s*\.\s*2\b|\bm\s+2\b", "M.2", normalized_query, flags=re.IGNORECASE)
+    normalized_query = re.sub(r"\b(\d+)\s*gb\b", r"\1GB", normalized_query, flags=re.IGNORECASE)
+    normalized_query = re.sub(r"\b(\d+)\s*tb\b", r"\1TB", normalized_query, flags=re.IGNORECASE)
+
     keyword = None
-    extracted_kw = extract_component_keyword(query)
+    extracted_kw = extract_component_keyword(normalized_query)
     if extracted_kw:
         keyword = normalize_model_spacing(extracted_kw)
     elif extracted_entities and extracted_entities.get("components"):
@@ -570,6 +576,43 @@ def _extract_category_and_keywords(query: str, extracted_entities: Optional[Dict
             keyword = normalize_model_spacing(str(raw_comp[0]).strip())
         elif isinstance(raw_comp, str) and raw_comp.strip():
             keyword = normalize_model_spacing(raw_comp.strip())
+
+    # Bổ sung trích xuất đặc tả chuẩn (DDR4/DDR5, 8GB/16GB/32GB, NVMe/SATA, 500W/650W/750W...) nếu extract_component_keyword bỏ sót
+    if not keyword:
+        m_spec = re.search(
+            r"\b(DDR[345]|NVMe|SATA|M\.2|AIO|ITX|ATX|M-ATX|LGA\s*1700|AM[45]|"
+            r"(?:8|16|32|64)GB|(?:256|500|512)GB|[124]TB|(?:500|550|600|650|750|850|1000)W|"
+            r"80\s*Plus\s*(?:Bronze|Gold|Platinum))\b",
+            normalized_query,
+            re.IGNORECASE,
+        )
+        if m_spec:
+            keyword = m_spec.group(1).strip()
+
+    # Làm sạch cụm câu tự nhiên nếu keyword vô tình ôm cả câu ("tôi muốn mua ram ddr4" -> "DDR4")
+    if keyword:
+        kw_clean = re.sub(
+            r"^(?:tôi|mình|em|anh|chị|cho\s+mình|cho\s+tôi|cho\s+em)?\s*"
+            r"(?:muốn|cần|đang\s+tìm|tìm|xem|hỏi|mua|tư\s+vấn|gợi\s+ý|có\s+bán|bên\s+shop\s+có)?\s*"
+            r"(?:mua|tìm|xem|lấy)?\s*",
+            "",
+            keyword,
+            flags=re.IGNORECASE,
+        ).strip()
+        kw_clean = re.sub(r"\bddr\s*([345])\b", r"DDR\1", kw_clean, flags=re.IGNORECASE)
+        if cat:
+            cat_prefix_map = {
+                "RAM": r"^(?:thanh\s+|bộ\s+nhớ\s+)?ram\s+",
+                "CPU": r"^(?:chip\s+|vi\s+xử\s+lý\s+)?cpu\s+",
+                "GPU": r"^(?:card\s+(?:màn\s+hình|đồ\s+họa)\s+|vga\s+|gpu\s+)",
+                "Storage": r"^(?:ổ\s+cứng\s+)?(?:ssd|hdd)\s+",
+                "PSU": r"^(?:bộ\s+)?(?:nguồn|psu)\s+",
+                "Mainboard": r"^(?:bo\s+mạch\s+chủ\s+|mainboard\s+|main\s+)",
+                "Monitor": r"^(?:màn\s+hình\s+|monitor\s+)",
+            }
+            if cat in cat_prefix_map:
+                kw_clean = re.sub(cat_prefix_map[cat], "", kw_clean, flags=re.IGNORECASE).strip()
+        keyword = kw_clean or None
 
     # Nếu keyword vô tình chỉ là tên danh mục chung chung -> đặt keyword = None để truy vấn toàn bộ danh mục
     if keyword and keyword.lower() in [
@@ -1003,8 +1046,24 @@ def node_component_inquiry_handler(state: PCBuildState) -> Dict[str, Any]:
             keyword=keyword,
             limit=catalog_limit
         )
+        # Nếu tìm theo keyword + cat ra rỗng nhưng đã biết rõ danh mục (VD: "tôi muốn mua ram ddr 4" -> cat="RAM"),
+        # tự động nới lỏng tìm theo toàn danh mục để luôn gợi ý đúng sản phẩm có sẵn thay vì báo lỗi máy móc!
+        if not matching_comps and cat and keyword:
+            matching_comps = search_components_catalog(
+                category=cat,
+                max_price=budget,
+                keyword=None,
+                limit=min(catalog_limit, 12)
+            )
         if matching_comps:
             return {
+                "catalog_result": {
+                    "category": cat or (matching_comps[0].get("category") if matching_comps else "Linh kiện"),
+                    "keyword": keyword,
+                    "max_price": budget,
+                    "components": matching_comps,
+                    "is_listing": len(matching_comps) > 1
+                },
                 "inquiry_results": matching_comps,
                 "inquiry_result": matching_comps[0],
                 "execution_route": "langgraph_component_inquiry"

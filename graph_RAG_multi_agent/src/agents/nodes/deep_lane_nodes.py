@@ -2535,7 +2535,7 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
 
     output_parts += [
         f"",
-        f"**Tình trạng tương thích:** {'✅ Tương thích hoàn toàn (Passed Graph Rules)' if winner.get('rule_check', {}).get('is_compatible') else '⚠️ Đã hiệu chỉnh an toàn'}",
+        f"**Tình trạng tương thích:** {'✅ Tương thích hoàn toàn (Đã kiểm định Socket, RAM, Nguồn & Kích thước)' if winner.get('rule_check', {}).get('is_compatible') else '⚠️ Đã hiệu chỉnh an toàn'}",
         f"",
         f"---",
         f"",

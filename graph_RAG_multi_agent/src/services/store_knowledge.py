@@ -85,6 +85,28 @@ STORE_POLICIES: Dict[str, Any] = {
 
 TROUBLESHOOTING_KNOWLEDGE: List[Dict[str, Any]] = [
     {
+        "id": "ERR_SCREEN_STRIPES_ARTIFACT",
+        "symptom": "Màn hình bị sọc dọc/ngang, nhấp nháy, chảy mực, ám màu hoặc rác hình (Artifact)",
+        "keywords": [
+            "bị sọc", "sọc màn", "sọc dọc", "sọc ngang", "sọc nhiều", "màn hình bị sọc",
+            "chảy mực", "nứt màn", "nhấp nháy", "chớp tắt", "rác hình", "artifact",
+            "ám màu", "chết điểm", "hở sáng", "lỗi màn hình", "màn hình bị lỗi"
+        ],
+        "causes": [
+            "**Hỏng tấm nền (Panel LCD/IPS/OLED) hoặc đứt cáp tín hiệu COF bên trong màn hình** (thường gặp sau va đập nhẹ, tì đè, ẩm hoặc linh kiện lão hóa — chiếm ~70% trường hợp sọc dọc/ngang cố định).",
+            "**Dây cáp xuất hình (HDMI / DisplayPort / eDP) bị lỏng, gãy ngầm hoặc nhiễu tín hiệu** khiến màn hình xuất hiện sọc nhiễu, chớp tắt.",
+            "**Lỗi chip đồ họa (GPU) hoặc VRAM card màn hình bị quá nhiệt / xuống cấp** (thường gây sọc kèm rác hình caro, nhòe màu khi vào game hoặc tải nặng).",
+            "**Xung đột Driver card đồ họa hoặc thiết lập tần số quét (Hz) vượt ngưỡng hỗ trợ** của cáp/màn hình."
+        ],
+        "diagnostic_steps": [
+            "1. **Kiểm tra nhanh tách lỗi Màn hình vs Card đồ họa (Quan trọng nhất):**\n   - **Thử chụp ảnh màn hình (PrintScreen / Windows + Shift + S)** rồi gửi sang điện thoại xem. Nếu ảnh chụp **KHÔNG có sọc** → 100% do phần cứng màn hình hoặc dây cáp. Nếu ảnh chụp **CÓ sọc/rác hình** → lỗi từ GPU hoặc Driver.\n   - **Thử vào màn hình BIOS lúc mới bật máy** (nhấn `Del` hoặc `F2`): Nếu ngay trong BIOS vẫn bị sọc thì chắc chắn là lỗi phần cứng (panel/cáp/GPU), không phải lỗi Windows.",
+            "2. **Kiểm tra lại dây cáp & cổng kết nối:** Tháo và cắm chặt lại 2 đầu dây HDMI/DisplayPort, hoặc đổi sang một sợi cáp khác / cổng xuất hình khác trên GPU. Với màn hình tần số quét cao (144Hz/165Hz), thử hạ xuống 60Hz trong *Display Settings* xem sọc có giảm không.",
+            "3. **Cài lại sạch Driver GPU:** Dùng phần mềm **DDU (Display Driver Uninstaller)** gỡ sạch driver cũ trong Safe Mode rồi cài lại bản mới nhất từ NVIDIA/AMD/Intel.",
+            "4. **Hướng xử lý tại TechShop:** Nếu đã đổi cáp và test sang màn hình/máy khác mà màn hình vẫn bị sọc cố định → tấm nền LCD đã bị lỗi phần cứng. Bạn có thể mang qua kỹ thuật viên TechShop kiểm tra miễn phí, bảo hành hãng (nếu còn hạn) hoặc tham khảo đổi màn hình mới chính hãng nhé!"
+        ],
+        "severity": "High"
+    },
+    {
         "id": "ERR_NO_DISPLAY_CABLE",
         "symptom": "Màn hình đen, không lên hình, báo No Signal dù quạt PC vẫn quay",
         "keywords": ["không lên hình", "màn hình đen", "màn đen", "no signal", "không lên màn", "bật máy không lên"],
@@ -346,7 +368,14 @@ def classify_user_intent(query: str) -> str:
         "không có phản ứng", "quạt không quay", "đèn không sáng", "bấm nút nguồn", "kích nguồn", "bật nút nguồn", "không vào điện",
         "báo lỗi ép xung", "ép xung thất bại", "overclocking failed", "bật xmp", "lỗi xmp", "restart 3 lần",
         "tiếng bíp", "tiếng beep", "bíp bíp", "1 bíp", "1 dài 2 ngắn", "tiếng còi",
-        "tụt fps", "drop fps", "giật lag sau", "nóng tụt fps", "thermal throttling", "nghẽn nhiệt"
+        "tụt fps", "drop fps", "giật lag", "nóng tụt fps", "thermal throttling", "nghẽn nhiệt",
+        # Triệu chứng màn hình, phần cứng hỏng hóc & câu hỏi chẩn đoán tự nhiên
+        "bị sọc", "sọc màn", "sọc dọc", "sọc ngang", "sọc nhiều", "chảy mực", "nứt màn",
+        "nhấp nháy", "chớp tắt", "rác hình", "artifact", "ám màu", "chết điểm", "hở sáng",
+        "lỗi màn hình", "màn hình bị", "bị đơ", "bị treo", "treo máy", "đơ máy",
+        "kêu to", "mùi khét", "bị rè", "mất tiếng", "không nhận ổ cứng", "không nhận ssd",
+        "không nhận wifi", "không nhận usb", "không vào được win", "bị hư", "bị hỏng",
+        "là bị gì", "là bị sao", "bị lỗi gì", "khắc phục thế nào", "sửa như thế nào"
     ]
     if any(kw in query_lower for kw in troubleshoot_keywords):
         return "troubleshoot"

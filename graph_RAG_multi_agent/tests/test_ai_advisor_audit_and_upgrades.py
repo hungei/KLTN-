@@ -155,3 +155,43 @@ def test_nginx_observatory_api_route_precedes_store_api():
     assert idx_obs != -1, "Thiếu location /api/v1/observatory/ trong nginx_kltn.conf"
     assert idx_api != -1
     assert idx_obs < idx_api, "/api/v1/observatory/ phải đứng trước /api/"
+
+
+def test_troubleshoot_screen_stripes_intent_and_diagnosis():
+    """Đảm bảo câu hỏi tự nhiên 'màn hình của tôi bị sọc nhiều là bị gì' đi đúng nhánh troubleshoot."""
+    from src.services.store_knowledge import classify_user_intent, diagnose_hardware_symptom
+
+    q = "màn hình của tôi bị sọc nhiều là bị gì"
+    assert classify_user_intent(q) == "troubleshoot"
+    diag = diagnose_hardware_symptom(q)
+    assert diag is not None
+    assert diag["id"] == "ERR_SCREEN_STRIPES_ARTIFACT"
+
+
+def test_natural_ddr4_keyword_extraction():
+    """Đảm bảo 'Tôi muốn mua ram ddr 4' trích đúng danh mục RAM và từ khóa DDR4."""
+    from src.agents.nodes.fast_lane_nodes import _extract_category_and_keywords
+
+    cat, budget, kw = _extract_category_and_keywords("Tôi muốn mua ram ddr 4")
+    assert cat == "RAM"
+    assert kw is not None and kw.upper() == "DDR4"
+
+
+def test_troubleshoot_screen_stripes_routing_and_diagnosis():
+    """Đảm bảo câu hỏi triệu chứng như 'màn hình của tôi bị sọc nhiều là bị gì' vào đúng luồng chẩn đoán sự cố."""
+    from src.services.store_knowledge import classify_user_intent, diagnose_hardware_symptom
+
+    q = "màn hình của tôi bị sọc nhiều là bị gì"
+    assert classify_user_intent(q) == "troubleshoot"
+    diag = diagnose_hardware_symptom(q)
+    assert diag is not None
+    assert diag["id"] == "ERR_SCREEN_STRIPES_ARTIFACT"
+
+
+def test_natural_keyword_extraction_ram_ddr_4():
+    """Đảm bảo câu tự nhiên 'Tôi muốn mua ram ddr 4' trích xuất đúng cat='RAM', keyword='DDR4'."""
+    from src.agents.nodes.fast_lane_nodes import _extract_category_and_keywords
+
+    cat, budget, kw = _extract_category_and_keywords("Tôi muốn mua ram ddr 4")
+    assert cat == "RAM"
+    assert kw is not None and kw.upper() == "DDR4"

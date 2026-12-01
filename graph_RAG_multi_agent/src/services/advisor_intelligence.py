@@ -175,7 +175,7 @@ def build_performance_and_upgrade_brief(build_ctx: Dict[str, Any], answer_text: 
 
     lines = [
         "\n---",
-        "### 🚀 Phân tích Hiệu năng thực tế & Lộ trình nâng cấp (AI Advisor Insights)",
+        "### 🚀 Phân tích Hiệu năng thực tế & Lộ trình nâng cấp",
         f"- **Phân khúc sức mạnh**: `{gpu_info['tier']}`",
         f"- **Ước tính FPS thực tế**: 1080p: **{gpu_info['fps_1080']}** | 2K (1440p): **{gpu_info['fps_2k']}** | 4K: **{gpu_info['fps_4k']}**",
         f"- **Đánh giá tác vụ chuyên sâu**: {gpu_info['ai_note']}.",

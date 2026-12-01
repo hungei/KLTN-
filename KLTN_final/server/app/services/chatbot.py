@@ -20,6 +20,11 @@ def _sanitize_bot_text(text: str) -> str:
     if not text:
         return text
     patterns = [
+        (r"(?i)\(\s*Passed\s+Graph\s+Rules\s*\)", "(Đã kiểm định tương thích 100%)"),
+        (r"(?i)Passed\s+Graph\s+Rules", "Đã kiểm định tương thích 100%"),
+        (r"(?i)\(\s*Hard\s+Ceiling\s*\)", "(Ngân sách tối đa)"),
+        (r"(?i)\(\s*Adequacy\s+Floor\s*\)", "(Mức tối ưu hiệu năng)"),
+        (r"(?i)Reinvestment\s+Protocol", "tối ưu ngân sách dư"),
         (r"(?i)trong danh sách Neo4j", "trong danh sách sản phẩm gợi ý"),
         (r"(?i)từ danh sách Neo4j", "từ danh sách sản phẩm tại shop"),
         (r"(?i)danh sách Neo4j", "danh sách sản phẩm chính hãng"),

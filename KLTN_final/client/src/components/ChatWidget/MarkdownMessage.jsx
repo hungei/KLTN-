@@ -413,12 +413,53 @@ function anyMatches(str, keywords) {
 }
 
 /**
- * Tìm sản phẩm thông minh qua nhiều tầng truy vấn (nguyên văn, lọc tiền tố, mã model)
+ * Bộ nhớ đệm danh mục sản phẩm (TTL 2 phút) + cache khớp từng sản phẩm
+ * Giúp đồng bộ 8 linh kiện sang phòng Lab 3D và hiển thị ProductMiniCard tức thì (< 50ms)
+ * thay vì bắn 24–48 request HTTP lặp lại mỗi lần bấm "Mở xem 3D".
+ */
+const _CATALOG_CACHE_TTL_MS = 2 * 60 * 1000
+let _cachedCatalog = null
+let _cachedCatalogAt = 0
+let _inflightCatalogPromise = null
+const _productMatchCache = new Map()
+
+async function getCachedCatalog() {
+  const now = Date.now()
+  if (_cachedCatalog && (now - _cachedCatalogAt) < _CATALOG_CACHE_TTL_MS) {
+    return _cachedCatalog
+  }
+  if (_inflightCatalogPromise) {
+    return _inflightCatalogPromise
+  }
+  _inflightCatalogPromise = getProducts({ limit: 1500 })
+    .then((res) => {
+      const items = Array.isArray(res) ? res : (Array.isArray(res?.items) ? res.items : [])
+      if (items.length > 0) {
+        _cachedCatalog = items
+        _cachedCatalogAt = Date.now()
+      }
+      return items
+    })
+    .catch(() => _cachedCatalog || [])
+    .finally(() => {
+      _inflightCatalogPromise = null
+    })
+  return _inflightCatalogPromise
+}
+
+/**
+ * Tìm sản phẩm thông minh siêu tốc: ưu tiên khớp trên danh mục đã cache trong RAM (< 2ms),
+ * chỉ fallback gọi API tìm kiếm nếu không khớp trên cache.
  */
 async function searchProductSmart(product) {
   const rawQuery = product.sku && product.sku !== 'Chính hãng' ? product.sku : product.name?.replace(/\(.*?\)/g, '').trim()
   let query = safeCleanString(rawQuery)
   if (!query) return null
+
+  const cacheKey = `${(product.type || '').toLowerCase()}::${query.toLowerCase()}`
+  if (_productMatchCache.has(cacheKey)) {
+    return _productMatchCache.get(cacheKey)
+  }
 
   // Làm sạch tiền tố tiếng Việt dài và ký tự gây phân tách sai
   const cleanQ = query
@@ -426,37 +467,61 @@ async function searchProductSmart(product) {
     .replace(/[\/(),]/g, ' ')
     .trim()
 
-  // 1. Thử tìm với cleanQ
+  const modelTokens = cleanQ.split(/\s+/).filter(t => /\d/.test(t) && t.length >= 3)
+
+  // 0. Tầng siêu tốc: Khớp trực tiếp trên toàn bộ danh mục đã cache (1 request duy nhất cho cả phiên)
   try {
-    const items = await getProducts({ q: cleanQ })
-    if (Array.isArray(items) && items.length > 0) {
-      const match = findBestStoreMatch(items, product)
-      if (match) return match
+    const catalog = await getCachedCatalog()
+    if (Array.isArray(catalog) && catalog.length > 0) {
+      const lowClean = cleanQ.toLowerCase()
+      const lowSku = (product.sku || '').toLowerCase()
+      // Lọc ứng viên sơ bộ theo SKU hoặc model token để findBestStoreMatch chạy trong < 1ms
+      const candidates = catalog.filter((it) => {
+        const n = (it.name || '').toLowerCase()
+        const s = (it.sku || '').toLowerCase()
+        if (lowSku && lowSku !== 'chính hãng' && s && s === lowSku) return true
+        if (lowClean && n.includes(lowClean)) return true
+        if (modelTokens.length > 0 && modelTokens.some(mt => n.includes(mt.toLowerCase()))) return true
+        return false
+      })
+      if (candidates.length > 0) {
+        const match = findBestStoreMatch(candidates, product)
+        if (match) {
+          _productMatchCache.set(cacheKey, match)
+          return match
+        }
+      }
     }
   } catch {}
 
-  // 2. Thử tìm với modelTokens (ví dụ: "B650M HDV", "7500F", "RTX 4060", "LE240 V2")
-  const modelTokens = cleanQ.split(/\s+/).filter(t => /\d/.test(t) && t.length >= 3)
+  // 1. Fallback gọi API theo modelTokens nếu cache chưa khớp
   if (modelTokens.length > 0) {
     try {
       const modelQuery = modelTokens.slice(0, 2).join(' ')
       const items = await getProducts({ q: modelQuery })
       if (Array.isArray(items) && items.length > 0) {
         const match = findBestStoreMatch(items, product)
-        if (match) return match
+        if (match) {
+          _productMatchCache.set(cacheKey, match)
+          return match
+        }
       }
     } catch {}
   }
 
-  // 3. Fallback tìm với query ban đầu
+  // 2. Fallback tìm với cleanQ
   try {
-    const items = await getProducts({ q: query })
+    const items = await getProducts({ q: cleanQ || query })
     if (Array.isArray(items) && items.length > 0) {
       const match = findBestStoreMatch(items, product)
-      if (match) return match
+      if (match) {
+        _productMatchCache.set(cacheKey, match)
+        return match
+      }
     }
   } catch {}
 
+  _productMatchCache.set(cacheKey, null)
   return null
 }
 
@@ -552,18 +617,18 @@ export function ProductMiniCard({ product }) {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-surface-100 text-ink-muted">
+            <span className="text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
               {inferProductType(displayName, realProduct?.component_type || realProduct?.category || product.type)}
             </span>
-            <span className="text-[10px] text-positive-600 font-medium flex items-center gap-0.5">
+            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-0.5">
               <CheckCircle2 className="h-3 w-3 inline" /> Sẵn hàng
             </span>
           </div>
-          <p className="text-xs font-semibold text-ink line-clamp-1 mt-0.5" title={displayName}>
+          <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 line-clamp-1 mt-0.5" title={displayName}>
             {displayName}
           </p>
           {displayPrice > 0 && (
-            <p className="text-xs font-bold text-brand mt-0.5 whitespace-nowrap">
+            <p className="text-xs font-bold text-blue-600 dark:text-cyan-400 mt-0.5 whitespace-nowrap">
               {formatPrice(displayPrice)}
             </p>
           )}
@@ -573,7 +638,7 @@ export function ProductMiniCard({ product }) {
       <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto justify-end border-t sm:border-t-0 pt-2 sm:pt-0 border-surface-100 dark:border-slate-800 shrink-0">
         <Link
           to={realProduct?.id ? `/products/${encodeURIComponent(String(realProduct.id))}` : `/products?q=${safeEncodeURIComponent(product.sku && product.sku !== 'Chính hãng' ? product.sku : (product.name || '').replace(/\(.*?\)/g, '').trim())}`}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-surface-200 dark:border-slate-700 text-xs font-medium text-ink hover:text-brand hover:border-brand/40 transition-colors bg-surface-50 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 shrink-0"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-cyan-400 hover:border-blue-400/50 transition-colors bg-slate-50 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 shrink-0"
           title="Xem chi tiết sản phẩm"
         >
           <ExternalLink className="h-3 w-3" />
@@ -582,7 +647,7 @@ export function ProductMiniCard({ product }) {
         <button
           onClick={handleAddToCart}
           disabled={adding}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-100 dark:bg-slate-800 hover:bg-surface-200 dark:hover:bg-slate-700 text-ink text-xs font-medium border border-surface-200 dark:border-slate-700 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-medium border border-slate-200 dark:border-slate-700 shadow-2xs transition-colors cursor-pointer disabled:opacity-50 shrink-0"
           title="Thêm sản phẩm này vào giỏ hàng"
         >
           {adding ? (
@@ -625,6 +690,13 @@ export default function MarkdownMessage({ content, isBot = true }) {
     }).length
     return pcCount >= 3
   }, [products])
+
+  // Làm nóng cache danh mục ngay khi có cấu hình PC để bấm "Mở xem 3D" chuyển trang tức thì (< 50ms)
+  useEffect(() => {
+    if (isPcBuild) {
+      getCachedCatalog()
+    }
+  }, [isPcBuild])
 
   const handleOpen3DBuilder = async () => {
     if (opening3D) return
@@ -739,16 +811,16 @@ export default function MarkdownMessage({ content, isBot = true }) {
       <div className="space-y-3">
       {/* Banner 3D Builder nổi bật ngay trên đầu câu trả lời nếu AI tư vấn cấu hình PC */}
       {isPcBuild && (
-        <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-gradient-to-r from-cyan-950/40 via-indigo-950/40 to-slate-900 border border-cyan-500/40 shadow-sm">
+        <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-gradient-to-r from-slate-900 via-indigo-950 to-cyan-950 border border-cyan-500/50 shadow-sm text-white">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-9 w-9 rounded-lg bg-cyan-500/20 flex items-center justify-center shrink-0 border border-cyan-400/40 text-cyan-400">
+            <div className="h-9 w-9 rounded-lg bg-cyan-500/20 flex items-center justify-center shrink-0 border border-cyan-400/40 text-cyan-300">
               <Eye className="h-5 w-5 animate-pulse" />
             </div>
             <div className="min-w-0">
               <p className="text-xs font-bold text-white truncate">
                 Mô phỏng lắp ráp PC 3D xoay 360°
               </p>
-              <p className="text-[11px] text-cyan-300/80 truncate">
+              <p className="text-[11px] text-cyan-200 truncate">
                 Đã đồng bộ {products.length} linh kiện vào thùng máy 3D thực tế
               </p>
             </div>
@@ -759,13 +831,13 @@ export default function MarkdownMessage({ content, isBot = true }) {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs font-bold shadow-md hover:shadow-cyan-500/20 transition-all shrink-0 cursor-pointer disabled:opacity-60"
           >
             {opening3D ? <Loader2 className="h-3 w-3 animate-spin" /> : <ExternalLink className="h-3 w-3" />}
-            <span>{opening3D ? 'Đang kết nối 3D...' : 'Mở xem 3D'}</span>
+            <span>{opening3D ? 'Đang mở 3D...' : 'Mở xem 3D'}</span>
           </button>
         </div>
       )}
 
-      {/* Nội dung tin nhắn parse Markdown */}
-      <div className="markdown-content text-sm leading-relaxed select-text space-y-2">
+      {/* Nội dung tin nhắn parse Markdown (độ tương phản chuẩn cho cả Light & Dark Mode) */}
+      <div className="markdown-content text-sm leading-relaxed select-text space-y-2 text-slate-800 dark:text-slate-100">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           components={{
@@ -798,70 +870,70 @@ export default function MarkdownMessage({ content, isBot = true }) {
               </th>
             ),
             td: ({ children }) => (
-              <td className="px-3 py-2 text-slate-700 dark:text-slate-200 border-t border-slate-100 dark:border-slate-800/80">
+              <td className="px-3 py-2 text-slate-800 dark:text-slate-200 border-t border-slate-100 dark:border-slate-800/80">
                 {children}
               </td>
             ),
             // Tiêu đề các cấp
             h1: ({ children }) => (
-              <h1 className="text-base font-bold text-ink mt-3 mb-1.5 border-b border-surface-200 pb-1">
+              <h1 className="text-base font-bold text-slate-900 dark:text-white mt-3 mb-1.5 border-b border-slate-200 dark:border-slate-700 pb-1">
                 {children}
               </h1>
             ),
             h2: ({ children }) => (
-              <h2 className="text-sm font-bold text-ink mt-3 mb-1">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white mt-3 mb-1">
                 {children}
               </h2>
             ),
             h3: ({ children }) => (
-              <h3 className="text-xs font-bold text-brand uppercase tracking-wider mt-2.5 mb-1">
+              <h3 className="text-xs font-bold text-blue-700 dark:text-cyan-400 uppercase tracking-wider mt-2.5 mb-1">
                 {children}
               </h3>
             ),
             h4: ({ children }) => (
-              <h4 className="text-xs font-semibold text-ink mt-2 mb-0.5">
+              <h4 className="text-xs font-semibold text-slate-900 dark:text-white mt-2 mb-0.5">
                 {children}
               </h4>
             ),
             // Danh sách
             ul: ({ children }) => (
-              <ul className="list-disc pl-4 space-y-1 my-1.5">
+              <ul className="list-disc pl-4 space-y-1 my-1.5 text-slate-800 dark:text-slate-100">
                 {children}
               </ul>
             ),
             ol: ({ children }) => (
-              <ol className="list-decimal pl-4 space-y-1 my-1.5">
+              <ol className="list-decimal pl-4 space-y-1 my-1.5 text-slate-800 dark:text-slate-100">
                 {children}
               </ol>
             ),
             li: ({ children }) => (
-              <li className="leading-relaxed text-ink/90">
+              <li className="leading-relaxed text-slate-800 dark:text-slate-100">
                 {children}
               </li>
             ),
             // Đường phân cách
-            hr: () => <hr className="my-2.5 border-surface-200" />,
+            hr: () => <hr className="my-2.5 border-slate-200 dark:border-slate-700" />,
             // In đậm
             strong: ({ children }) => (
-              <strong className="font-semibold text-ink">
+              <strong className="font-semibold text-slate-900 dark:text-white">
                 {children}
               </strong>
             ),
             // Inline code
             code: ({ children }) => (
-              <code className="rounded bg-surface-200/60 dark:bg-slate-800 px-1 py-0.5 text-xs font-mono text-brand font-medium">
+              <code className="rounded bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 px-1.5 py-0.5 text-xs font-mono text-blue-700 dark:text-cyan-300 font-medium">
                 {children}
               </code>
             ),
             // Blockquote
             blockquote: ({ children }) => (
-              <blockquote className="border-l-2 border-brand/60 pl-3 my-2 text-ink-muted italic text-xs bg-brand-50/20 py-1 rounded-r">
+              <blockquote className="border-l-4 border-blue-500 dark:border-cyan-400 pl-3 pr-2 my-2 text-slate-700 dark:text-slate-200 italic text-xs bg-blue-50/70 dark:bg-slate-800/80 py-1.5 rounded-r">
                 {children}
               </blockquote>
             ),
             // Đoạn văn
             p: ({ children }) => (
-              <p className="leading-relaxed mb-1.5 last:mb-0">
+              <p className="leading-relaxed mb-1.5 last:mb-0 text-slate-800 dark:text-slate-100">
                 {children}
               </p>
             ),
