@@ -45,8 +45,11 @@ class ResilientLLM:
             return self._primary.call(messages, **kwargs)
         except Exception as e:
             err_str = str(e).lower()
-            if ("429" in err_str or "rate_limit" in err_str or "tokens" in err_str or "quota" in err_str) and self._fallback:
-                print(f"[ResilientLLM] ⚠️ Primary LLM gặp lỗi Rate Limit (429). Tự động chuyển sang Fallback Model...")
+            should_fallback = any(k in err_str for k in [
+                "429", "rate_limit", "tokens", "quota", "404", "model_not_found", "not found", "500", "502", "503", "timeout"
+            ])
+            if should_fallback and self._fallback:
+                print(f"[ResilientLLM] ⚠️ Primary LLM lỗi ({type(e).__name__}). Tự động chuyển sang Fallback Model...")
                 try:
                     return self._fallback.call(messages, **kwargs)
                 except Exception as fe:
@@ -67,9 +70,11 @@ def get_default_llm() -> Optional[Any]:
         groq_model = (os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-20b").strip()
         if "120b" in groq_model:
             groq_model = "openai/gpt-oss-20b"
-        model_str = groq_model if groq_model.startswith("openai/") else f"openai/{groq_model}"
-        fallback_model = (os.getenv("GROQ_FALLBACK_MODEL") or "openai/qwen/qwen3.8-27b").strip()
-        fallback_str = fallback_model if fallback_model.startswith("openai/") else f"openai/{fallback_model}"
+        # Lưu ý LiteLLM/CrewAI: luôn cần tiền tố 'openai/' đầu tiên để báo provider OpenAI-compatible,
+        # LiteLLM sẽ tự cắt tiền tố 'openai/' đầu tiên và gửi nguyên model_id (VD: 'openai/gpt-oss-20b') lên Groq!
+        model_str = f"openai/{groq_model}"
+        fallback_model = (os.getenv("GROQ_FALLBACK_MODEL") or "qwen/qwen3.8-27b").strip()
+        fallback_str = f"openai/{fallback_model}" if not fallback_model.startswith("openai/qwen") else fallback_model
         try:
             primary_llm = LLM(
                 model=model_str,

@@ -237,8 +237,8 @@ class BuildContextMemory:
         # 2. Tham chiếu đến linh kiện vừa đối chiếu / vừa nhắc tới (Target / Latest):
         # 'con này', 'cái này', 'món này', 'card này', 'con đó', 'card đó'...
         target_patterns = [
-            "con này", "cái này", "món này", "sản phẩm này", "card này", "vga này",
-            "cpu này", "thằng này", "con đó", "cái đó", "món đó", "card đó", "vga đó",
+            "con này", "còn này", "con nay", "cái này", "món này", "sản phẩm này", "card này", "vga này",
+            "cpu này", "thằng này", "con đó", "còn đó", "cái đó", "món đó", "card đó", "vga đó",
             "sản phẩm đó", "thằng đó", "nó"
         ]
         if any(p in q_lower for p in target_patterns):

@@ -177,6 +177,15 @@ def test_natural_ddr4_keyword_extraction():
     assert kw is not None and kw.upper() == "DDR4"
 
 
+def test_conversational_psu_query_does_not_leak_sentence_as_keyword():
+    """Đảm bảo 'Vậy cho tôi vài bộ nguồn phù hợp đi' trả cat=PSU và keyword=None (không in cả câu làm từ khóa)."""
+    from src.agents.nodes.fast_lane_nodes import _extract_category_and_keywords
+
+    cat, budget, kw = _extract_category_and_keywords("Vậy cho tôi vài bộ nguồn phù hợp đi")
+    assert cat == "PSU"
+    assert kw is None
+
+
 def test_troubleshoot_screen_stripes_routing_and_diagnosis():
     """Đảm bảo câu hỏi triệu chứng như 'màn hình của tôi bị sọc nhiều là bị gì' vào đúng luồng chẩn đoán sự cố."""
     from src.services.store_knowledge import classify_user_intent, diagnose_hardware_symptom

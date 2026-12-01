@@ -679,16 +679,24 @@ export default function MarkdownMessage({ content, isBot = true }) {
     return extractProductsFromMarkdown(cleanContent)
   }, [cleanContent, isBot])
 
-  // Nhận diện cấu hình PC (nếu có từ 3 linh kiện máy tính trở lên hoặc sản phẩm có phân loại linh kiện)
+  // Nhận diện cấu hình PC thực thụ: phải có ÍT NHẤT 3 loại linh kiện KHÁC NHAU (tránh dính khi chỉ liệt kê 12 bộ nguồn PSU hoặc 10 thanh RAM)
+  // và có tối thiểu 1 linh kiện cốt lõi (CPU / Mainboard / VGA)
   const isPcBuild = useMemo(() => {
     if (!products || products.length < 3) return false
-    const validCats = ['cpu', 'mainboard', 'main', 'gpu', 'vga', 'ram', 'ssd', 'storage', 'psu', 'nguồn', 'case', 'cooler', 'tản']
-    const pcCount = products.filter(p => {
-      const typeStr = (p.type || '').toLowerCase()
-      const catStr = (p.category || '').toLowerCase()
-      return validCats.some(c => typeStr.includes(c)) || catStr === 'linhkien'
-    }).length
-    return pcCount >= 3
+    const distinctSlots = new Set()
+    let hasCoreSlot = false
+    for (const p of products) {
+      const inferred = inferProductType(p.name || '', p.type || p.category || '').toLowerCase()
+      if (inferred === 'cpu') { distinctSlots.add('cpu'); hasCoreSlot = true }
+      else if (inferred === 'mainboard') { distinctSlots.add('mainboard'); hasCoreSlot = true }
+      else if (inferred.includes('vga') || inferred.includes('gpu')) { distinctSlots.add('gpu'); hasCoreSlot = true }
+      else if (inferred === 'ram') distinctSlots.add('ram')
+      else if (inferred.includes('ổ cứng') || inferred.includes('ssd') || inferred.includes('storage')) distinctSlots.add('storage')
+      else if (inferred.includes('nguồn') || inferred.includes('psu')) distinctSlots.add('psu')
+      else if (inferred === 'case') distinctSlots.add('case')
+      else if (inferred.includes('tản') || inferred.includes('cooler')) distinctSlots.add('cooler')
+    }
+    return distinctSlots.size >= 3 && hasCoreSlot
   }, [products])
 
   // Làm nóng cache danh mục ngay khi có cấu hình PC để bấm "Mở xem 3D" chuyển trang tức thì (< 50ms)

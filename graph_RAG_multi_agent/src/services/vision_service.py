@@ -20,7 +20,11 @@ VISION_MODELS = [
     "gemini-2.0-flash",
     "gemini-flash-lite-latest",
 ]
-GEMINI_KEY = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY")
+def _get_vision_api_key() -> str:
+    return (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY") or "").strip()
+
+
+GEMINI_KEY = _get_vision_api_key()
 
 
 def clean_base64_image(image_input: str) -> Tuple[str, str]:
@@ -48,10 +52,11 @@ async def analyze_hardware_image(
     Gửi ảnh linh kiện đến Gemini Flash-Lite để nhận diện thông số kỹ thuật.
     Phân loại chính xác giữa linh kiện phần cứng máy tính và ảnh ngoài lề (phong cảnh, người, động vật...).
     """
-    if not GEMINI_KEY:
+    api_key = _get_vision_api_key()
+    if not api_key:
         return {
             "status": "error",
-            "error": "Chưa cấu hình GOOGLE_API_KEY trong file .env"
+            "error": "Chưa cấu hình GOOGLE_API_KEY (Google AI Studio AIza...) trong file .env"
         }
 
     clean_b64, mime_type = clean_base64_image(image_base64)
@@ -91,7 +96,7 @@ async def analyze_hardware_image(
 
     last_error = None
     for model in VISION_MODELS:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_KEY}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         payload = {
             "contents": [{
                 "parts": [

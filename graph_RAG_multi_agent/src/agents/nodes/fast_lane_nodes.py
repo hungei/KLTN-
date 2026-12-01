@@ -612,6 +612,11 @@ def _extract_category_and_keywords(query: str, extracted_entities: Optional[Dict
             }
             if cat in cat_prefix_map:
                 kw_clean = re.sub(cat_prefix_map[cat], "", kw_clean, flags=re.IGNORECASE).strip()
+        # Nếu kw_clean vẫn là câu hội thoại dài (VD: "vậy cho tôi vài bộ nguồn phù hợp đi") và không chứa mã model/spec -> đặt None
+        conv_noise_words = ["vậy", "cho tôi", "cho mình", "vài bộ", "một vài", "phù hợp", "gợi ý", "tư vấn", "đi nhé", "được không"]
+        has_model_or_spec = bool(re.search(r"\b(?:ddr[345]|nvme|sata|m\.2|rtx|gtx|rx\s*\d|i[3579]|ryzen|b\d{3}|z\d{3}|h\d{3}|\d{3,4}w|\d+gb|\d+tb|80\s*plus)\b", kw_clean, re.IGNORECASE))
+        if (len(kw_clean.split()) >= 4 and not has_model_or_spec) or (any(nw in kw_clean.lower() for nw in conv_noise_words) and not has_model_or_spec):
+            kw_clean = ""
         keyword = kw_clean or None
 
     # Nếu keyword vô tình chỉ là tên danh mục chung chung -> đặt keyword = None để truy vấn toàn bộ danh mục
@@ -3091,8 +3096,7 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
         steps_text = "\n".join(steps) if steps else "- Vui lòng liên hệ kỹ thuật viên để được kiểm tra trực tiếp."
 
         output = (
-            f"### 🛠️ KẾT QUẢ CHẨN ĐOÁN SỰ CỐ & HƯỚNG DẪN XỬ LÝ\n\n"
-            f"**Triệu chứng ghi nhận:** {symptom}\n"
+            f"### 🛠️ CHẨN ĐOÁN SỰ CỐ & HƯỚNG DẪN XỬ LÝ\n\n"
             f"**Mức độ nghiêm trọng:** `{severity}`\n\n"
             f"#### 🔍 1. Các nguyên nhân có khả năng cao nhất:\n"
             f"{causes_text}\n\n"
