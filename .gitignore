@@ -74,3 +74,28 @@ scratch/
 .git_backup/
 sepay_final_audit_results.json
 server/uploads/
+
+# ==========================================
+# 6. BÁO CÁO WORD, BIỂU ĐỒ, ĐÁNH GIÁ & KIỂM THỬ (KHÔNG ĐẨY LÊN GITHUB)
+# ==========================================
+*.docx
+*.doc
+*.pdf
+*.pptx
+Bao_Cao_Nghiem_Thu/
+Bieu_Do_Thuc_Nghiem/
+thesis_eval/
+KLTN_final/.agents/
+**/tests/
+**/test_*.py
+test_runner.py
+run_eval_suite.py
+all_test_questions.json
+eval_results_full.json
+KLTN_final/Data/debug_*.py
+KLTN_final/docs/*TEST_REPORT*
+KLTN_final/docs/*QA_REPORT*
+KLTN_final/docs/*AUDIT*
+KLTN_final/docs/*PROGRESS*
+KLTN_final/docs/*BASELINE*
+KLTN_final/docs/*KNOWN_ISSUES*

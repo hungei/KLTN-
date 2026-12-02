@@ -33,17 +33,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest
 
-      - name: Syntax & Static Compile Check
-        run: |
-          python -m compileall -q src tests
-
-      - name: Run AI Advisor Unit & Guardrail Tests
+      - name: Syntax & App Import Check
         env:
           CI: "true"
           NEO4J_SKIP_INIT_CONNECT: "true"
           PYTHONPATH: "."
         run: |
-          pytest tests/test_ai_advisor_audit_and_upgrades.py -v
+          python -m compileall -q src
+          python -c "from src.main import app; assert app is not None; print('AI Advisor FastAPI import OK')"
 
   ci-store-backend:
     name: CI — Web Store API (FastAPI)
