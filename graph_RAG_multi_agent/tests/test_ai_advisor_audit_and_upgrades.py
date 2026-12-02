@@ -186,6 +186,53 @@ def test_conversational_psu_query_does_not_leak_sentence_as_keyword():
     assert kw is None
 
 
+def test_semantic_router_contextual_rewrite_and_sanitization():
+    """Kiểm thử Semantic Router v2: viết lại câu có đại từ + sửa chính tả + lọc JSON bọc <think>."""
+    from src.services.semantic_router import route_and_rewrite_with_llm
+
+    def fake_llm(_prompt: str) -> str:
+        return (
+            "<think>Khách hỏi về RTX 4060 Ti với nguồn 500W</think>\n"
+            "```json\n"
+            "{\n"
+            '  "rewritten_query": "Card đồ họa RTX 4060 Ti lắp nguồn 500W có đủ công suất và ổn định không?",\n'
+            '  "intent": "basic_compatibility",\n'
+            '  "confidence": 0.96,\n'
+            '  "entities": {\n'
+            '    "category": "psu",\n'
+            '    "components": ["RTX 4060 Ti", "Nguồn 500W", "con này"],\n'
+            '    "keyword": "500W",\n'
+            '    "budget_vnd": null\n'
+            "  }\n"
+            "}\n"
+            "```"
+        )
+
+    res = route_and_rewrite_with_llm(
+        query="Vậy còn này lắp nguốn 500W có ổn không",
+        conversation_context="Trợ lý: Mình khuyên dùng RTX 4060 Ti 8GB (yêu cầu nguồn từ 550W).",
+        recent_components=["RTX 4060 Ti 8GB"],
+        llm_callable=fake_llm,
+    )
+    assert res is not None
+    assert res["intent"] == "basic_compatibility"
+    assert "RTX 4060 Ti" in res["rewritten_query"]
+    assert res["extracted_entities"]["category"] == "PSU"
+    assert "con này" not in res["extracted_entities"]["components"]
+    assert "RTX 4060 Ti" in res["extracted_entities"]["components"]
+
+
+def test_semantic_router_graceful_fallback_on_invalid_json():
+    """Đảm bảo Semantic Router trả None an toàn (để fallback rule-based) nếu LLM trả chuỗi lỗi."""
+    from src.services.semantic_router import route_and_rewrite_with_llm
+
+    res = route_and_rewrite_with_llm(
+        query="Build PC 20 triệu",
+        llm_callable=lambda _p: "not valid json at all",
+    )
+    assert res is None
+
+
 def test_troubleshoot_screen_stripes_routing_and_diagnosis():
     """Đảm bảo câu hỏi triệu chứng như 'màn hình của tôi bị sọc nhiều là bị gì' vào đúng luồng chẩn đoán sự cố."""
     from src.services.store_knowledge import classify_user_intent, diagnose_hardware_symptom

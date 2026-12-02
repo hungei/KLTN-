@@ -128,6 +128,80 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [{rule_intent.upper()}] (Fast-track < 5ms)")
         return {"intent": rule_intent}
 
+    if rule_intent == "email_quote":
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [EMAIL_QUOTE]")
+        return {"intent": "email_quote"}
+
+    # Fast-track cho lời chào thuần túy rất ngắn (<= 5 từ, không chứa đại từ/linh kiện)
+    if rule_intent == "greeting" and len(q_lower.split()) <= 5:
+        agent_memory.flush_on_intent_shift(session_id, "greeting")
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [GREETING] (Fast-track < 5ms)")
+        return {"intent": "greeting"}
+
+    # =========================================================================
+    # TẦNG 2 (CHUẨN AGENTIC GRAPHRAG): LLM Contextual Query Rewriter + Semantic Router
+    # Bao quát mọi cách diễn đạt tự nhiên, sửa lỗi chính tả, giải quyết đại từ đa lượt
+    # ('con này', 'còn này', 'card đó' -> tên linh kiện thật) trước khi điều hướng.
+    # =========================================================================
+    from src.services.semantic_router import route_and_rewrite_with_llm
+
+    build_ctx = agent_memory.get_build_context(session_id)
+    sem_res = route_and_rewrite_with_llm(
+        query=query,
+        conversation_context=conv_context,
+        recent_components=active_candidates,
+        build_context=build_ctx,
+    )
+    if sem_res:
+        sem_intent = sem_res["intent"]
+        rewritten_q = sem_res["rewritten_query"]
+        extracted = dict(sem_res.get("extracted_entities") or {})
+
+        # Kế thừa linh kiện từ anchor / candidate pool nếu là câu hỏi so sánh thiếu < 2 ứng viên
+        raw_comps = list(extracted.get("components") or [])
+        if len(raw_comps) < 2 and sem_intent == "component_comparison":
+            anchor = comp_ctx.get("base_component")
+            if anchor and anchor not in raw_comps:
+                raw_comps.insert(0, anchor)
+            for ac in active_candidates:
+                if ac not in raw_comps:
+                    raw_comps.append(ac)
+        extracted["components"] = raw_comps
+
+        # Xử lý trạng thái clarification & intent shift
+        if sem_intent == "clarification_needed":
+            if not pending_clar or any(k in q_lower for k in ["build", "ráp", "lắp", "cấu hình", "vga", "gpu", "cpu"]):
+                agent_memory.set_pending_clarification(session_id, query)
+        elif sem_intent == "deep_consultation":
+            agent_memory.clear_pending_clarification(session_id)
+
+        agent_memory.flush_on_intent_shift(session_id, sem_intent)
+
+        current_meta = dict(state.get("metadata") or {})
+        current_meta["original_query"] = query
+        current_meta["rewritten_query"] = rewritten_q
+        current_meta["router_mode"] = "semantic_llm_v2"
+        current_meta["router_confidence"] = sem_res.get("confidence", 0.9)
+        current_meta["extracted_entities"] = extracted
+
+        out_state: Dict[str, Any] = {
+            "intent": sem_intent,
+            "user_query": rewritten_q,
+            "metadata": current_meta,
+        }
+        if extracted.get("budget") and not state.get("budget_vnd"):
+            out_state["budget_vnd"] = extracted["budget"]
+            agent_memory.set_last_budget(session_id, extracted["budget"])
+
+        print(
+            f"\n🧠 [SEMANTIC ROUTER v2] '{query[:55]}' => '{rewritten_q[:65]}' "
+            f"-> [{sem_intent.upper()}] (conf={sem_res.get('confidence', 0.9):.2f})"
+        )
+        return out_state
+
+    # =========================================================================
+    # TẦNG 3 (FALLBACK AN TOÀN KHI OFFLINE / MẤT KẾT NỐI LLM): Rule-based Fast-tracks
+    # =========================================================================
     rebuild_repair_keywords = [
         "tiến hành sửa", "sửa cho tôi", "sửa lại cấu hình", "sửa cấu hình",
         "sửa lại giúp", "sửa giúp tôi", "tiến hành đi", "sửa hộ tôi",
@@ -141,22 +215,16 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     if rule_intent == "deep_consultation" or any(kw in q_lower for kw in rebuild_repair_keywords):
         agent_memory.clear_pending_clarification(session_id)
         agent_memory.flush_on_intent_shift(session_id, "deep_consultation")
-        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [DEEP_CONSULTATION] (Fast-track < 5ms)")
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [DEEP_CONSULTATION] (Rule Fallback)")
         return {"intent": "deep_consultation"}
 
     if rule_intent == "laptop_consultation":
         agent_memory.flush_on_intent_shift(session_id, rule_intent)
-        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [LAPTOP_CONSULTATION]")
         return {"intent": "laptop_consultation"}
 
     if rule_intent == "desktop_consultation":
         agent_memory.flush_on_intent_shift(session_id, rule_intent)
-        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [DESKTOP_CONSULTATION]")
         return {"intent": "desktop_consultation"}
-
-    if rule_intent == "email_quote":
-        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [EMAIL_QUOTE]")
-        return {"intent": "email_quote"}
 
     # Fast-track 1: Nếu trong phiên đã có chuỗi so sánh / danh sách linh kiện và người dùng hỏi chốt con tốt nhất hoặc so sánh các ứng viên vừa nêu
     pick_followup_keywords = [

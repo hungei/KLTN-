@@ -567,15 +567,18 @@ def _extract_category_and_keywords(query: str, extracted_entities: Optional[Dict
     normalized_query = re.sub(r"\b(\d+)\s*tb\b", r"\1TB", normalized_query, flags=re.IGNORECASE)
 
     keyword = None
-    extracted_kw = extract_component_keyword(normalized_query)
-    if extracted_kw:
-        keyword = normalize_model_spacing(extracted_kw)
-    elif extracted_entities and extracted_entities.get("components"):
-        raw_comp = extracted_entities["components"]
-        if isinstance(raw_comp, list) and raw_comp:
-            keyword = normalize_model_spacing(str(raw_comp[0]).strip())
-        elif isinstance(raw_comp, str) and raw_comp.strip():
-            keyword = normalize_model_spacing(raw_comp.strip())
+    if extracted_entities and isinstance(extracted_entities.get("keyword"), str) and extracted_entities["keyword"].strip():
+        keyword = normalize_model_spacing(extracted_entities["keyword"].strip())
+    if not keyword:
+        extracted_kw = extract_component_keyword(normalized_query)
+        if extracted_kw:
+            keyword = normalize_model_spacing(extracted_kw)
+        elif extracted_entities and extracted_entities.get("components"):
+            raw_comp = extracted_entities["components"]
+            if isinstance(raw_comp, list) and raw_comp:
+                keyword = normalize_model_spacing(str(raw_comp[0]).strip())
+            elif isinstance(raw_comp, str) and raw_comp.strip():
+                keyword = normalize_model_spacing(raw_comp.strip())
 
     # Bổ sung trích xuất đặc tả chuẩn (DDR4/DDR5, 8GB/16GB/32GB, NVMe/SATA, 500W/650W/750W...) nếu extract_component_keyword bỏ sót
     if not keyword:
