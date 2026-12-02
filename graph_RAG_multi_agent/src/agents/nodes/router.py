@@ -119,13 +119,10 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
                 print(f"\n🎯 [ROUTER TRIAGE] Cập nhật ngữ cảnh làm rõ: '{merged_query[:80]}' -> Nhóm: [CLARIFICATION_NEEDED]")
                 return {"intent": "clarification_needed", "user_query": merged_query}
 
-    if rule_intent in ("out_of_scope", "clarification_needed"):
+    # Chỉ fast-track out_of_scope (KHÔNG bỏ qua Semantic Router với clarification_needed để giải quyết đại từ trước!)
+    if rule_intent == "out_of_scope":
         agent_memory.flush_on_intent_shift(session_id, rule_intent)
-        if rule_intent == "clarification_needed":
-            # Chỉ lưu làm yêu cầu gốc nếu chưa có yêu cầu gốc giàu ngữ cảnh hơn (tránh ghi đè bằng câu như "bộ pc của tôi đâu")
-            if not pending_clar or any(k in q_lower for k in ["build", "ráp", "lắp", "cấu hình", "vga", "gpu", "cpu", "asus", "msi", "gigabyte", "rtx", "ryzen", "intel"]):
-                agent_memory.set_pending_clarification(session_id, query)
-        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [{rule_intent.upper()}] (Fast-track < 5ms)")
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [OUT_OF_SCOPE] (Fast-track < 5ms)")
         return {"intent": rule_intent}
 
     if rule_intent == "email_quote":
@@ -168,10 +165,10 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
                     raw_comps.append(ac)
         extracted["components"] = raw_comps
 
-        # Xử lý trạng thái clarification & intent shift
+        # Xử lý trạng thái clarification & intent shift (LƯU rewritten_q đã giải quyết đại từ thay vì query thô!)
         if sem_intent == "clarification_needed":
-            if not pending_clar or any(k in q_lower for k in ["build", "ráp", "lắp", "cấu hình", "vga", "gpu", "cpu"]):
-                agent_memory.set_pending_clarification(session_id, query)
+            if not pending_clar or any(k in rewritten_q.lower() for k in ["build", "ráp", "lắp", "cấu hình", "thùng máy", "vga", "gpu", "cpu", "rtx", "rx ", "ryzen", "intel"]):
+                agent_memory.set_pending_clarification(session_id, rewritten_q)
         elif sem_intent == "deep_consultation":
             agent_memory.clear_pending_clarification(session_id)
 

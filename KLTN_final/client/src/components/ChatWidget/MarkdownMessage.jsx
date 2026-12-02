@@ -900,15 +900,35 @@ export default function MarkdownMessage({ content, isBot = true }) {
                 {children}
               </strong>
             ),
-            // Inline code
-            code: ({ children }) => (
-              <code className="rounded bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 px-1.5 py-0.5 text-xs font-mono text-blue-700 dark:text-cyan-300 font-medium">
-                {children}
-              </code>
-            ),
+            // Inline code (hỗ trợ bôi đen copy mượt + click copy nhanh cho câu hỏi gợi ý dài)
+            code: ({ children }) => {
+              const textVal = typeof children === 'string' ? children : Array.isArray(children) ? children.join('') : ''
+              const isCopyablePrompt = textVal.length >= 16 && /\s/.test(textVal)
+              if (isCopyablePrompt) {
+                return (
+                  <code
+                    onClick={() => {
+                      try {
+                        navigator.clipboard?.writeText(textVal)
+                        addToast('Đã sao chép câu hỏi gợi ý!', 'success')
+                      } catch {}
+                    }}
+                    title="Bấm để sao chép nhanh câu hỏi này"
+                    className="select-text cursor-pointer rounded bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-600 px-1.5 py-0.5 text-xs font-mono text-blue-700 dark:text-cyan-300 font-medium transition-colors"
+                  >
+                    {children}
+                  </code>
+                )
+              }
+              return (
+                <code className="select-text rounded bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 px-1.5 py-0.5 text-xs font-mono text-blue-700 dark:text-cyan-300 font-medium">
+                  {children}
+                </code>
+              )
+            },
             // Blockquote
             blockquote: ({ children }) => (
-              <blockquote className="border-l-4 border-blue-500 dark:border-cyan-400 pl-3 pr-2 my-2 text-slate-700 dark:text-slate-200 italic text-xs bg-blue-50/70 dark:bg-slate-800/80 py-1.5 rounded-r">
+              <blockquote className="select-text cursor-text border-l-4 border-blue-500 dark:border-cyan-400 pl-3 pr-2 my-2 text-slate-700 dark:text-slate-200 not-italic text-xs bg-blue-50/70 dark:bg-slate-800/80 py-1.5 rounded-r">
                 {children}
               </blockquote>
             ),

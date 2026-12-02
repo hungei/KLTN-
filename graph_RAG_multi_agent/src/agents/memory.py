@@ -198,7 +198,6 @@ class BuildContextMemory:
             "deep_consultation",
             "greeting",
             "out_of_scope",
-            "clarification_needed",
         }
         if new_intent in flush_intents:
             self.reset_comparison_context(session_id)
