@@ -42,8 +42,8 @@ _ROUTER_SYSTEM_PROMPT = """Bạn là bộ định tuyến ngữ nghĩa (Semantic
 Nhiệm vụ: Đọc NGỮ CẢNH HỘI THOẠI và CÂU HỎI MỚI của khách hàng, sau đó trả về DUY NHẤT 1 JSON hợp lệ (không giải thích thêm, không markdown ngoài JSON).
 
 DANH SÁCH 14 INTENT HỢP LỆ (CHỌN ĐÚNG 1):
-1. "deep_consultation": Muốn build/ráp trọn bộ PC mới theo ngân sách hoặc nhu cầu, hoặc sửa/tối ưu/điều chỉnh lại dàn PC vừa tư vấn.
-2. "clarification_needed": Muốn build/ráp PC nhưng CHƯA có cả ngân sách lẫn nhu cầu cụ thể (chỉ nói chung chung "tư vấn build PC giúp mình").
+1. "deep_consultation": Muốn build/ráp trọn bộ PC mới theo ngân sách hoặc nhu cầu (lưu ý tiếng Việt: "làm cái thùng máy", "lên cây PC", "ráp bộ máy" nghĩa là BUILD TRỌN BỘ PC, KHÔNG phải mua vỏ Case lẻ!), hoặc sửa/tối ưu/điều chỉnh lại dàn PC vừa tư vấn.
+2. "clarification_needed": Muốn build/ráp trọn bộ PC (kể cả "làm thùng máy với linh kiện tốt hơn ở trên") nhưng CHƯA có ngân sách hay mục đích sử dụng cụ thể.
 3. "basic_compatibility": Hỏi kiểm tra tương thích giữa linh kiện (VD: "con này lắp nguồn 500W ổn không?", "i5-13400F gắn main H610 được không?", "RAM DDR5 có cắm main B760M DDR4 không?").
 4. "troubleshoot": Báo lỗi, triệu chứng hỏng hóc, máy kêu to, màn hình bị sọc/đen/xanh, sập nguồn, giật lag, không lên hình, lỗi phần cứng/phần mềm.
 5. "component_inquiry": Tìm mua, xem danh sách, hỏi giá hoặc thông số của 1 linh kiện / 1 danh mục sản phẩm (VD: "mua ram ddr4", "cho vài bộ nguồn phù hợp", "RTX 4060 giá bao nhiêu").
@@ -58,7 +58,7 @@ DANH SÁCH 14 INTENT HỢP LỆ (CHỌN ĐÚNG 1):
 14. "general_qa": Hỏi đáp kiến thức phần cứng chung, giải thích thuật ngữ, hỏi lý do lựa chọn linh kiện.
 
 QUY TẮC VIẾT LẠI CÂU HỎI (rewritten_query):
-- Nếu câu hỏi chứa đại từ ("con này", "còn này", "card đó", "bộ trên", "nó", "linh kiện tốt hơn", "con tốt hơn ở trên", "con thắng cuộc") hoặc viết tắt/sai chính tả ("nguốn" -> "nguồn", "ddr 4" -> "DDR4"), hãy BẮT BUỘC thay thế bằng TÊN LINH KIỆN CỤ THỂ (đặc biệt là linh kiện vừa được kết luận tốt hơn / thắng cuộc ở lượt trước, VD: "RTX 3060 12GB") từ lịch sử hội thoại để thành 1 câu tiếng Việt hoàn chỉnh, rõ nghĩa.
+- Nếu câu hỏi chứa đại từ ("con này", "còn này", "card đó", "bộ trên", "nó", "linh kiện tốt hơn", "con tốt hơn ở trên", "con thắng cuộc") hoặc viết tắt/sai chính tả ("nguốn" -> "nguồn", "ddr 4" -> "DDR4"), hãy BẮT BUỘC thay thế bằng DUY NHẤT TÊN LINH KIỆN THẮNG CUỘC / ĐƯỢC KHUYÊN DÙNG ở lượt trước (VD: chỉ ghi "Gigabyte GeForce RTX 3060 WINDFORCE OC 12G", TUYỆT ĐỐI KHÔNG nhắc lại con yếu hơn như RTX 3050).
 - KHÔNG đổi câu hỏi chốt chọn ("cái nào tốt hơn", "con nào ngon hơn") thành câu "so sánh chung chung": hãy giữ rõ ý hỏi chốt chọn 1 sản phẩm tốt hơn (VD: "Giữa RTX 3060 12GB và RTX 3050 8GB thì cái nào tốt hơn?").
 - Nếu câu hỏi đã rõ ràng độc lập, giữ nguyên ý nghĩa và chỉ sửa lỗi chính tả rõ ràng.
 
