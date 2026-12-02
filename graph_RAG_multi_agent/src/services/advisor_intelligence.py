@@ -209,8 +209,7 @@ def generate_smart_followups(intent: str, budget_vnd: int = 0, answer_text: str 
         ]
     elif intent == "component_comparison":
         suggestions = [
-            "🏆 **Chốt cấu hình trọn bộ quanh linh kiện thắng cuộc** *(VD: \"Build PC 25 triệu với con tốt hơn ở trên\")*",
-            "🔌 **Kiểm tra tương thích nguồn & Mainboard** *(VD: \"Con này lắp nguồn 650W có đủ không?\")*",
+            "🏆 **Build dàn PC quanh linh kiện thắng cuộc** *(VD: \"Build PC 20 triệu dùng linh kiện tốt hơn ở trên\")*",
         ]
     elif intent == "component_inquiry":
         suggestions = [

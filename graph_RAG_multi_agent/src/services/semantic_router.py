@@ -58,7 +58,8 @@ DANH SÁCH 14 INTENT HỢP LỆ (CHỌN ĐÚNG 1):
 14. "general_qa": Hỏi đáp kiến thức phần cứng chung, giải thích thuật ngữ, hỏi lý do lựa chọn linh kiện.
 
 QUY TẮC VIẾT LẠI CÂU HỎI (rewritten_query):
-- Nếu câu hỏi chứa đại từ ("con này", "còn này", "card đó", "bộ trên", "nó") hoặc viết tắt/sai chính tả ("nguốn" -> "nguồn", "ddr 4" -> "DDR4"), hãy thay thế bằng tên linh kiện THẬT từ ngữ cảnh hội thoại gần nhất để thành 1 câu tiếng Việt hoàn chỉnh, rõ nghĩa.
+- Nếu câu hỏi chứa đại từ ("con này", "còn này", "card đó", "bộ trên", "nó", "linh kiện tốt hơn", "con tốt hơn ở trên", "con thắng cuộc") hoặc viết tắt/sai chính tả ("nguốn" -> "nguồn", "ddr 4" -> "DDR4"), hãy BẮT BUỘC thay thế bằng TÊN LINH KIỆN CỤ THỂ (đặc biệt là linh kiện vừa được kết luận tốt hơn / thắng cuộc ở lượt trước, VD: "RTX 3060 12GB") từ lịch sử hội thoại để thành 1 câu tiếng Việt hoàn chỉnh, rõ nghĩa.
+- KHÔNG đổi câu hỏi chốt chọn ("cái nào tốt hơn", "con nào ngon hơn") thành câu "so sánh chung chung": hãy giữ rõ ý hỏi chốt chọn 1 sản phẩm tốt hơn (VD: "Giữa RTX 3060 12GB và RTX 3050 8GB thì cái nào tốt hơn?").
 - Nếu câu hỏi đã rõ ràng độc lập, giữ nguyên ý nghĩa và chỉ sửa lỗi chính tả rõ ràng.
 
 QUY TẮC TRÍCH XUẤT entities:

@@ -34,9 +34,10 @@ class Neo4jConnection:
 
     @staticmethod
     def _is_read_only_query(query: str) -> bool:
+        import re
         q_upper = (query or "").upper()
-        write_keywords = ("CREATE ", "MERGE ", "DELETE ", "DETACH ", "SET ", "REMOVE ", "DROP ")
-        return not any(wk in q_upper for wk in write_keywords)
+        # Dùng word boundary \b để tránh nhận nhầm 'CHIPSET', 'OFFSET', 'HEADSET' chứa chữ 'SET' là lệnh ghi!
+        return not bool(re.search(r"\b(CREATE|MERGE|DELETE|DETACH|SET|REMOVE|DROP)\b", q_upper))
 
     def __new__(cls):
         if cls._instance is None:

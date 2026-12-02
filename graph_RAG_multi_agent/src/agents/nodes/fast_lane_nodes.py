@@ -2958,7 +2958,9 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
             "trong 3 con trên", "trong các con trên", "trong số trên",
             "khuyên dùng con nào", "khuyên dùng cái nào", "ưu tiên con nào", "ưu tiên cái nào"
         ]
-        is_pick_single = any(kw in q_user for kw in pick_keywords)
+        orig_q = str(state.get("metadata", {}).get("original_query") or "").lower()
+        q_check_pick = f"{q_user} {orig_q}"
+        is_pick_single = any(kw in q_check_pick for kw in pick_keywords)
 
         if is_pick_single:
             from src.agents.definition import get_default_llm
@@ -3026,7 +3028,6 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
         else:
             output += f"- 🏆 **Lựa chọn hiệu năng cao nhất:** **{best_comp.get('name')}** là lựa chọn số 1 về hiệu năng tổng thể và công nghệ mới.\n"
 
-        output += "\n> 💡 *Gợi ý:* Bạn có thể nhắn tiếp: *'chọn cho mình 1 cái hợp lý nhất'* để mình phân tích sâu và chốt phương án mua tối ưu nhất nhé!"
         if comps:
             try:
                 from src.agents.memory import agent_memory

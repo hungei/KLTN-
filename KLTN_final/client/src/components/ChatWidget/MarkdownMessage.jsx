@@ -817,33 +817,6 @@ export default function MarkdownMessage({ content, isBot = true }) {
   return (
     <MarkdownContentErrorBoundary fallbackText={cleanContent}>
       <div className="space-y-3">
-      {/* Banner 3D Builder nổi bật ngay trên đầu câu trả lời nếu AI tư vấn cấu hình PC */}
-      {isPcBuild && (
-        <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-gradient-to-r from-slate-900 via-indigo-950 to-cyan-950 border border-cyan-500/50 shadow-sm text-white">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-9 w-9 rounded-lg bg-cyan-500/20 flex items-center justify-center shrink-0 border border-cyan-400/40 text-cyan-300">
-              <Eye className="h-5 w-5 animate-pulse" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-white truncate">
-                Mô phỏng lắp ráp PC 3D xoay 360°
-              </p>
-              <p className="text-[11px] text-cyan-200 truncate">
-                Đã đồng bộ {products.length} linh kiện vào thùng máy 3D thực tế
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={handleOpen3DBuilder}
-            disabled={opening3D}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs font-bold shadow-md hover:shadow-cyan-500/20 transition-all shrink-0 cursor-pointer disabled:opacity-60"
-          >
-            {opening3D ? <Loader2 className="h-3 w-3 animate-spin" /> : <ExternalLink className="h-3 w-3" />}
-            <span>{opening3D ? 'Đang mở 3D...' : 'Mở xem 3D'}</span>
-          </button>
-        </div>
-      )}
-
       {/* Nội dung tin nhắn parse Markdown (độ tương phản chuẩn cho cả Light & Dark Mode) */}
       <div className="markdown-content text-sm leading-relaxed select-text space-y-2 text-slate-800 dark:text-slate-100">
         <ReactMarkdown

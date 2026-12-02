@@ -249,10 +249,11 @@ def test_psu_compatibility_check_with_context():
 
 
 def test_neo4j_read_cache_detection():
-    """Đảm bảo Neo4jConnection phân biệt chính xác truy vấn đọc (cache) vs ghi (invalidate)."""
+    """Đảm bảo Neo4jConnection phân biệt chính xác truy vấn đọc (cache) vs ghi (invalidate), kể cả từ chứa 'SET' như CHIPSET."""
     from src.database.connection import Neo4jConnection
 
     assert Neo4jConnection._is_read_only_query("MATCH (n:GPU) RETURN n") is True
+    assert Neo4jConnection._is_read_only_query("MATCH (m:Mainboard) WHERE m.chipset = 'B760' RETURN m") is True
     assert Neo4jConnection._is_read_only_query("MERGE (n:GPU {sku: $sku}) SET n.price = 100") is False
     assert Neo4jConnection._is_read_only_query("MATCH (n:GPU) DETACH DELETE n") is False
 
