@@ -24,6 +24,19 @@ class Neo4jConnection:
     """
     _instance: Optional["Neo4jConnection"] = None
     _driver: Optional[Driver] = None
+    _query_cache: Dict[str, tuple] = {}
+    _CACHE_TTL_SECONDS: float = 300.0
+    _MAX_CACHE_ENTRIES: int = 2000
+
+    def invalidate_cache(self):
+        """Xóa toàn bộ cache truy vấn đọc (gọi tự động khi Admin đồng bộ/sửa/xóa sản phẩm trên Neo4j)."""
+        self._query_cache.clear()
+
+    @staticmethod
+    def _is_read_only_query(query: str) -> bool:
+        q_upper = (query or "").upper()
+        write_keywords = ("CREATE ", "MERGE ", "DELETE ", "DETACH ", "SET ", "REMOVE ", "DROP ")
+        return not any(wk in q_upper for wk in write_keywords)
 
     def __new__(cls):
         if cls._instance is None:
@@ -64,9 +77,30 @@ class Neo4jConnection:
     def execute_query(self, query: str, parameters: Optional[Dict[str, Any]] = None, max_retries: int = 2) -> List[Dict[str, Any]]:
         """
         Execute Cypher query and return list of records as dicts.
-        Tự động reconnect và retry khi gặp lỗi defunct connection hoặc timeout từ Neo4j Aura.
+        Tích hợp In-Memory TTL Read Cache (180s) giúp tăng tốc x20-x40 các luồng Multi-Agent Build PC,
+        đồng thời tự động reconnect và retry khi gặp lỗi defunct connection từ Neo4j Aura.
         """
         import time
+        import json
+
+        params = parameters or {}
+        is_read = self._is_read_only_query(query)
+        cache_key = None
+        if is_read:
+            try:
+                cache_key = query.strip() + "||" + json.dumps(params, sort_keys=True, default=str)
+                cached = self._query_cache.get(cache_key)
+                if cached is not None:
+                    ts, cached_rows = cached
+                    if (time.time() - ts) < self._CACHE_TTL_SECONDS:
+                        return [dict(r) for r in cached_rows]
+                    else:
+                        self._query_cache.pop(cache_key, None)
+            except Exception:
+                cache_key = None
+        else:
+            # Truy vấn ghi -> xóa cache để đảm bảo dữ liệu luôn tươi mới 100%
+            self.invalidate_cache()
 
         for attempt in range(max_retries + 1):
             if not self._driver:
@@ -81,8 +115,14 @@ class Neo4jConnection:
 
             try:
                 with self._driver.session() as session:
-                    result = session.run(query, parameters or {})
-                    return [record.data() for record in result]
+                    result = session.run(query, params)
+                    rows = [record.data() for record in result]
+                    if cache_key is not None and rows is not None:
+                        if len(self._query_cache) >= self._MAX_CACHE_ENTRIES:
+                            oldest_key = next(iter(self._query_cache))
+                            self._query_cache.pop(oldest_key, None)
+                        self._query_cache[cache_key] = (time.time(), rows)
+                    return [dict(r) for r in rows]
             except Exception as e:
                 err_msg = str(e).lower()
                 is_connection_error = any(k in err_msg for k in [

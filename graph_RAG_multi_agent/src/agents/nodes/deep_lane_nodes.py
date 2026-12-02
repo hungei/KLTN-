@@ -1091,11 +1091,14 @@ def node_parallel_propose(state: PCBuildState) -> Dict[str, Any]:
     if len(target_archs) < 2:
         target_archs = archetypes[:2]
 
-    for arch in target_archs:
-        strat_name = arch["name"] if isinstance(arch, dict) else arch.name
-        spending_ratio = arch.get("target_spending_ratio", 1.0) if isinstance(arch, dict) else getattr(arch, "target_spending_ratio", 1.0)
+    # Thực thi SONG SONG thật sự (ThreadPoolExecutor) cho Proposer A (Performance) và Proposer B (Value)
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _run_arch(arch_obj):
+        strat_name = arch_obj["name"] if isinstance(arch_obj, dict) else arch_obj.name
+        spending_ratio = arch_obj.get("target_spending_ratio", 1.0) if isinstance(arch_obj, dict) else getattr(arch_obj, "target_spending_ratio", 1.0)
         target_budget = int(budget * spending_ratio)
-        weights = arch.get("component_weights", {}) if isinstance(arch, dict) else getattr(arch, "component_weights", {})
+        weights = arch_obj.get("component_weights", {}) if isinstance(arch_obj, dict) else getattr(arch_obj, "component_weights", {})
         cand = _build_archetype_candidate(
             strategy_name=strat_name,
             target_budget=target_budget,
@@ -1105,7 +1108,16 @@ def node_parallel_propose(state: PCBuildState) -> Dict[str, Any]:
             user_query=state.get("user_query", ""),
             owned_components=state.get("owned_components", [])
         )
-        proposals[strat_name] = cand
+        return strat_name, cand
+
+    if len(target_archs) > 1:
+        with ThreadPoolExecutor(max_workers=len(target_archs)) as executor:
+            for strat_name, cand in executor.map(_run_arch, target_archs):
+                proposals[strat_name] = cand
+    else:
+        for arch in target_archs:
+            strat_name, cand = _run_arch(arch)
+            proposals[strat_name] = cand
 
     # Giữ tương thích ngược với khóa "performance" và "value"
     if "balanced" in proposals and "performance" not in proposals:

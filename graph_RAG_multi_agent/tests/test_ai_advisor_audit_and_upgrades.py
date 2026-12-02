@@ -233,6 +233,30 @@ def test_semantic_router_graceful_fallback_on_invalid_json():
     assert res is None
 
 
+def test_psu_compatibility_check_with_context():
+    """Đảm bảo 'Lắp RTX 4060 Ti 8GB vào nguồn 650W có đủ không?' trả kết luận ĐỦ TẢI AN TOÀN thay vì CHƯA ĐỦ THÔNG SỐ."""
+    from src.agents.nodes.fast_lane_nodes import node_basic_compatibility_handler
+
+    res = node_basic_compatibility_handler({
+        "user_query": "Lắp RTX 4060 Ti 8GB vào nguồn 650W có đủ không?",
+        "session_id": "test_psu_sess",
+        "metadata": {"extracted_entities": {"components": ["RTX 4060 Ti 8GB", "Nguồn 650W"]}},
+    })
+    assert res.get("execution_route") == "langgraph_psu_compatibility"
+    compat = res.get("compatibility_result", {})
+    assert compat.get("is_compatible") is True
+    assert any("650W" in r for r in compat.get("passed_rules", []))
+
+
+def test_neo4j_read_cache_detection():
+    """Đảm bảo Neo4jConnection phân biệt chính xác truy vấn đọc (cache) vs ghi (invalidate)."""
+    from src.database.connection import Neo4jConnection
+
+    assert Neo4jConnection._is_read_only_query("MATCH (n:GPU) RETURN n") is True
+    assert Neo4jConnection._is_read_only_query("MERGE (n:GPU {sku: $sku}) SET n.price = 100") is False
+    assert Neo4jConnection._is_read_only_query("MATCH (n:GPU) DETACH DELETE n") is False
+
+
 def test_troubleshoot_screen_stripes_routing_and_diagnosis():
     """Đảm bảo câu hỏi triệu chứng như 'màn hình của tôi bị sọc nhiều là bị gì' vào đúng luồng chẩn đoán sự cố."""
     from src.services.store_knowledge import classify_user_intent, diagnose_hardware_symptom

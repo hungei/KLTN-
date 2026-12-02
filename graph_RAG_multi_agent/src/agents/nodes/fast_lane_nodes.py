@@ -262,6 +262,126 @@ def node_basic_compatibility_handler(state: PCBuildState) -> Dict[str, Any]:
             "execution_route": "langgraph_basic_compatibility"
         }
 
+    # 0.7 Kiểm tra tương thích CÔNG SUẤT NGUỒN (PSU Wattage Adequacy) với GPU/CPU/Cấu hình
+    # Xử lý trọn vẹn các câu hỏi tự nhiên như: "con này lắp nguồn 650W có đủ không?", "RTX 4060 Ti chạy nguồn 500W ổn không?"
+    import re as _re_compat
+    m_psu_w = _re_compat.search(r"(?:nguồn|nguốn|psu|power)?\s*(\d{3,4})\s*(?:w|watt)\b", query_lower)
+    if m_psu_w:
+        psu_w = int(m_psu_w.group(1))
+        if 250 <= psu_w <= 2000:
+            # Tìm GPU / CPU từ câu hỏi, metadata Semantic Router, hoặc bộ nhớ phiên
+            from src.agents.memory import agent_memory as _am_compat
+            sess_id = state.get("session_id", "default_user")
+            meta_comps_psu = state.get("metadata", {}).get("extracted_entities", {}).get("components", []) or []
+            candidate_texts = [query] + [str(c) for c in meta_comps_psu] + [str(c) for c in _am_compat.get_recent_components(sess_id)]
+            combined_ctx = " | ".join(candidate_texts)
+
+            # Tìm GPU & CPU cụ thể
+            target_gpu = None
+            target_cpu = None
+            gpu_match = _re_compat.search(
+                r"\b((?:rtx|gtx)\s*\d{4}(?:\s*(?:ti|super))?(?:\s*\d+gb)?|rx\s*\d{4}(?:\s*(?:xt|xtx|gre))?|arc\s*[ab]\d{3})\b",
+                combined_ctx,
+                _re_compat.IGNORECASE,
+            )
+            if gpu_match:
+                target_gpu = gpu_match.group(1).strip().upper()
+            cpu_match = _re_compat.search(
+                r"\b(ryzen\s*[3579]\s*\d{4}\w*|i[3579][ -]?\d{4,5}\w*|core\s*ultra\s*\d+\w*)\b",
+                combined_ctx,
+                _re_compat.IGNORECASE,
+            )
+            if cpu_match:
+                target_cpu = cpu_match.group(1).strip()
+
+            # Tra cứu TDP / Recommended PSU thực tế từ Neo4j nếu có
+            gpu_tdp = 0
+            gpu_rec_psu = 0
+            cpu_tdp = 65
+            if target_gpu:
+                g_node = get_component_by_name(target_gpu)
+                if g_node:
+                    target_gpu = g_node.get("name", target_gpu)
+                    gpu_tdp = int(g_node.get("tdp_w") or 0)
+                    gpu_rec_psu = int(g_node.get("recommended_psu_w") or 0)
+                if gpu_tdp == 0:
+                    gl = target_gpu.lower()
+                    if any(k in gl for k in ["4090", "5090"]): gpu_tdp, gpu_rec_psu = 450, 850
+                    elif any(k in gl for k in ["4080", "7900 xtx", "5080"]): gpu_tdp, gpu_rec_psu = 320, 750
+                    elif any(k in gl for k in ["4070 ti", "4070 super", "7900 xt", "3080"]): gpu_tdp, gpu_rec_psu = 240, 700
+                    elif any(k in gl for k in ["4070", "7800 xt", "7700 xt", "3070"]): gpu_tdp, gpu_rec_psu = 200, 650
+                    elif any(k in gl for k in ["4060 ti", "6750", "6700", "3060 ti"]): gpu_tdp, gpu_rec_psu = 165, 550
+                    elif any(k in gl for k in ["4060", "3060", "7600", "6600", "2060"]): gpu_tdp, gpu_rec_psu = 135, 550
+                    elif any(k in gl for k in ["3050", "1660", "1650"]): gpu_tdp, gpu_rec_psu = 115, 450
+            if target_cpu:
+                c_node = get_component_by_name(target_cpu)
+                if c_node:
+                    target_cpu = c_node.get("name", target_cpu)
+                    cpu_tdp = int(c_node.get("tdp_w") or 65)
+                elif any(k in target_cpu.lower() for k in ["14900", "13900", "14700", "13700", "7950"]):
+                    cpu_tdp = 150
+                elif any(k in target_cpu.lower() for k in ["14600k", "13600k", "7900", "7700x"]):
+                    cpu_tdp = 125
+
+            if target_gpu or target_cpu:
+                est_load = cpu_tdp + gpu_tdp + 100
+                safe_psu = max(gpu_rec_psu, int(((est_load * 1.25) + 49) // 50 * 50))
+                headroom_pct = round(((psu_w - est_load) / max(est_load, 1)) * 100)
+                part_desc = " + ".join(p for p in [target_cpu, target_gpu] if p)
+
+                if psu_w >= safe_psu:
+                    return {
+                        "compatibility_result": {
+                            "is_compatible": True,
+                            "status": "PASS",
+                            "passed_rules": [
+                                f"✅ **Nguồn {psu_w}W ĐỦ TẢI AN TOÀN** cho **{part_desc}**!",
+                                f"⚡ **Tính toán công suất thực tế:** Tổng tải hệ thống ước tính ~**{est_load}W** (CPU ~{cpu_tdp}W + GPU ~{gpu_tdp}W + Main/RAM/SSD/Fan ~100W). Mức khuyến nghị an toàn tối thiểu là **{safe_psu}W**.",
+                                f"🛡️ **Dư địa công suất (Headroom):** Còn dư khoảng **+{headroom_pct}%** — đảm bảo nguồn chạy mát, êm và chịu tốt các pha xung tải đột ngột (Transient Spikes).",
+                                "💡 **Lưu ý chất lượng nguồn:** Hãy đảm bảo bộ nguồn có chứng nhận **80 Plus Bronze trở lên** từ hãng uy tín (MSI MAG, Corsair, Cooler Master, Deepcool, Seasonic) để điện áp ổn định lâu dài."
+                            ],
+                            "failed_rules": [],
+                            "warnings": [],
+                            "details": {}
+                        },
+                        "execution_route": "langgraph_psu_compatibility"
+                    }
+                elif psu_w >= int(est_load * 1.08):
+                    return {
+                        "compatibility_result": {
+                            "is_compatible": True,
+                            "status": "WARNING_TIGHT_PSU",
+                            "passed_rules": [
+                                f"⚠️ **Nguồn {psu_w}W CHẠY ĐƯỢC NHƯNG SÁT NGƯỠNG** cho **{part_desc}**.",
+                                f"⚡ **Tính toán công suất:** Tổng tải hệ thống ước tính ~**{est_load}W**, trong khi hãng khuyến nghị an toàn từ **{safe_psu}W** trở lên."
+                            ],
+                            "failed_rules": [],
+                            "warnings": [
+                                f"Nếu nguồn {psu_w}W của bạn là nguồn chuẩn **80 Plus Bronze/Gold** chính hãng và chỉ chơi game thông thường thì vẫn chạy được, nhưng quạt nguồn sẽ kêu to và không còn dư địa nâng cấp.",
+                                f"💡 **Khuyến nghị TechShop:** Nên ưu tiên nguồn **{safe_psu}W – {safe_psu + 100}W (80 Plus Bronze/Gold)** để hệ thống bền bỉ, tránh sập nguồn khi tải nặng."
+                            ],
+                            "details": {}
+                        },
+                        "execution_route": "langgraph_psu_compatibility"
+                    }
+                else:
+                    return {
+                        "compatibility_result": {
+                            "is_compatible": False,
+                            "status": "INCOMPATIBLE_PSU_UNDERPOWERED",
+                            "passed_rules": [],
+                            "failed_rules": [
+                                f"❌ **Nguồn {psu_w}W KHÔNG ĐỦ CÔNG SUẤT** cho **{part_desc}**!",
+                                f"⚡ **Tính toán công suất:** Tổng tải hệ thống ước tính ~**{est_load}W** (GPU ~{gpu_tdp}W, CPU ~{cpu_tdp}W + phụ tải ~100W), mức nguồn tối thiểu an toàn phải từ **{safe_psu}W** trở lên.",
+                                "⚠️ Cố dùng nguồn thiếu công suất rất dễ gây sập nguồn ngang khi vào game, tụt hiệu năng hoặc cháy nổ linh kiện.",
+                                f"💡 **Giải pháp:** Bạn nên nâng cấp lên bộ nguồn công suất thực từ **{safe_psu}W (80 Plus Bronze/Gold)** trở lên. Nếu cần, bạn có thể nhắn *\"Cho mình vài bộ nguồn {safe_psu}W tốt\"* để em gợi ý ngay nhé!"
+                            ],
+                            "warnings": [],
+                            "details": {}
+                        },
+                        "execution_route": "langgraph_psu_compatibility"
+                    }
+
     # 1. Quét linh kiện có trong câu hỏi qua đồ thị Neo4j
     match_query = """
     MATCH (n)
@@ -346,6 +466,29 @@ def node_basic_compatibility_handler(state: PCBuildState) -> Dict[str, Any]:
     # Kiểm tra số lượng linh kiện nhận diện được
     detected_parts = [p for p in [cpu_name, main_name, ram_name, gpu_name, psu_name, cooler_name, case_name] if p]
     if len(detected_parts) < 2:
+        # Thay vì trả lỗi cứng "CHƯA ĐỦ THÔNG SỐ", dùng LLM kết hợp ngữ cảnh hội thoại để giải đáp kỹ thuật chính xác
+        try:
+            from src.agents.definition import get_default_llm
+            from src.agents.memory import agent_memory as _am_c2
+            llm_compat = get_default_llm()
+            if llm_compat:
+                sess_id = state.get("session_id", "default_user")
+                conv_ctx = _am_c2.get_conversation_context_str(sess_id, limit=4)
+                prompt = (
+                    f"Bạn là kỹ sư phần cứng PC chuyên sâu của TechShop.\n"
+                    f"Ngữ cảnh hội thoại gần nhất:\n{conv_ctx or '(Chưa có)'}\n\n"
+                    f"Câu hỏi kiểm tra tương thích của khách: '{query}'\n\n"
+                    f"Hãy trả lời ngắn gọn, rõ ràng, chính xác bằng tiếng Việt (có kết luận ✅ Tương thích / ⚠️ Cần lưu ý / ❌ Không tương thích và giải thích lý do kỹ thuật cụ thể)."
+                )
+                llm_ans = str(llm_compat.call([{"role": "user", "content": prompt}])).strip()
+                if llm_ans and len(llm_ans) > 20:
+                    return {
+                        "final_output": llm_ans,
+                        "execution_route": "langgraph_compatibility_llm_context"
+                    }
+        except Exception as _ce:
+            print(f"[node_basic_compatibility_handler] Contextual LLM fallback warning: {_ce}")
+
         return {
             "compatibility_result": {
                 "is_compatible": False,
@@ -353,7 +496,7 @@ def node_basic_compatibility_handler(state: PCBuildState) -> Dict[str, Any]:
                 "passed_rules": [],
                 "failed_rules": [],
                 "warnings": [
-                    "Hệ thống cần ít nhất 2 linh kiện cụ thể (ví dụ: CPU và Mainboard, hoặc Tản nhiệt và Vỏ Case) để kiểm tra tương thích vật lý.",
+                    "Hệ thống cần ít nhất 2 linh kiện cụ thể (ví dụ: CPU và Mainboard, hoặc Card đồ họa và Nguồn) để kiểm tra tương thích vật lý.",
                     "Bạn vui lòng nêu rõ tên hoặc mã của cả 2 linh kiện bạn đang quan tâm nhé!"
                 ],
                 "details": {}
