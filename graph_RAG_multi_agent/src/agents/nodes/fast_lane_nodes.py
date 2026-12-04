@@ -818,12 +818,12 @@ def format_catalog_markdown(
 
     if keyword and not is_listing:
         output = (
-            f"Dạ chào bạn, dưới đây là danh sách các sản phẩm **{keyword.upper()}** khớp với yêu cầu của bạn trong cơ sở dữ liệu ({len(comps)} sản phẩm tìm thấy):\n\n"
+            f"Dạ chào bạn, dưới đây là danh sách các sản phẩm **{keyword.upper()}** phù hợp với yêu cầu của bạn hiện có tại TechShop ({len(comps)} sản phẩm tìm thấy):\n\n"
             f"### 📦 DANH SÁCH SẢN PHẨM KHỚP YÊU CẦU\n\n"
         )
     else:
         output = (
-            f"Dạ chào bạn, dưới đây là danh sách các sản phẩm **{category.upper()}** trong cơ sở dữ liệu{filter_str}:\n\n"
+            f"Dạ chào bạn, dưới đây là danh sách các sản phẩm **{category.upper()}** hiện có tại TechShop{filter_str}:\n\n"
             f"### 📦 DANH SÁCH SẢN PHẨM ({len(comps)} sản phẩm tìm thấy)\n\n"
         )
 
@@ -3512,7 +3512,13 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
             (r"(?i)kho hàng Neo4j", "kho hàng TechShop"),
             (r"(?i)kho Neo4j", "kho hàng TechShop"),
             (r"(?i)cơ sở tri thức Neo4j", "hệ sinh thái sản phẩm chính hãng"),
+            (r"(?i)trong cơ sở dữ liệu Neo4j", "tại kho hàng TechShop"),
             (r"(?i)cơ sở dữ liệu Neo4j", "kho hàng TechShop"),
+            (r"(?i)trong cơ sở dữ liệu", "tại cửa hàng TechShop"),
+            (r"(?i)từ cơ sở dữ liệu", "từ kho hàng TechShop"),
+            (r"(?i)cơ sở dữ liệu", "kho hàng TechShop"),
+            (r"(?i)trong CSDL", "tại kho hàng TechShop"),
+            (r"(?i)\bCSDL\b", "kho hàng TechShop"),
             (r"(?i)Neo4j Knowledge Graph", "tiêu chuẩn kỹ thuật phần cứng"),
             (r"(?i)Knowledge Graph", "kho dữ liệu phần cứng"),
             (r"(?i)\bNeo4j\b", "TechShop"),

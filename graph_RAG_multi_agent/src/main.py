@@ -375,7 +375,7 @@ async def chat_with_multi_agent(payload: ChatRequest):
     except Exception as e:
         print(f"[Main] Error in chat_with_multi_agent: {e}")
         return ChatResponse(
-            answer="Dạ, hệ thống đang tạm thời làm mới kết nối tới cơ sở dữ liệu tri thức Neo4j. Bạn vui lòng gửi lại câu hỏi trong giây lát nhé!",
+            answer="Dạ, hệ thống đang tạm thời làm mới kết nối tới kho hàng TechShop. Bạn vui lòng gửi lại câu hỏi trong giây lát nhé!",
             status="error",
             metadata={
                 "error": str(e),

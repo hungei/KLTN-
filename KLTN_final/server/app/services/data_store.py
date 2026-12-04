@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import itertools
 import os
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -1322,155 +1324,250 @@ class InMemoryStore:
         product_type: str | None = None,
     ) -> List[Product]:
         items = list(self.products.values())
-        if query:
-            needle = query.lower().strip()
-            clean_q = re.sub(r'[^\w\s-]', ' ', needle)
-            stop_words = {
-                'cho', 'của', 'và', 'các', 'những', 'với', 'trong', 'tại', 'bởi', 'là', 'được'
-            }
-            tokens = [t for t in clean_q.split() if len(t) >= 2 and t not in stop_words]
-            model_tokens = [t for t in tokens if re.search(r'\d', t)]
-            needle_words = set(clean_q.split())
+        if query and query.strip():
+            def _norm_vi(text: str) -> str:
+                s = str(text or "").lower().replace("đ", "d").replace("Đ", "d")
+                s = unicodedata.normalize("NFD", s)
+                s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+                return s
 
-            # Phát hiện ý định danh mục từ khóa phần cứng
-            is_ram_query = any(w in needle_words for w in ['ram', 'ddr4', 'ddr5']) or 'bộ nhớ' in needle
-            is_laptop_query = any(w in needle_words for w in ['laptop', 'macbook', 'notebook']) or 'máy tính xách tay' in needle
-            is_gpu_query = any(w in needle_words for w in ['vga', 'gpu', 'card', 'rtx', 'gtx', 'rx']) or 'card màn hình' in needle
-            is_cpu_query = any(w in needle_words for w in ['cpu', 'chip', 'ryzen']) or 'vi xử lý' in needle or 'core i' in needle
-            is_storage_query = any(w in needle_words for w in ['ssd', 'hdd', 'nvme']) or 'ổ cứng' in needle
-            is_psu_query = any(w in needle_words for w in ['psu', 'nguồn']) or 'bộ nguồn' in needle
-            is_main_query = any(w in needle_words for w in ['main', 'mainboard', 'bo mạch'])
-            is_case_query = any(w in needle_words for w in ['case', 'vỏ']) or 'thùng máy' in needle
-            is_cooler_query = any(w in needle_words for w in ['cooler', 'tản', 'fan']) or 'tản nhiệt' in needle
+            def _compact(text: str) -> str:
+                return re.sub(r"[^a-z0-9]", "", _norm_vi(text))
 
-            known_brands = [
-                'kingston', 'asus', 'msi', 'gigabyte', 'corsair', 'samsung', 'kioxia',
-                'intel', 'amd', 'western digital', 'wd', 'crucial', 'gskill', 'g.skill',
-                'deepcool', 'thermalright', 'xigmatek', 'dareu', 'logitech', 'razer',
-                'acer', 'lenovo', 'dell', 'hp', 'apple'
-            ]
-            queried_brands = [b for b in known_brands if b in needle]
+            raw_q = query.strip()
+            is_quoted_exact = (
+                len(raw_q) >= 2
+                and ((raw_q[0] == '"' and raw_q[-1] == '"') or (raw_q[0] == "'" and raw_q[-1] == "'"))
+            )
+            needle = raw_q[1:-1].strip().lower() if is_quoted_exact else raw_q.lower()
+            needle_vi = _norm_vi(needle)
+            needle_compact = _compact(needle)
 
-            scored_items = []
-            for product in items:
-                p_name = product.name.lower()
-                p_sku = product.sku.lower()
-                p_desc = product.description.lower()
-                p_ct = (product.component_type or '').lower()
-                p_cat = (product.category or '').lower()
-                p_pt = (product.product_type or '').lower()
-
-                score = 0
-                if p_sku and p_sku == needle:
-                    score += 6000
-                elif p_sku and needle in p_sku:
-                    score += 3000
-
-                if p_name == needle:
-                    score += 5000
-                elif needle in p_name:
-                    score += 2500
-
-                # Ưu tiên đúng danh mục / component_type và phạt sản phẩm lệch nhóm
-                if is_ram_query:
-                    if p_ct == 'ram':
-                        score += 4500
-                    else:
-                        score -= 2500
-
-                if is_laptop_query:
-                    if p_cat == 'laptop' or p_pt == 'laptop':
-                        score += 4500
-                    else:
-                        score -= 2500
-
-                if is_gpu_query:
-                    if p_ct == 'gpu':
-                        score += 4000
-
-                if is_cpu_query:
-                    if p_ct == 'cpu':
-                        score += 4000
-
-                if is_storage_query:
-                    if p_ct == 'storage':
-                        score += 4000
-                    elif p_ct == 'ram':
-                        score -= 2000
-
-                if is_psu_query:
-                    if p_ct == 'psu':
-                        score += 4000
-
-                if is_main_query:
-                    if p_ct == 'mainboard':
-                        score += 4000
-
-                if is_case_query:
-                    if p_ct == 'case':
-                        score += 4000
-
-                if is_cooler_query:
-                    if p_ct in ('cooler', 'cpu_cooler'):
-                        score += 4000
-
-                # Ưu tiên thương hiệu được tìm kiếm
-                for b in queried_brands:
-                    if b in p_name:
-                        score += 2000
-                    else:
-                        score -= 300
-
-                # Trừ điểm nặng các bộ PC dựng sẵn nếu câu truy vấn đang tìm linh kiện đơn lẻ
-                is_prebuilt = any(k in p_name for k in ['bộ linh kiện lắp ráp', 'pc phong vũ gaming', 'pc gaming apollo', 'pc home office'])
-                query_wants_pc = any(k in needle for k in ['pc gaming', 'bộ linh kiện', 'máy tính để bàn', 'dàn pc', 'thùng pc'])
-                if is_prebuilt and not query_wants_pc:
-                    score -= 2500
-
-                # Đối soát mã model phần cứng (như 4060, 5500, cr-1000e, b760, sn350)
-                if model_tokens:
-                    model_matches = sum(1 for m in model_tokens if re.search(r'\b' + re.escape(m) + r'\b', p_name))
-                    if model_matches == len(model_tokens):
-                        score += 1500
-                    elif model_matches > 0:
-                        score += model_matches * 600
-                    else:
-                        score -= 1500
-
-                if tokens:
-                    # Token ngắn (<= 4 ký tự như ram, vga, cpu, psu) bắt buộc so khớp nguyên từ word-boundary
-                    def matches_token(tok: str, text: str) -> bool:
-                        if len(tok) <= 4:
-                            return bool(re.search(r'\b' + re.escape(tok) + r'\b', text))
-                        return tok in text
-
-                    name_matches = sum(1 for t in tokens if matches_token(t, p_name))
-                    p_name_words = len(p_name.split())
-                    ratio = (name_matches / max(1, p_name_words)) * 500
-                    score += ratio
-
-                    if name_matches == len(tokens):
-                        score += 1000
-                    elif name_matches >= max(1, len(tokens) - 1):
-                        score += 500
-                    else:
-                        score += name_matches * 50
-
-                if needle in p_desc:
-                    score += 50
-                elif tokens:
-                    desc_matches = sum(1 for t in tokens if t in p_desc)
-                    if desc_matches >= max(1, len(tokens) - 1):
-                        score += 20
-
-                if score > 0:
-                    scored_items.append((score, product))
-
-            if scored_items:
-                scored_items.sort(key=lambda x: x[0], reverse=True)
-                items = [p for _, p in scored_items]
+            # 1. TÌM KIẾM TUYỆT ĐỐI (Exact Match):
+            # - Nếu bọc trong ngoặc kép "..." -> chỉ lấy sản phẩm chứa chính xác cụm từ
+            if is_quoted_exact and needle:
+                exact_quoted = []
+                for product in items:
+                    p_name = (product.name or "").lower()
+                    p_sku = (product.sku or "").lower()
+                    if needle in p_name or needle == p_sku or (needle_vi and needle_vi in _norm_vi(p_name)):
+                        exact_quoted.append(product)
+                items = exact_quoted
             else:
-                items = []
+                # - Khớp tuyệt đối 100% mã SKU hoặc tên sản phẩm -> trả về ngay đúng sản phẩm đó
+                exact_sku_or_name = [
+                    p for p in items
+                    if ((p.sku or "").strip().lower() == needle)
+                    or ((p.name or "").strip().lower() == needle)
+                    or (_norm_vi(p.name or "").strip() == needle_vi)
+                ]
+                if exact_sku_or_name:
+                    items = exact_sku_or_name
+                else:
+                    # 2. TÌM KIẾM TƯƠNG ĐỐI THÔNG MINH (Không dấu tiếng Việt + Tách/gộp model + Sửa lỗi chính tả nhẹ)
+                    # Tách các mã dính >=2 chữ cái + số như "rtx4060" -> "rtx 4060" (giữ nguyên mã 1 chữ + số như b760, i5, k70, z790)
+                    expanded_q = re.sub(r"\b([a-z]{2,})(\d{3,})", r"\1 \2", needle_vi)
+                    expanded_q = re.sub(r"[^\w\s]", " ", expanded_q)
+                    stop_words = {
+                        "cho", "cua", "va", "cac", "nhung", "voi", "trong", "tai", "boi", "la", "duoc", "san", "pham"
+                    }
+                    tokens = [t for t in expanded_q.split() if len(t) >= 2 and t not in stop_words]
+                    if not tokens:
+                        tokens = [t for t in re.sub(r"[^\w\s]", " ", needle_vi).split() if t]
+                    model_tokens = [t for t in tokens if re.search(r"\d", t)]
+
+                    # 2. TÌM KIẾM TƯƠNG ĐỐI (Khớp mọi cụm văn bản/số chứa trong tên sản phẩm hoặc SKU, xếp hạng thông minh)
+                    if len(needle_vi) <= 2:
+                        # Với 1-2 ký tự (vd "m", "i5", "70", "27"): vẫn cho phép chứa trong tên/SKU,
+                        # nhưng xếp hạng cực rõ: Đầu tên > Đầu từ > Chứa trong tên/SKU
+                        short_items: list[tuple[float, Product]] = []
+                        pat_word_start = re.compile(r"\b" + re.escape(needle_vi))
+                        is_numeric_q = needle_vi.isdigit()
+                        for product in items:
+                            p_name_vi = _norm_vi(product.name or "").strip()
+                            p_sku = (product.sku or "").lower()
+                            attrs = product.technical_attributes or {}
+                            p_brand_vi = _norm_vi(str(attrs.get("brand") or "")).strip()
+
+                            p_score = 0.0
+                            if p_name_vi.startswith(needle_vi):
+                                p_score += 5000
+                            elif p_brand_vi and p_brand_vi.startswith(needle_vi):
+                                p_score += 3800
+                            elif pat_word_start.search(p_name_vi):
+                                p_score += 2500
+                            elif (is_numeric_q or len(needle_vi) == 2) and (needle_vi in p_name_vi):
+                                p_score += 1000
+
+                            if p_score > 0:
+                                p_score += 200.0 / max(1, len(p_name_vi.split()))
+                                short_items.append((p_score, product))
+
+                        short_items.sort(key=lambda x: x[0], reverse=True)
+                        items = [p for _, p in short_items]
+                    else:
+                        # 2.1. Nhận diện cụm từ đồng nghĩa tiếng Việt (tránh lỗi "card man hinh" ra Màn hình LCD!)
+                        SYNONYM_PHRASES = [
+                            (["card man hinh", "card do hoa", "card roi", "cac man hinh", "vga", "gpu"], {"gpu"}, "ct"),
+                            (["bo mach chu", "bo mach", "mainboard"], {"motherboard", "mainboard"}, "ct"),
+                            (["bo vi xu ly", "vi xu ly", "chip"], {"cpu"}, "ct"),
+                            (["nguon may tinh", "bo nguon", "nguon pc", "nguon", "psu"], {"psu"}, "ct"),
+                            (["vo thung may", "thung may", "vo may tinh", "vo may", "vo case"], {"case"}, "ct"),
+                            (["tan nhiet nuoc", "tan nhiet khi", "tan nhiet", "cooler"], {"cooler", "cpu_cooler"}, "ct"),
+                            (["o cung di dong", "o cung gan trong", "o cung", "o dia"], {"storage"}, "ct"),
+                            (["bo nho trong", "bo nho ram", "bo nho"], {"ram"}, "ct"),
+                            (["may tinh xach tay", "may xach tay", "laptop"], {"laptop"}, "cat"),
+                            (["may tinh de ban", "pc lap san", "pc dong bo"], {"pc"}, "cat"),
+                            (["man hinh", "monitor"], {"monitor"}, "ct"),
+                            (["ban phim", "phim co", "keyboard"], {"keyboard"}, "ct"),
+                            (["chuot", "mouse"], {"mouse"}, "ct"),
+                            (["tai nghe", "headphone", "headset"], {"audio"}, "ct"),
+                        ]
+
+                        matched_ct_filter: set[str] = set()
+                        matched_cat_filter: set[str] = set()
+                        residual_q = needle_vi
+
+                        for phrases, targets, kind in SYNONYM_PHRASES:
+                            for ph in phrases:
+                                if re.search(r"\b" + re.escape(ph) + r"\b", residual_q):
+                                    if kind == "ct":
+                                        matched_ct_filter |= targets
+                                    else:
+                                        matched_cat_filter |= targets
+                                    residual_q = re.sub(r"\b" + re.escape(ph) + r"\b", " ", residual_q).strip()
+                                    break
+
+                        # Tách các mã dính >=2 chữ cái + 3 số trên phần từ khóa còn lại (vd "rtx4060" -> "rtx 4060", giữ nguyên "b760", "i5", "760")
+                        if matched_ct_filter or matched_cat_filter:
+                            res_exp = re.sub(r"\b([a-z]{2,})(\d{3,})", r"\1 \2", residual_q)
+                            res_exp = re.sub(r"[^\w\s]", " ", res_exp)
+                            residual_tokens = [t for t in res_exp.split() if len(t) >= 2 and t not in stop_words]
+                        else:
+                            residual_tokens = tokens
+
+                        # Lọc ứng viên theo danh mục đồng nghĩa nếu phát hiện rõ cụm từ phần cứng
+                        candidate_items = items
+                        if matched_ct_filter or matched_cat_filter:
+                            cat_filtered = []
+                            for p in items:
+                                p_ct = (p.component_type or "").lower().strip()
+                                p_cat = (p.category or "").lower().strip()
+                                p_pt = (p.product_type or "").lower().strip()
+                                if (matched_ct_filter and p_ct in matched_ct_filter) or (
+                                    matched_cat_filter and (p_cat in matched_cat_filter or p_pt in matched_cat_filter)
+                                ):
+                                    cat_filtered.append(p)
+                            if cat_filtered:
+                                candidate_items = cat_filtered
+
+                        # Nếu khách chỉ gõ đúng tên danh mục đồng nghĩa (vd "card man hinh", "bo mach chu", "o cung")
+                        if (matched_ct_filter or matched_cat_filter) and not residual_tokens:
+                            items = candidate_items
+                        else:
+                            active_tokens = residual_tokens if (matched_ct_filter or matched_cat_filter) else tokens
+                            active_model_tokens = [t for t in active_tokens if re.search(r"\d", t)]
+
+                            # Tầng 1: Khớp ĐẦY ĐỦ tất cả cụm văn bản/số (AND / Substring) | Tầng 2: Khớp mờ (Fuzzy)
+                            tier1_all_match: list[tuple[float, Product]] = []
+                            tier2_partial_or_fuzzy: list[tuple[float, Product]] = []
+
+                            for product in candidate_items:
+                                p_name = (product.name or "").lower()
+                                p_name_vi = _norm_vi(p_name)
+                                p_name_compact = _compact(p_name)
+                                p_sku = (product.sku or "").lower()
+                                p_desc_vi = _norm_vi(product.description or "")
+                                attrs = product.technical_attributes or {}
+                                p_attrs_vi = _norm_vi(
+                                    " ".join(str(v) for k, v in attrs.items() if k != "model3d" and isinstance(v, (str, int, float)))
+                                )
+                                p_cat_vi = _norm_vi(f"{product.category or ''} {product.component_type or ''} {product.product_type or ''}")
+
+                                searchable_primary = f"{p_name_vi} {p_sku} {p_attrs_vi}"
+                                name_words = re.findall(r"[a-z0-9]+", p_name_vi)
+
+                                score = 0.0
+                                matched_tokens = 0
+                                fuzzy_hits = 0
+
+                                # Chỉ khớp SKU một phần nếu từ khóa dài >= 6 ký tự (tránh số 2-5 chữ số như "4070", "4060", "760" khớp nhầm vào mã SKU 9 số!)
+                                sku_partial_match = bool(p_sku and len(needle) >= 6 and needle in p_sku)
+                                if sku_partial_match:
+                                    score += 4000
+                                if p_name_vi.startswith(needle_vi):
+                                    score += 4500
+                                elif re.search(r"\b" + re.escape(needle_vi), p_name_vi):
+                                    score += 3500
+                                elif needle in p_name:
+                                    score += 2800
+                                elif needle_vi in p_name_vi:
+                                    score += 2500
+                                elif len(needle_compact) >= 3 and needle_compact in p_name_compact:
+                                    score += 2400
+
+                                for tok in active_tokens:
+                                    # Cho phép chứa trực tiếp trong tên sản phẩm (kể cả số 760 trong B760M, 134 trong 13400F, 4070 trong RTX 4070)
+                                    # Chỉ khớp vào SKU khi token dài >= 6 ký tự (mã SKU thật)
+                                    tok_word_start = bool(re.search(r"\b" + re.escape(tok), p_name_vi))
+                                    tok_in_name = (tok in p_name_vi) or (len(tok) >= 6 and tok in p_sku)
+                                    tok_in_attrs = tok in p_attrs_vi
+
+                                    if tok_word_start:
+                                        matched_tokens += 1
+                                        score += 750
+                                    elif tok_in_name:
+                                        matched_tokens += 1
+                                        score += 550
+                                    elif tok_in_attrs and not tok.isdigit():
+                                        matched_tokens += 1
+                                        score += 300
+                                    elif tok in p_cat_vi and not tok.isdigit():
+                                        matched_tokens += 1
+                                        score += 180
+                                    elif len(tok) >= 4 and not tok.isdigit() and tok in p_desc_vi:
+                                        matched_tokens += 1
+                                        score += 80
+                                    elif len(tok) >= 4 and not tok.isdigit():
+                                        # Khớp mờ (typo tolerance: vd "logitec" -> "logitech", "corsar" -> "corsair")
+                                        best_ratio = max(
+                                            (difflib.SequenceMatcher(None, tok, w).ratio() for w in name_words if abs(len(w) - len(tok)) <= 2),
+                                            default=0.0,
+                                        )
+                                        if best_ratio >= 0.78:
+                                            fuzzy_hits += 1
+                                            score += 350 * best_ratio
+
+                                # Ưu tiên khớp mã số / model (4060, 4070, 760, 13400f, k70...) trong TÊN sản phẩm
+                                if active_model_tokens:
+                                    m_hits = sum(
+                                        1 for m in active_model_tokens
+                                        if m in p_name_vi or m in p_name_compact or (len(m) >= 6 and m in p_sku)
+                                    )
+                                    if m_hits == len(active_model_tokens):
+                                        score += 1200
+                                    elif m_hits == 0 and score < 2500:
+                                        score -= 400
+
+                                # Ưu tiên tên ngắn gọn, khớp tỷ lệ cao
+                                if matched_tokens > 0 and name_words:
+                                    score += (matched_tokens / max(1, len(name_words))) * 300
+
+                                # Phân tầng: Đủ tất cả token (hoặc chứa nguyên cụm văn bản/số) vào Tầng 1; khớp mờ vào Tầng 2
+                                if active_tokens and (matched_tokens == len(active_tokens) or score >= 2400):
+                                    tier1_all_match.append((score, product))
+                                elif (matched_tokens + fuzzy_hits) > 0 and score > 0:
+                                    if (matched_tokens + fuzzy_hits) >= max(1, (len(active_tokens) + 1) // 2):
+                                        tier2_partial_or_fuzzy.append((score, product))
+
+                            if tier1_all_match:
+                                tier1_all_match.sort(key=lambda x: x[0], reverse=True)
+                                items = [p for _, p in tier1_all_match]
+                            elif tier2_partial_or_fuzzy:
+                                tier2_partial_or_fuzzy.sort(key=lambda x: x[0], reverse=True)
+                                items = [p for _, p in tier2_partial_or_fuzzy]
+                            else:
+                                items = []
         if category:
             cat = category.lower().strip()
             if cat in ("accessory", "gear", "phukien"):

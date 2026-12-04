@@ -99,17 +99,27 @@ export default function Header() {
       return
     }
 
+    let cancelled = false
     setSearchLoading(true)
     const timer = setTimeout(() => {
       getProducts({ q: query })
         .then((items) => {
-          setSearchResults(Array.isArray(items) ? items.slice(0, 6) : [])
+          if (!cancelled) {
+            setSearchResults(Array.isArray(items) ? items.slice(0, 6) : [])
+          }
         })
-        .catch(() => setSearchResults([]))
-        .finally(() => setSearchLoading(false))
+        .catch(() => {
+          if (!cancelled) setSearchResults([])
+        })
+        .finally(() => {
+          if (!cancelled) setSearchLoading(false)
+        })
     }, 200)
 
-    return () => clearTimeout(timer)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [searchQuery])
 
   const handleSearchSubmit = (e) => {

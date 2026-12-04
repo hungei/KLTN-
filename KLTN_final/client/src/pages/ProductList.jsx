@@ -144,15 +144,23 @@ export default function ProductList() {
   }, [searchParams])
 
   useEffect(() => {
+    let cancelled = false
     setLoading(true)
     const params = {}
     if (q) params.q = q
     if (type) params.category = type
     if (subType) params.component_type = subType
     getProducts(params)
-      .then(res => setAllItems(Array.isArray(res) ? res : (res?.items || [])))
-      .catch(() => setAllItems([]))
-      .finally(() => setLoading(false))
+      .then(res => {
+        if (!cancelled) setAllItems(Array.isArray(res) ? res : (res?.items || []))
+      })
+      .catch(() => {
+        if (!cancelled) setAllItems([])
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => { cancelled = true }
   }, [q, type, subType])
 
   useEffect(() => { setPage(1) }, [q, type, subType, sort, priceMin, priceMax, brand, selectedTheme, inStockOnly])

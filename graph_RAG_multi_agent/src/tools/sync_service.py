@@ -264,8 +264,15 @@ def sync_single_product_to_neo4j(prod_data: Dict[str, Any]) -> Dict[str, Any]:
         })
     else:
         for k, v in tech_attrs.items():
-            if k not in cypher_props:
+            if k in cypher_props or k == "model3d" or v is None:
+                continue
+            if isinstance(v, (str, int, float, bool)):
                 cypher_props[k] = v
+            elif isinstance(v, list) and all(isinstance(x, (str, int, float, bool)) for x in v):
+                cypher_props[k] = v
+            else:
+                import json as _json
+                cypher_props[k] = _json.dumps(v, ensure_ascii=False)
         if "expert_verdict" not in cypher_props:
             cypher_props["expert_verdict"] = f"Linh kiện {name} chính hãng được phân phối tại TechShop với giá ưu đãi."
         if "professional_pros" not in cypher_props:
