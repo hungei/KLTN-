@@ -43,7 +43,7 @@ def detect_secondary_intents(query: str, primary_intent: str) -> List[str]:
     Phát hiện các câu hỏi phụ đi kèm trong câu hỏi chính (ví dụ: vừa build PC vừa hỏi trả góp 0% / bảo hành / giao hàng).
     Không kích hoạt nếu primary_intent đã là store_policy, greeting, out_of_scope, clarification_needed.
     """
-    if primary_intent in ("store_policy", "greeting", "out_of_scope", "clarification_needed", "email_quote"):
+    if primary_intent in ("store_policy", "conversational_rag", "greeting", "out_of_scope", "clarification_needed", "email_quote", "security_block"):
         return []
     q = (query or "").lower()
     secondary: List[str] = []
@@ -68,7 +68,7 @@ def format_secondary_policy_appendix(
     if not secondary_intents:
         return ""
 
-    blocks: List[str] = ["\n---\n### 📌 Giải đáp nhanh thông tin bạn hỏi kèm"]
+    blocks: List[str] = ["\n---\n**Thông tin bổ sung bạn hỏi kèm:**"]
 
     if "installment" in secondary_intents:
         if total_price_vnd and total_price_vnd >= 3_000_000:
@@ -86,7 +86,7 @@ def format_secondary_policy_appendix(
 
     if "warranty" in secondary_intents:
         blocks.append(
-            "- **Bảo hành chính hãng**: Lỗi **1 đổi 1 trong 30 ngày** đầu tiên, bảo hành linh kiện tiêu chuẩn **24–36 tháng** theo hãng, miễn phí vệ sinh & tra keo tản nhiệt trọn đời tại TechShop."
+            "- **Bảo hành chính hãng**: Lỗi **1 đổi 1 trong 30 ngày** đầu tiên, bảo hành linh kiện tiêu chuẩn **24–36 tháng** theo hãng, miễn phí vệ sinh & tra keo tản nhiệt trọn đời tại AI Build."
         )
 
     if "shipping" in secondary_intents:
@@ -175,10 +175,10 @@ def build_performance_and_upgrade_brief(build_ctx: Dict[str, Any], answer_text: 
 
     lines = [
         "\n---",
-        "### 🚀 Phân tích Hiệu năng thực tế & Lộ trình nâng cấp",
-        f"- **Phân khúc sức mạnh**: `{gpu_info['tier']}`",
+        "**Hiệu năng ước tính & Lộ trình nâng cấp:**",
+        f"- **Phân khúc sức mạnh**: {gpu_info['tier']}",
         f"- **Ước tính FPS thực tế**: 1080p: **{gpu_info['fps_1080']}** | 2K (1440p): **{gpu_info['fps_2k']}** | 4K: **{gpu_info['fps_4k']}**",
-        f"- **Đánh giá tác vụ chuyên sâu**: {gpu_info['ai_note']}.",
+        f"- **Đánh giá tác vụ**: {gpu_info['ai_note']}.",
     ]
     for note in upgrade_notes[:3]:
         lines.append(f"- {note}")
@@ -191,25 +191,30 @@ def build_performance_and_upgrade_brief(build_ctx: Dict[str, Any], answer_text: 
 # ---------------------------------------------------------------------------
 
 def generate_smart_followups(intent: str, budget_vnd: int = 0, answer_text: str = "") -> str:
-    """Sinh 2–3 gợi ý thao tác tiếp theo đúng ngữ cảnh giúp người dùng tương tác liền mạch."""
-    if intent in ("greeting", "out_of_scope", "clarification_needed", "email_quote"):
-        return ""
-    # Tránh lặp nếu câu trả lời đã có khối gợi ý tiếp theo
-    ans_low = answer_text.lower()
-    if any(k in ans_low for k in ["bạn có thể hỏi tiếp", "gợi ý bước tiếp theo", "đang hiển thị", "bạn muốn mình tư vấn chọn"]):
+    """
+    Nhịp 3 (Câu chốt mở hướng hội thoại tự nhiên):
+    Chỉ bổ sung 1 câu gợi mở đúng ngữ cảnh nếu câu trả lời kết thúc cụt lủn (chưa có câu hỏi mở ở cuối).
+    """
+    if intent in ("greeting", "out_of_scope", "clarification_needed", "email_quote", "security_block", "deep_consultation"):
         return ""
 
-    if intent == "deep_consultation":
-        # LLM đã tự viết câu kết tự nhiên linh hoạt theo ngữ cảnh, không ghép thêm dòng mẫu cứng
+    # Nếu 2 dòng cuối đã có câu hỏi mở tự nhiên ('?') thì giữ nguyên, không ghép đè câu mẫu cứng
+    tail = "\n".join(line.strip() for line in (answer_text or "").strip().splitlines()[-2:])
+    if "?" in tail:
         return ""
-    elif intent == "component_comparison":
-        return "\n*Bạn muốn build PC quanh linh kiện tốt hơn ở trên không ạ?*"
-    elif intent == "component_inquiry":
-        return "\n*Bạn muốn so sánh với mẫu khác hay build PC quanh linh kiện này không ạ?*"
-    elif intent == "laptop_consultation":
-        return "\n*Bạn muốn so sánh 2 mẫu nổi bật nhất hoặc hỏi về trả góp 0% không ạ?*"
-    elif intent == "upgrade_consultation":
-        return "\n*Bạn muốn kiểm tra nguồn hiện tại có đủ tải sau khi nâng cấp không ạ?*"
+
+    if intent == "component_comparison":
+        return "\n\nBạn muốn mình lên cấu hình PC quanh linh kiện phù hợp hơn ở trên không?"
+    if intent in ("component_inquiry", "conversational_rag"):
+        return "\n\nBạn đang nhắm tầm giá này để chơi game gì hay làm đồ họa để mình lọc tiếp phương án tối ưu giúp bạn?"
+    if intent == "laptop_consultation":
+        return "\n\nBạn muốn mình so sánh kỹ hơn 2 mẫu nổi bật nhất hay xem thêm phương án trả góp 0% không?"
+    if intent == "upgrade_consultation":
+        return "\n\nBạn muốn mình kiểm tra thêm xem bộ nguồn và vỏ case hiện tại có tương thích tốt sau khi nâng cấp không?"
+    if intent == "basic_compatibility":
+        return "\n\nBạn có muốn mình gợi ý thêm các linh kiện còn lại cho đồng bộ với bộ này không?"
+    if intent == "troubleshoot":
+        return "\n\nBạn thử kiểm tra bước đầu tiên xem tình trạng máy có thay đổi không rồi nhắn lại mình hỗ trợ tiếp nhé?"
     return ""
 
 
@@ -303,13 +308,15 @@ def enrich_advisor_response(
     if followups:
         enriched += followups
 
-    # 4. Chuẩn hóa dấu ngăn cách hàng nghìn cho mọi giá VND trên toàn bộ các nhánh
+    # 4. Chuẩn hóa khoảng trắng Unicode lạ & dấu ngăn cách hàng nghìn cho mọi giá VND trên toàn bộ các nhánh
+    enriched = re.sub(r"[\u00a0\u202f\u2009]+", " ", enriched)
     enriched = _normalize_vnd_prices(enriched)
 
     # 5. Gợi mở thêm vào giỏ hàng khi AI vừa tư vấn sản phẩm có giá thực tế
     product_intents = {
         "deep_consultation",
         "component_inquiry",
+        "conversational_rag",
         "laptop_consultation",
         "desktop_consultation",
         "upgrade_consultation",
