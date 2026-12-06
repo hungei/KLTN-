@@ -91,6 +91,7 @@ export default function Home() {
   const [laptops, setLaptops] = useState([])
   const [components, setComponents] = useState([])
   const [weeklyDealsData, setWeeklyDealsData] = useState([])
+  const [bestsellers, setBestsellers] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const { add } = useCart()
@@ -108,6 +109,7 @@ export default function Home() {
           setLaptops(featRes.value.laptops || [])
           setComponents(featRes.value.components || [])
           setWeeklyDealsData(featRes.value.weeklyDeals || [])
+          setBestsellers(featRes.value.bestsellers || [])
         } else if (items.length > 0) {
           setLaptops(items.filter(p => p.category === 'laptop' && (p.stock ?? 1) > 0).slice(0, 4))
           setComponents(items.filter(p => (p.category === 'linhkien' || p.category === 'pc') && (p.stock ?? 1) > 0).slice(0, 4))
@@ -182,7 +184,7 @@ export default function Home() {
         </section>
 
         <div className="home-promo-area">
-          <FeaturedDevices liveProducts={allProducts} />
+          <FeaturedDevices liveProducts={allProducts} rankedProducts={bestsellers} />
 
           <HomePromoBanner deal={weeklyDeals[0]} />
 

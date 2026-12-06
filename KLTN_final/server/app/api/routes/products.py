@@ -182,10 +182,33 @@ async def get_featured_products(limit: int = 4):
     deals_pool.sort(key=lambda d: (d.get("discountPercent", 0), d.get("featuredScore", 0)), reverse=True)
     weekly_deals = deals_pool[:2]
 
+    # Mặt hàng bán chạy tổng hợp (20 sản phẩm top đầu đa dạng nhóm cho carousel Mặt hàng bán chạy)
+    bestsellers_all = []
+    seen_bs_ids = set()
+    # Lấy cân đối từ các nhóm: laptop, monitor/pc, linhkien (đa dạng), phụ kiện
+    def _pick_group(pred, max_n):
+        picked = 0
+        for _, _, _, _, ser in scored_items:
+            if ser.get("id") in seen_bs_ids:
+                continue
+            if pred(ser):
+                bestsellers_all.append(ser)
+                seen_bs_ids.add(ser.get("id"))
+                picked += 1
+                if picked >= max_n:
+                    break
+
+    _pick_group(lambda s: str(s.get("category", "")).lower() == "laptop", 6)
+    _pick_group(lambda s: str(s.get("category", "")).lower() in ("monitor", "pc") or str(s.get("componentType") or "").lower() == "monitor", 5)
+    _pick_group(lambda s: str(s.get("category", "")).lower() == "linhkien" and str(s.get("componentType") or "").lower() not in ("mouse", "keyboard", "audio", "accessory"), 6)
+    _pick_group(lambda s: str(s.get("category", "")).lower() in ("accessory", "phukien", "mouse", "keyboard", "audio") or str(s.get("componentType") or "").lower() in ("mouse", "keyboard", "audio", "accessory"), 5)
+    bestsellers_all.sort(key=lambda d: (d.get("featuredScore", 0), d.get("soldCount", 0)), reverse=True)
+
     return {
         "laptops": laptops,
         "components": components,
         "weeklyDeals": weekly_deals,
+        "bestsellers": bestsellers_all,
         "algorithm": "WeightedPopularityScore(sales=4.0*ln(1+sold), rating=1.5*avg*ln(1+reviews), discount=0.15*pct, 3d=1.2)",
     }
 

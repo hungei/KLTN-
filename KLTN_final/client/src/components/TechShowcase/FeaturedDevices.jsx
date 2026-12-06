@@ -160,13 +160,16 @@ const TYPES = {
   monitor: { label: 'Màn hình', group: 'display' },
   pc: { label: 'Máy tính PC', group: 'display' },
   cpu: { label: 'CPU', group: 'hardware' },
+  gpu: { label: 'Card đồ họa', group: 'hardware' },
   motherboard: { label: 'Bo mạch chủ', group: 'hardware' },
   ram: { label: 'RAM', group: 'hardware' },
   storage: { label: 'SSD', group: 'hardware' },
+  psu: { label: 'Nguồn', group: 'hardware' },
   case: { label: 'Vỏ máy', group: 'hardware' },
   cooler: { label: 'Tản nhiệt', group: 'hardware' },
   mouse: { label: 'Chuột', group: 'accessory' },
   keyboard: { label: 'Bàn phím', group: 'accessory' },
+  audio: { label: 'Âm thanh', group: 'accessory' },
   accessory: { label: 'Phụ kiện khác', group: 'accessory' },
   linhkien: { label: 'Linh kiện khác', group: 'hardware' },
 }
@@ -186,34 +189,35 @@ function getType(product) {
   return FALLBACK_TYPES[product.id] || (Object.hasOwn(TYPES, product.category) ? product.category : 'linhkien')
 }
 
-export default function FeaturedDevices({ liveProducts = [] }) {
+export default function FeaturedDevices({ liveProducts = [], rankedProducts = [] }) {
   const [group, setGroup] = useState('all')
   const [inView, setInView] = useState(false)
   const [interacting, setInteracting] = useState(false)
   const [edges, setEdges] = useState({ start: true, end: false })
   const railRef = useRef(null)
   const catalog = new Map(liveProducts.map(product => [Number(product.id), product]))
-  const newProducts = liveProducts.filter(product => Number(product.id) > 896 && !SELECTION_IDS.has(Number(product.id)))
-  const collection = [...newProducts, ...SELECTION].map(product => {
+  const baseList = rankedProducts.length > 0 ? rankedProducts : SELECTION
+  const collection = baseList.map(product => {
     const live = catalog.get(Number(product.id))
-    const price = live?.price ?? product.price
-    const originalPrice = Number(live?.original_price ?? live?.originalPrice ?? 0)
+    const price = product.price ?? live?.price ?? 0
+    const originalPrice = Number(product.original_price ?? product.originalPrice ?? live?.original_price ?? live?.originalPrice ?? 0)
     const discount = originalPrice > price && price > 0
       ? Math.round((1 - price / originalPrice) * 100)
-      : Number(live?.discount || 0)
+      : Number(product.discount || live?.discount || 0)
+    const typeKey = getType({ ...live, ...product })
     return {
-      ...product,
       ...live,
+      ...product,
       id: Number(product.id),
-      name: live?.name || product.name,
+      name: product.name || live?.name,
       price,
       original_price: originalPrice,
       discount,
-      type: getType({ ...product, ...live }),
-      image: live?.imageUrls?.[0] || live?.image_urls?.[0] || live?.image || product.image,
+      type: Object.hasOwn(TYPES, typeKey) ? typeKey : 'linhkien',
+      image: product.imageUrls?.[0] || product.image_urls?.[0] || product.image || live?.imageUrls?.[0] || live?.image,
     }
   })
-  const filtered = collection.filter(product => group === 'all' || TYPES[product.type].group === group)
+  const filtered = collection.filter(product => group === 'all' || (TYPES[product.type]?.group || 'hardware') === group)
 
   function updateEdges() {
     const rail = railRef.current
