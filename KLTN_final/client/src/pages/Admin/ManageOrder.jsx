@@ -876,37 +876,6 @@ export default function ManageOrder() {
             </div>
           </div>
 
-          {/* Box Công cụ Kích hoạt / Bắn gói tin Webhook SePay Chuẩn HMAC-SHA256 cho Đơn hàng */}
-          <div className="rounded-2xl border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/50 dark:bg-indigo-950/30 p-5 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-black text-slate-900 dark:text-white">
-                  Công cụ Đối soát & Bắn Gói tin Webhook SePay Trực Tiếp (Dành cho Local / Khi chưa bật Ngrok)
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                  Nếu bạn vừa chuyển khoản trên điện thoại khi chưa bật <code>ngrok http 8080</code>, nhập Mã Đơn Hàng (VD: <b>114</b>) và bấm nút bên dưới để hệ thống phát gói tin Webhook SePay chuẩn chữ ký HMAC-SHA256, tự động nhảy <b>Phiếu Đơn Hàng Đã Thanh Toán</b> trên màn hình khách hàng và đồng bộ vào PostgreSQL.
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <input
-                  type="number"
-                  min="1"
-                  value={simOrderId}
-                  onChange={e => setSimOrderId(e.target.value)}
-                  placeholder="Nhập ID đơn (VD: 114)"
-                  className="input text-xs font-mono w-44 py-2"
-                />
-                <button
-                  type="button"
-                  disabled={simulating}
-                  onClick={() => handleSimulateWebhook(simOrderId)}
-                  className="btn btn-primary btn-sm text-xs font-bold whitespace-nowrap py-2 cursor-pointer"
-                >
-                  {simulating ? 'Đang gửi Webhook...' : 'Xác nhận Webhook SePay cho Đơn'}
-                </button>
-              </div>
-            </div>
-          </div>
         </div>
       )}
 

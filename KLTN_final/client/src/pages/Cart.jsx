@@ -62,9 +62,8 @@ export default function Cart() {
     addToast(`Đã xóa "${name.slice(0, 30)}" khỏi giỏ hàng`, 'info')
   }
 
-  // Active items being considered for checkout
+  // Chỉ tính tiền các sản phẩm khách đã tích chọn (chưa tích -> 0 đ)
   const checkoutItems = useMemo(() => {
-    if (selected.size === 0) return items
     return items.filter(x => selected.has(x.product.id))
   }, [items, selected])
 
@@ -73,12 +72,16 @@ export default function Cart() {
   }, [checkoutItems])
 
   const handleCheckout = () => {
+    if (selected.size === 0) {
+      addToast('Vui lòng tích chọn ít nhất 1 sản phẩm để thanh toán', 'warning')
+      return
+    }
     if (!user) {
       addToast('Vui lòng đăng nhập để tiếp tục thanh toán', 'error')
       nav('/login')
       return
     }
-    nav('/checkout')
+    nav('/checkout', { state: { selectedIds: Array.from(selected) } })
   }
 
   if (items.length === 0) {
@@ -373,9 +376,13 @@ export default function Cart() {
 
             <button
               onClick={handleCheckout}
-              className="btn btn-primary w-full justify-center py-3 text-sm font-bold shadow-lg shadow-indigo-500/20"
+              disabled={selected.size === 0}
+              className="btn btn-primary w-full justify-center py-3 text-sm font-bold shadow-lg shadow-indigo-500/20 disabled:opacity-45 disabled:cursor-not-allowed"
             >
-              <ShoppingBag className="h-4 w-4" /> Tiến hành thanh toán ({checkoutItems.length})
+              <ShoppingBag className="h-4 w-4" />{' '}
+              {selected.size === 0
+                ? 'Vui lòng chọn sản phẩm để thanh toán'
+                : `Tiến hành thanh toán (${checkoutItems.length})`}
             </button>
 
             {/* Free perks guarantee */}

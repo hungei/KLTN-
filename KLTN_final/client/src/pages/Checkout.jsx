@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useCart } from '../context/CartContext.jsx'
 import { createOrder, getMyOrders } from '../services/order.service.js'
 import { validateCoupon, getActiveCoupons } from '../services/coupon.service.js'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { formatPrice } from '../utils/formatPrice.js'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useToast } from '../context/ToastContext.jsx'
@@ -90,7 +90,17 @@ function validate(phone, address) {
 }
 
 export default function Checkout() {
-  const { items, total, clear } = useCart()
+  const { items: allCartItems, total: allCartTotal, clear, remove } = useCart()
+  const location = useLocation()
+  const selectedIds = Array.isArray(location.state?.selectedIds) && location.state.selectedIds.length > 0
+    ? new Set(location.state.selectedIds)
+    : null
+  const items = selectedIds
+    ? allCartItems.filter((x) => selectedIds.has(x.product.id))
+    : allCartItems
+  const total = selectedIds
+    ? items.reduce((sum, x) => sum + x.qty * Number(x.product.price || 0), 0)
+    : allCartTotal
   const nav = useNavigate()
   const { addToast } = useToast()
   const { user, setUser } = useAuth()
