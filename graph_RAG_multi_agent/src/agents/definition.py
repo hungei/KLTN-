@@ -79,7 +79,7 @@ def get_default_llm() -> Optional[Any]:
                 base_url="https://api.groq.com/openai/v1",
                 api_key=groq_api_key,
                 max_tokens=1400,
-                temperature=0.3
+                temperature=0.65
             )
             fallback_llm = LLM(
                 model=fallback_model,
@@ -87,7 +87,7 @@ def get_default_llm() -> Optional[Any]:
                 base_url="https://api.groq.com/openai/v1",
                 api_key=groq_api_key,
                 max_tokens=1400,
-                temperature=0.3
+                temperature=0.65
             )
         except Exception as e:
             print(f"[definition] Cannot init Groq LLM: {e}")

@@ -199,7 +199,8 @@ def generate_smart_followups(intent: str, budget_vnd: int = 0, answer_text: str 
         return ""
 
     if intent == "deep_consultation":
-        return "\n*Bạn cần đổi linh kiện, tính trả góp 0% hoặc gửi báo giá qua email thì nhắn mình nhé.*"
+        # LLM đã tự viết câu kết tự nhiên linh hoạt theo ngữ cảnh, không ghép thêm dòng mẫu cứng
+        return ""
     elif intent == "component_comparison":
         return "\n*Bạn muốn build PC quanh linh kiện tốt hơn ở trên không ạ?*"
     elif intent == "component_inquiry":

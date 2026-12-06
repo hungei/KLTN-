@@ -153,10 +153,14 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
             f"(Nếu khách nói 'con tốt hơn', 'linh kiện tốt hơn', 'con đó', 'con này', 'linh kiện vừa gợi ý' -> BẮT BUỘC dùng duy nhất '{comp_winner}', TUYỆT ĐỐI KHÔNG nhắc lại {', '.join(losing_comps) if losing_comps else 'linh kiện còn lại'})."
         ).strip()
 
+    ordered_recent = list(active_candidates or [])
+    if comp_winner:
+        ordered_recent = [comp_winner] + [c for c in ordered_recent if c != comp_winner]
+
     sem_res = route_and_rewrite_with_llm(
         query=query,
         conversation_context=conv_context_for_router,
-        recent_components=[comp_winner] if comp_winner else active_candidates,
+        recent_components=ordered_recent,
         build_context=build_ctx,
     )
     if sem_res:

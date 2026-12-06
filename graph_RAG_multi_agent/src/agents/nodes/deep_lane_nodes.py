@@ -2399,8 +2399,10 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
     deterministic_table, winner_price = render_deterministic_markdown_table(winner_comps, budget_ceiling, owned_categories=owned_cats)
     runner_price = _calculate_total_price(runner_comps, owned_categories=owned_cats)
 
-    # LLM nhận cấu hình để viết đúng 1 đoạn nhận xét ưu nhược điểm kỹ thuật bên dưới (tuyệt đối không viết lại bảng giá)
-    llm_commentary = None
+    # LLM viết câu mở đầu + nhận xét + câu kết tự nhiên, đa dạng theo đúng câu hỏi của khách,
+    # chèn {{BUILD_TABLE}} để Python điền bảng giá thật từ Neo4j (0% ảo giác, 100% đúng số học).
+    llm_full_wrapper = None
+    orig_user_q = (state.get("metadata") or {}).get("original_query") or state.get("user_query", "")
     try:
         from src.agents.definition import get_default_llm
         llm = get_default_llm()
@@ -2414,46 +2416,65 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
             req_notes = []
             if u_prefs.get("fixed_components"):
                 for fc_k, fc_v in u_prefs["fixed_components"].items():
-                    req_notes.append(f"- Yêu cầu linh kiện cố định: {fc_k} = {fc_v}")
+                    req_notes.append(f"- Linh kiện khách chỉ định: {fc_k} = {fc_v}")
             if u_prefs.get("brand_preferences"):
                 for bp_k, bp_v in u_prefs["brand_preferences"].items():
-                    req_notes.append(f"- Thương hiệu ưu tiên: {bp_k} = {bp_v.upper()}")
-            req_str = "\n".join(req_notes) if req_notes else "Không có yêu cầu linh kiện/hãng riêng biệt."
+                    req_notes.append(f"- Hãng ưu tiên: {bp_k} = {bp_v.upper()}")
+            req_str = "\n".join(req_notes) if req_notes else "Không có yêu cầu linh kiện/hãng cố định."
+
+            owned_note = (
+                f"Khách đã có sẵn: {', '.join(state.get('owned_components') or [])} (đã trừ 0 VND)."
+                if state.get("owned_components")
+                else ""
+            )
+            over_budget_note = (
+                f"Lưu ý: Ngân sách khách đặt là {budget_ceiling:,} VND nhưng cấu hình thấp nhất đạt chuẩn hiện là {winner_price:,} VND (chênh +{winner_price - budget_ceiling:,} VND)."
+                if (budget_ceiling > 0 and winner_price > budget_ceiling * 1.10)
+                else ""
+            )
 
             messages = [
                 {
                     "role": "system",
                     "content": (
-                        "Bạn là nhân viên tư vấn PC của TechShop. Hãy tóm tắt bộ PC này NGẮN GỌN HẾT SỨC CÓ THỂ cho người mua phổ thông.\n"
-                        "QUY TẮC BẮT BUỘC:\n"
-                        "- CHỈ viết đúng 2–3 gạch đầu dòng siêu ngắn (mỗi ý 1 câu ngắn, tổng cộng DƯỚI 60 TỪ).\n"
-                        "- KHÔNG dùng icon/emoji, KHÔNG dùng thuật ngữ kỹ thuật khó hiểu, KHÔNG viết lại tên bảng hay cộng lại tiền.\n"
-                        "- Ý 1: Xác nhận đúng linh kiện/hãng khách yêu cầu (nếu có) và máy chơi/làm mượt tác vụ gì.\n"
-                        "- Ý 2: Xác nhận đã tương thích 100%, nguồn đủ tải an toàn và dễ nâng cấp sau này."
+                        "Bạn là nhân viên tư vấn PC ngoài đời thật của TechShop — nói chuyện tự nhiên, linh hoạt, thông minh và ngắn gọn.\n"
+                        "CẤU TRÚC PHẢN HỒI BẮT BUỘC:\n"
+                        "1. Mở đầu 1 câu tự nhiên, ĐA DẠNG, đáp thẳng vào đúng ý và ngữ khí câu hỏi gốc của khách "
+                        "(VD: nếu khách bảo 'theo con Ryzen 5 vừa so sánh' thì nhắc đúng tên con Ryzen 5 đã chọn; "
+                        "nếu khách không nói chơi game thì TUYỆT ĐỐI KHÔNG tự gán nhãn 'Gaming 1080p' hay dùng khuôn mẫu 'Dạ đây là cấu hình...').\n"
+                        "2. Dòng tiếp theo ghi chính xác token: {{BUILD_TABLE}} (hệ thống sẽ tự chèn bảng 8 linh kiện chuẩn vào vị trí này).\n"
+                        "3. Bên dưới bảng, viết đúng 2–3 ý ngắn gọn (tổng phần lời bình dưới 70 từ) giải thích đúng điều khách quan tâm "
+                        "(hiệu năng thực tế, tương thích 100%, nguồn đủ tải/dễ nâng cấp) và kết bằng 1 câu hỏi mở tự nhiên phù hợp ngữ cảnh.\n"
+                        "QUY TẮC CỨNG:\n"
+                        "- KHÔNG dùng icon/emoji.\n"
+                        "- KHÔNG tự vẽ lại bảng Markdown (|...|), KHÔNG tự cộng lại tiền.\n"
+                        "- KHÔNG dùng thuật ngữ hàn lâm (P_Chuan, Headroom, Transient Spikes, lợi ích cận biên, P/P)."
                     ),
                 },
                 {
                     "role": "user",
                     "content": (
-                        f"Nhu cầu: {workload_label} (Ngân sách: {budget_ceiling:,} VND)\n"
-                        f"Yêu cầu riêng: {req_str}\n"
-                        f"Cấu hình:\n{config_text}\n\n"
-                        "Viết đúng 2–3 gạch đầu dòng cực ngắn (dưới 60 từ), không icon."
+                        f"Câu hỏi gốc của khách: \"{orig_user_q}\"\n"
+                        f"Tổng giá thực tế của cấu hình: {winner_price:,} VND (Ngân sách khách đặt: {budget_ceiling:,} VND)\n"
+                        f"{req_str}\n"
+                        f"{owned_note}\n"
+                        f"{over_budget_note}\n"
+                        f"Cấu hình 8 linh kiện đã chốt:\n{config_text}\n\n"
+                        "Hãy viết câu trả lời ngắn gọn, tự nhiên có chứa {{BUILD_TABLE}}."
                     ),
                 },
             ]
             resp = llm.call(messages)
             if resp and resp.strip():
-                # Lọc bỏ triệt để mọi dòng bảng Markdown nếu LLM lỡ tạo ra
                 cleaned_lines = [
                     l for l in resp.strip().split("\n")
                     if not (l.strip().startswith("|") and l.strip().endswith("|"))
                 ]
                 cleaned_text = "\n".join(cleaned_lines).strip()
                 if cleaned_text:
-                    llm_commentary = cleaned_text
+                    llm_full_wrapper = cleaned_text
     except Exception as e:
-        print(f"[node_finalize_verdict] LLM commentary notice: {e}")
+        print(f"[node_finalize_verdict] LLM wrapper notice: {e}")
 
     # Lấy thông tin phản biện thực từ Neo4j dựa trên tên chính xác
     all_names = []
@@ -2513,43 +2534,28 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
         "upgrade": "Dễ nâng cấp về sau",
     }
 
-    output_parts = [
-        f"Dạ đây là cấu hình **{workload_label}** phù hợp ngân sách (tổng **{winner_price:,} VND**):\n",
-    ]
-
-    owned_comps = state.get("owned_components") or []
-    if owned_comps:
-        output_parts.extend([
-            f"*Đã trừ {len(owned_cats)} linh kiện bạn có sẵn ({', '.join(owned_comps)}: 0 VND).*\n",
-        ])
-
-    if budget_ceiling > 0 and winner_price > budget_ceiling * 1.10:
-        diff_val = winner_price - budget_ceiling
-        output_parts.extend([
-            f"*Lưu ý: Cấu hình thấp nhất đạt chuẩn cho {workload_label} hiện là **{winner_price:,} VND** (chênh +{diff_val:,} VND so với {budget_ceiling:,} VND).*\n",
-        ])
-
-    output_parts.extend([
-        deterministic_table,
-    ])
-
-    clean_win_psu = winner_comps.get("PSU")
-    win_psu = get_component_by_name(clean_win_psu) if clean_win_psu else None
-    psu_wat = (win_psu.get("wattage_w") or win_psu.get("wattage") or win_psu.get("power_w") or 600) if win_psu else 600
-
-    if llm_commentary:
-        output_parts.extend([
-            "",
-            f"{llm_commentary}",
-            "",
-        ])
+    if llm_full_wrapper:
+        if "{{BUILD_TABLE}}" in llm_full_wrapper:
+            final_text = llm_full_wrapper.replace("{{BUILD_TABLE}}", f"\n{deterministic_table}\n")
+        else:
+            # Nếu LLM quên chèn placeholder -> đặt bảng ngay sau dòng mở đầu
+            parts_split = llm_full_wrapper.split("\n", 1)
+            if len(parts_split) == 2:
+                final_text = f"{parts_split[0].strip()}\n\n{deterministic_table}\n\n{parts_split[1].strip()}"
+            else:
+                final_text = f"{llm_full_wrapper}\n\n{deterministic_table}"
+        output_parts = [final_text.strip(), ""]
     else:
-        output_parts.extend([
+        clean_win_psu = winner_comps.get("PSU")
+        win_psu = get_component_by_name(clean_win_psu) if clean_win_psu else None
+        psu_wat = (win_psu.get("wattage_w") or win_psu.get("wattage") or win_psu.get("power_w") or 600) if win_psu else 600
+        output_parts = [
+            f"Mình đã lên sẵn cấu hình phù hợp trong tầm **{winner_price:,} VND**:\n",
+            deterministic_table,
             "",
-            f"- Tối ưu cho **{workload_label}**, các linh kiện tương thích 100%.",
-            f"- Nguồn **{psu_wat}W** dư tải an toàn, dễ nâng cấp RAM/SSD về sau.",
+            f"- Các linh kiện đã kiểm tra tương thích 100%, nguồn **{psu_wat}W** đủ tải ổn định và dễ nâng cấp về sau.",
             "",
-        ])
+        ]
 
     # Lưu vết cấu hình chuẩn 8 món vào agent_memory để email quote và các lượt chat kế tiếp đọc được ngay lập tức
     try:
@@ -2572,7 +2578,7 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
             "total_price": winner_price,
             "budget_vnd": budget_ceiling,
             "workload_label": workload_label,
-            "technical_notes": llm_commentary or f"Dàn máy được tối ưu cho tác vụ {workload_label}, đồng bộ chuẩn form factor và đảm bảo headroom công suất nguồn trên 70%."
+            "technical_notes": (llm_full_wrapper or "").replace("{{BUILD_TABLE}}", "").strip() or f"Cấu hình tối ưu cho {workload_label}, tương thích 100%."
         })
     except Exception as mem_err:
         print(f"[node_finalize_verdict] Warning: Failed to update build context: {mem_err}")
