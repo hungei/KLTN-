@@ -473,7 +473,7 @@ export default function ChatWidget() {
                   <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-ink truncate">Trợ lý AI LaptopAI</p>
+                  <p className="text-sm font-semibold text-ink truncate">Trợ lý AI Build</p>
                   <p className="text-[11px] text-ink-faint truncate">Tư vấn PC & linh kiện · Trực tuyến</p>
                 </div>
               </div>

@@ -326,7 +326,7 @@ export default function Policy() {
         <div className="relative z-10 max-w-2xl space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-white/80 dark:bg-slate-800/80 border border-brand-200 dark:border-brand-500/30 text-brand dark:text-brand-300 text-xs font-bold uppercase tracking-wider">
             <IconComponent className="h-4 w-4" />
-            LAPTOPAI TechShop
+            AI Build
           </div>
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-ink dark:text-white tracking-tight">
             {currentPolicy.title}

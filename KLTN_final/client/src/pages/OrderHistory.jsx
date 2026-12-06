@@ -256,7 +256,7 @@ function OrderItemCard({ order, onStatusChange, onRefreshOrders }) {
                   <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-0.5">
                     <div>Số lượng: <b className="text-slate-800 dark:text-slate-200">{item.qty || 1}</b></div>
                     <span className="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
-                    <div>Cung cấp bởi: <b className="text-slate-800 dark:text-slate-200">TechShop Chính Hãng</b></div>
+                    <div>Cung cấp bởi: <b className="text-slate-800 dark:text-slate-200">AI Build Chính Hãng</b></div>
                   </div>
                 </div>
               </div>

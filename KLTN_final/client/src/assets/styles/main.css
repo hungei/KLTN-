@@ -97,7 +97,30 @@ html.dark .text-ink-muted,
 
 html.dark .text-ink-faint,
 .dark .text-ink-faint {
-  color: #64748B !important;
+  color: #94A3B8 !important;
+}
+
+/* Bảo vệ độ tương phản chữ khi chuyển Light/Dark Mode toàn hệ thống */
+html.dark select,
+html.dark select option {
+  background-color: #0F172A;
+  color: #F8FAFC;
+}
+
+html.dark :where(.bg-white:not([class*="dark:bg-"]):not(.keep-light)) {
+  background-color: #111827;
+  color: #F8FAFC;
+}
+
+html.dark :where(.text-slate-900:not([class*="dark:text-"]):not(.keep-light)),
+html.dark :where(.text-slate-800:not([class*="dark:text-"]):not(.keep-light)),
+html.dark :where(.text-gray-900:not([class*="dark:text-"]):not(.keep-light)) {
+  color: #F8FAFC;
+}
+
+html.dark :where(.text-slate-700:not([class*="dark:text-"]):not(.keep-light)),
+html.dark :where(.text-slate-600:not([class*="dark:text-"]):not(.keep-light)) {
+  color: #CBD5E1;
 }
 
 html.dark .bg-surface,

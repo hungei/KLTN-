@@ -38,7 +38,7 @@ const STORAGE_KEY_SESSION_ID = 'techshop_chat_session_id'
 
 export const DEFAULT_WELCOME_MESSAGE = {
   role: 'bot',
-  text: 'Xin chào! Tôi là trợ lý AI của TechShop 👋\nBạn cần tư vấn laptop, ráp cấu hình PC hay phụ kiện (chuột, phím, tai nghe, màn hình...) nào?'
+  text: 'Xin chào! Tôi là trợ lý AI của AI Build 👋\nBạn cần tư vấn laptop, ráp cấu hình PC hay phụ kiện (chuột, phím, tai nghe, màn hình...) nào?'
 }
 
 export function ChatProvider({ children }) {

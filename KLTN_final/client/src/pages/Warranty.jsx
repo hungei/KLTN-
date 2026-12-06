@@ -290,7 +290,7 @@ export default function Warranty() {
           { key: 'lookup', label: 'Tra cứu bảo hành', icon: Search },
           { key: 'policy', label: 'Thời hạn theo hãng', icon: FileText },
           { key: 'centers', label: 'Trung tâm tiếp nhận', icon: MapPin },
-          { key: 'request', label: 'Đăng ký bảo hành', icon: Send },
+          { key: 'request', label: 'Dịch vụ hỗ trợ', icon: Send },
         ].map((t) => {
           const TabIcon = t.icon
           const isActive = activeTab === t.key
@@ -604,7 +604,7 @@ export default function Warranty() {
           className="warranty-surface p-5 md:p-8 max-w-3xl mx-auto space-y-6 scroll-mt-24"
         >
           <div>
-            <h2 className="text-xl font-black text-slate-900 dark:text-white mb-1">Đăng Ký Yêu Cầu Bảo Hành / Đổi Trả</h2>
+            <h2 className="text-xl font-black text-slate-900 dark:text-white mb-1">Dịch Vụ Hỗ Trợ</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Điền thông tin sự cố bên dưới. Bộ phận kỹ thuật LAPTOPAI sẽ tiếp nhận và phản hồi xử lý trong vòng 2 giờ.
             </p>

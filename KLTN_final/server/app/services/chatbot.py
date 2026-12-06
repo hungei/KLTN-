@@ -28,13 +28,14 @@ def _sanitize_bot_text(text: str) -> str:
         (r"(?i)trong danh sách Neo4j", "trong danh sách sản phẩm gợi ý"),
         (r"(?i)từ danh sách Neo4j", "từ danh sách sản phẩm tại shop"),
         (r"(?i)danh sách Neo4j", "danh sách sản phẩm chính hãng"),
-        (r"(?i)kho hàng Neo4j", "kho hàng TechShop"),
-        (r"(?i)kho Neo4j", "kho hàng TechShop"),
+        (r"(?i)kho hàng Neo4j", "kho hàng AI Build"),
+        (r"(?i)kho Neo4j", "kho hàng AI Build"),
         (r"(?i)cơ sở tri thức Neo4j", "hệ sinh thái sản phẩm chính hãng"),
-        (r"(?i)cơ sở dữ liệu Neo4j", "kho hàng TechShop"),
+        (r"(?i)cơ sở dữ liệu Neo4j", "kho hàng AI Build"),
         (r"(?i)Neo4j Knowledge Graph", "tiêu chuẩn kỹ thuật phần cứng"),
         (r"(?i)Knowledge Graph", "kho dữ liệu phần cứng"),
-        (r"(?i)\bNeo4j\b", "TechShop"),
+        (r"(?i)\bNeo4j\b", "AI Build"),
+        (r"(?i)\bTechShop\b", "AI Build"),
     ]
     res = text
     for pat, repl in patterns:

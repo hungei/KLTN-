@@ -431,7 +431,7 @@ export default function Chatbot() {
               rows={4}
               value={training}
               onChange={e => setTraining(e.target.value)}
-              placeholder="VD: TechShop tặng balo chống sốc cho tất cả đơn hàng laptop Gaming từ ngày 20/10.&#10;Bảo hành pin laptop 12 tháng, thay thế miễn phí trong 30 ngày đầu."
+              placeholder="VD: AI Build tặng balo chống sốc cho tất cả đơn hàng laptop Gaming từ ngày 20/10.&#10;Bảo hành pin laptop 12 tháng, thay thế miễn phí trong 30 ngày đầu."
             />
             <div className="flex items-center justify-between">
               <span className="text-xs text-positive-700 dark:text-emerald-400 font-semibold">{trainStatus}</span>

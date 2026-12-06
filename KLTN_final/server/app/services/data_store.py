@@ -1781,11 +1781,11 @@ class InMemoryStore:
         user = self.get_user(user_id)
         points_used = 0
         if user and use_points > 0:
-            # Quy tắc chuẩn: 1 điểm = 100 VND khi áp dụng trừ tiền thanh toán; chỉ trừ số điểm thực sự cần dùng
-            points_used = min(int(use_points), int(user.points), int(-(-total // 100)))
+            # Quy tắc chuẩn: 1 điểm = 1,000 VND khi áp dụng trừ tiền thanh toán (50 điểm = 50,000 VND)
+            points_used = min(int(use_points), int(user.points), int(-(-total // 1000)))
             points_used = max(points_used, 0)
             user.points -= points_used
-            total = max(0, int(round(total - points_used * 100)))
+            total = max(0, int(round(total - points_used * 1000)))
 
         total = int(round(max(0, total)))
         # Điểm thưởng tích lũy (10.000 VND = 1 điểm) CHỈ được cộng khi đơn hàng hoàn thành (đã thanh toán & đã giao hàng 'delivered')

@@ -45,22 +45,6 @@ const PAYMENT_METHODS = [
     desc: 'Kiểm tra hàng tận nơi trước khi thanh toán tiền mặt cho nhân viên giao vận',
     icon: Banknote,
   },
-  {
-    value: 'momo',
-    label: 'Ví điện tử MoMo',
-    badge: 'Tiện lợi',
-    badgeCls: 'bg-pink-50 text-pink-700 dark:bg-pink-950/80 dark:text-pink-300 border-pink-200 dark:border-pink-800',
-    desc: 'Xác nhận thanh toán 1 chạm siêu nhanh qua app MoMo',
-    icon: Smartphone,
-  },
-  {
-    value: 'vnpay',
-    label: 'Cổng thanh toán VNPay-QR',
-    badge: 'Đa dạng thẻ',
-    badgeCls: 'bg-blue-50 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border-blue-200 dark:border-blue-800',
-    desc: 'Hỗ trợ thẻ ATM nội địa, Visa, MasterCard, JCB và ứng dụng ngân hàng',
-    icon: CreditCard,
-  },
 ]
 
 const POPULAR_COUPONS = [
@@ -255,8 +239,8 @@ export default function Checkout() {
 
   const totalQty = items.reduce((s, x) => s + x.qty, 0)
   const discountAmount = couponData?.discountAmount || 0
-  // Quy tắc chuẩn: 1 điểm = 100 VND khi áp dụng trừ tiền thanh toán
-  const pointsDiscount = usePoints && user?.points ? Math.min(user.points * 100, total - discountAmount) : 0
+  // Quy tắc chuẩn: 1 điểm = 1,000 VND khi áp dụng trừ tiền thanh toán (50 điểm = 50,000 VND)
+  const pointsDiscount = usePoints && user?.points ? Math.min(user.points * 1000, total - discountAmount) : 0
   const finalTotal = Math.max(0, total - discountAmount - pointsDiscount)
   // Quy tắc tích điểm: 10.000 VND = 1 điểm (cộng khi đơn hàng hoàn thành: đã thanh toán & đã giao hàng)
   const expectedPointsEarned = Math.floor(finalTotal / 10000)
@@ -754,7 +738,7 @@ export default function Checkout() {
                       checked={usePoints}
                       onChange={e => setUsePoints(e.target.checked)}
                     />
-                    Dùng {user.points} điểm tích lũy (1đ = 100đ)
+                    Dùng {user.points} điểm tích lũy (1đ = 1,000đ)
                   </label>
                   {usePoints && <span className="font-bold">-{formatPrice(pointsDiscount)}</span>}
                 </div>

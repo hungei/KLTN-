@@ -48,7 +48,7 @@ class Settings(BaseModel):
     smtp_port: int = int(os.getenv("SMTP_PORT", "587"))
     smtp_user: str | None = os.getenv("SMTP_USER")
     smtp_password: str | None = os.getenv("SMTP_PASSWORD")
-    store_name: str = os.getenv("STORE_NAME", "TechShop")
+    store_name: str = os.getenv("STORE_NAME", "AI Build")
 
     # SePay Payment Integration Configuration (Backend-only secrets)
     sepay_mode: str = os.getenv("SEPAY_MODE", "sandbox")
