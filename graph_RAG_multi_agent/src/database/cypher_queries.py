@@ -229,11 +229,13 @@ def search_components_catalog(
             )
         elif kw_clean == "ddr5":
             where_clauses.append(
-                "(toLower(n.name) CONTAINS 'ddr5' OR toLower(coalesce(n.tech_architecture, '')) CONTAINS 'ddr5')"
+                "(toLower(n.name) CONTAINS 'ddr5' OR toLower(coalesce(n.tech_architecture, '')) CONTAINS 'ddr5' OR "
+                "EXISTS { (n)-[:IS_RAM_TYPE|SUPPORTS_RAM_TYPE|REQUIRES_RAM_TYPE|USES_RAM_TYPE]->(:RAMType {name: 'DDR5'}) })"
             )
         elif kw_clean == "ddr4":
             where_clauses.append(
-                "(toLower(n.name) CONTAINS 'ddr4' OR toLower(coalesce(n.tech_architecture, '')) CONTAINS 'ddr4')"
+                "(toLower(n.name) CONTAINS 'ddr4' OR toLower(coalesce(n.tech_architecture, '')) CONTAINS 'ddr4' OR "
+                "EXISTS { (n)-[:IS_RAM_TYPE|SUPPORTS_RAM_TYPE|REQUIRES_RAM_TYPE|USES_RAM_TYPE]->(:RAMType {name: 'DDR4'}) })"
             )
         else:
             norm_kw = normalize_model_spacing(kw_clean)
@@ -245,10 +247,13 @@ def search_components_catalog(
             where_clauses.append(
                 "("
                 "toLower(replace(replace(n.name, '-', ' '), '_', ' ')) CONTAINS $clean_kw OR "
-                "all(x IN $tokens WHERE (size(x) <= 2 AND (' ' + toLower(replace(replace(replace(replace(n.name, '-', ' '), '_', ' '), '/', ' '), '.', ' ')) + ' ') CONTAINS (' ' + x + ' ')) OR (size(x) > 2 AND toLower(replace(replace(replace(n.name, '-', ' '), '_', ' '), '/', ' ')) CONTAINS x)) OR "
+                "all(x IN $tokens WHERE (size(x) <= 2 AND (' ' + toLower(replace(replace(replace(replace(n.name, '-', ' '), '_', ' '), '/', ' '), '.', ' ')) + ' ') CONTAINS (' ' + x + ' ')) OR (size(x) > 2 AND toLower(replace(replace(replace(replace(n.name, '-', ' '), '_', ' '), '/', ' '), '.', ' ')) CONTAINS x)) OR "
                 "toLower(coalesce(n.model, '')) CONTAINS toLower($kw) OR "
                 "toLower(coalesce(n.series, '')) CONTAINS toLower($kw) OR "
-                "toLower(coalesce(n.chipset, '')) CONTAINS toLower($kw)"
+                "toLower(coalesce(n.chipset, '')) CONTAINS toLower($kw) OR "
+                "EXISTS { (n)-[:MADE_BY|USES_CPU_BRAND]->(b:Brand) WHERE toLower(b.name) CONTAINS toLower($kw) } OR "
+                "EXISTS { (n)-[:USES_CHIPSET_FROM|HAS_GPU_CHIPSET]->(gm:GPUManufacturer) WHERE toLower(gm.name) CONTAINS toLower($kw) } OR "
+                "EXISTS { (n)-[:USES_INTERFACE]->(si:StorageInterface) WHERE toLower(si.name) CONTAINS toLower($kw) }"
                 ")"
             )
 
@@ -268,7 +273,10 @@ def search_components_catalog(
     query = f"""
     MATCH (n)
     {where_stmt}
-    RETURN labels(n)[0] AS category, n {{ .* }} AS component
+    OPTIONAL MATCH (n)-[:MADE_BY]->(b:Brand)
+    RETURN coalesce([l IN labels(n) WHERE l <> 'Product'][0], labels(n)[0]) AS category,
+           coalesce(b.name, n.brand) AS graph_brand,
+           n {{ .* }} AS component
     {order_stmt}
     LIMIT $limit
     """
@@ -277,6 +285,8 @@ def search_components_catalog(
     for r in records:
         comp = r["component"]
         comp["category"] = r["category"]
+        if r.get("graph_brand") and not comp.get("brand"):
+            comp["brand"] = r["graph_brand"]
         output.append(comp)
 
     # Nếu người dùng tìm kiếm đích danh một mã không có 'ti'/'super' (ví dụ: 'rtx 4060'),

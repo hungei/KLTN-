@@ -291,12 +291,28 @@ def sync_single_product_to_neo4j(prod_data: Dict[str, Any]) -> Dict[str, Any]:
     neo4j_db.execute_query(f"MATCH (n:{label} {{sku: $sku}}) SET n:Product", {"sku": sku})
 
     # 3. Tạo các Relationship tương thích cốt lõi
+    neo4j_db.execute_query(
+        f"MATCH (n:{label} {{sku: $sku}}) MERGE (c:Category {{name: $cat}}) MERGE (n)-[:BELONGS_TO_CATEGORY]->(c)",
+        {"sku": sku, "cat": label}
+    )
+
     brand = tech_attrs.get("brand")
     if brand:
         neo4j_db.execute_query(
             f"MATCH (n:{label} {{sku: $sku}}) MERGE (b:Brand {{name: $brand}}) MERGE (n)-[:MADE_BY]->(b)",
             {"sku": sku, "brand": brand}
         )
+
+    if label == "GPU":
+        low_n = name.lower()
+        mfg = "NVIDIA" if any(k in low_n for k in ["rtx", "gtx", "geforce", "nvidia"]) else (
+            "AMD" if any(k in low_n for k in ["rx ", "radeon", "amd"]) else ("Intel" if "arc" in low_n else None)
+        )
+        if mfg:
+            neo4j_db.execute_query(
+                "MATCH (g:GPU {sku: $sku}) MERGE (m:GPUManufacturer {name: $mfg}) MERGE (g)-[:USES_CHIPSET_FROM]->(m)",
+                {"sku": sku, "mfg": mfg}
+            )
 
     socket = tech_attrs.get("socket")
     if socket and label in ["CPU", "Mainboard"]:
