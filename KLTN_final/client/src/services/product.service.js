@@ -5,6 +5,11 @@ export async function getProducts(params = {}) {
   return data
 }
 
+export async function getFeaturedProducts(limit = 4) {
+  const { data } = await requestJson('get', '/products/featured', { params: { limit } })
+  return data
+}
+
 export async function getProduct(id) {
   const { data } = await requestJson('get', `/products/${id}`)
   return data

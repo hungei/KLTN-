@@ -1,3 +1,6 @@
+import math
+import re
+from collections import defaultdict
 from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -66,6 +69,125 @@ async def get_categories():
 @router.get("/technical-attributes")
 async def get_technical_attributes():
     return list_technical_attributes()
+
+
+def _is_valid_showcase_product(p: Any) -> bool:
+    name = str(getattr(p, "name", "") or "").strip()
+    if len(name) < 4:
+        return False
+    low = name.lower()
+    if "test" in low or low in ("hung", "hungne", "demo", "abc") or re.fullmatch(r"\d+", name):
+        return False
+    price = float(getattr(p, "price", 0) or 0)
+    stock = int(getattr(p, "stock", 0) or 0)
+    return price >= 50_000 and stock > 0
+
+
+@router.get("/featured")
+async def get_featured_products(limit: int = 4):
+    """
+    Thuật toán xếp hạng Sản phẩm Nổi bật & Bán chạy (Weighted Popularity Score):
+    Score = 4.0 * ln(1 + sold_qty) + 1.5 * avg_rating * ln(1 + review_count)
+          + 0.15 * discount_pct + 1.2 * has_3d + 0.5 * (stock >= 5)
+    - Chỉ chọn sản phẩm còn hàng (stock > 0), có giá hợp lệ (>= 50,000đ), loại bỏ bản ghi test.
+    - Nhóm Phần cứng đảm bảo đa dạng danh mục linh kiện (CPU, GPU, Mainboard, RAM, Case...).
+    """
+    limit = max(1, min(limit, 12))
+
+    # 1. Tổng hợp lượt bán thực tế từ đơn hàng (loại đơn đã hủy)
+    sold_by_pid: dict[str, int] = defaultdict(int)
+    for order in store.list_orders():
+        status_low = str(getattr(order, "status", "") or "").lower()
+        if status_low in ("cancelled", "canceled", "rejected"):
+            continue
+        for item in (getattr(order, "items", None) or []):
+            pid = str(getattr(item, "product_id", "") or "")
+            qty = int(getattr(item, "quantity", 1) or 1)
+            if pid:
+                sold_by_pid[pid] += max(0, qty)
+
+    # 2. Tổng hợp điểm đánh giá trung bình và số lượt đánh giá từ reviews
+    rating_sum: dict[str, float] = defaultdict(float)
+    rating_cnt: dict[str, int] = defaultdict(int)
+    for rev in store.reviews.values():
+        pid = str(getattr(rev, "product_id", "") or "")
+        val = float(getattr(rev, "rating", 0) or 0)
+        if pid and val > 0:
+            rating_sum[pid] += val
+            rating_cnt[pid] += 1
+
+    # 3. Chấm điểm từng sản phẩm hợp lệ
+    scored_items = []
+    for p in store.products.values():
+        if not _is_valid_showcase_product(p):
+            continue
+        pid = str(p.id)
+        sold = sold_by_pid.get(pid, 0)
+        rcnt = rating_cnt.get(pid, 0)
+        avg_r = (rating_sum[pid] / rcnt) if rcnt > 0 else float(getattr(p, "rating", 0) or 0)
+
+        price = float(getattr(p, "price", 0) or 0)
+        orig_price = float(getattr(p, "original_price", 0) or 0)
+        disc_pct = float(getattr(p, "discount", 0) or 0)
+        if disc_pct <= 0 and orig_price > price > 0:
+            disc_pct = ((orig_price - price) / orig_price) * 100.0
+
+        tech = getattr(p, "technical_attributes", None) or {}
+        has_3d = 1.0 if (isinstance(tech, dict) and tech.get("model3d")) else 0.0
+        has_img = 1.0 if (getattr(p, "image_urls", None) or getattr(p, "image", None)) else 0.0
+        stock = int(getattr(p, "stock", 0) or 0)
+
+        score = (
+            4.0 * math.log1p(sold)
+            + 1.5 * avg_r * math.log1p(rcnt)
+            + 0.15 * min(disc_pct, 50.0)
+            + 1.2 * has_3d
+            + 0.8 * has_img
+            + (0.5 if stock >= 5 else 0.0)
+        )
+
+        ser = serialize_product(p)
+        ser["soldCount"] = sold
+        ser["reviewCount"] = rcnt
+        ser["avgRating"] = round(avg_r, 2)
+        ser["featuredScore"] = round(score, 3)
+        ser["discountPercent"] = round(disc_pct, 1)
+        scored_items.append((score, sold, avg_r, stock, ser))
+
+    scored_items.sort(key=lambda x: (x[0], x[1], x[2], x[3]), reverse=True)
+
+    laptops = [x[4] for x in scored_items if str(x[4].get("category", "")).lower() == "laptop"][:limit]
+
+    # Phần cứng nổi bật: ưu tiên đa dạng loại linh kiện (CPU, GPU, Mainboard, RAM...)
+    hw_pool = [x[4] for x in scored_items if str(x[4].get("category", "")).lower() in ("linhkien", "pc")]
+    components = []
+    seen_types = set()
+    for item in hw_pool:
+        ctype = str(item.get("componentType") or item.get("component_type") or "").lower()
+        if ctype and ctype not in seen_types:
+            components.append(item)
+            seen_types.add(ctype)
+            if len(components) >= limit:
+                break
+    if len(components) < limit:
+        picked_ids = {c.get("id") for c in components}
+        for item in hw_pool:
+            if item.get("id") not in picked_ids:
+                components.append(item)
+                if len(components) >= limit:
+                    break
+
+    # Ưu đãi trong tuần: ưu tiên giảm giá sâu nhất (còn hàng)
+    deals_pool = [x[4] for x in scored_items if (x[4].get("discountPercent") or 0) > 0]
+    deals_pool.sort(key=lambda d: (d.get("discountPercent", 0), d.get("featuredScore", 0)), reverse=True)
+    weekly_deals = deals_pool[:2]
+
+    return {
+        "laptops": laptops,
+        "components": components,
+        "weeklyDeals": weekly_deals,
+        "algorithm": "WeightedPopularityScore(sales=4.0*ln(1+sold), rating=1.5*avg*ln(1+reviews), discount=0.15*pct, 3d=1.2)",
+    }
 
 
 @router.get("")

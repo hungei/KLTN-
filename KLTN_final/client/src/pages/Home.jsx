@@ -5,7 +5,7 @@ import {
   Truck, Gift, RotateCcw,
   ShoppingCart, PhoneCall
 } from 'lucide-react'
-import { getProducts } from '../services/product.service.js'
+import { getProducts, getFeaturedProducts } from '../services/product.service.js'
 import ProductCard from '../components/ProductCard/ProductCard.jsx'
 import { SkeletonGrid } from '../components/Loading/SkeletonCard.jsx'
 import FeaturedDevices from '../components/TechShowcase/FeaturedDevices.jsx'
@@ -90,18 +90,30 @@ export default function Home() {
   const [allProducts, setAllProducts] = useState([])
   const [laptops, setLaptops] = useState([])
   const [components, setComponents] = useState([])
+  const [weeklyDealsData, setWeeklyDealsData] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const { add } = useCart()
   const { addToast } = useToast()
 
   useEffect(() => {
-    getProducts()
-      .then((res) => {
-        const items = Array.isArray(res) ? res : (res?.items || [])
+    Promise.allSettled([getFeaturedProducts(4), getProducts()])
+      .then(([featRes, allRes]) => {
+        const items = allRes.status === 'fulfilled'
+          ? (Array.isArray(allRes.value) ? allRes.value : (allRes.value?.items || []))
+          : []
         setAllProducts(items)
-        setLaptops(items.filter(p => p.category === 'laptop').slice(0, 4))
-        setComponents(items.filter(p => p.category === 'linhkien' || p.category === 'pc').slice(0, 4))
+
+        if (featRes.status === 'fulfilled' && featRes.value) {
+          setLaptops(featRes.value.laptops || [])
+          setComponents(featRes.value.components || [])
+          setWeeklyDealsData(featRes.value.weeklyDeals || [])
+        } else if (items.length > 0) {
+          setLaptops(items.filter(p => p.category === 'laptop' && (p.stock ?? 1) > 0).slice(0, 4))
+          setComponents(items.filter(p => (p.category === 'linhkien' || p.category === 'pc') && (p.stock ?? 1) > 0).slice(0, 4))
+        } else {
+          setLoadFailed(true)
+        }
       })
       .catch(() => {
         setLoadFailed(true)
@@ -110,10 +122,11 @@ export default function Home() {
   }, [])
 
   const weeklyDeals = useMemo(() => {
+    if (weeklyDealsData.length > 0) return weeklyDealsData
     return allProducts
       .filter(product => Number(product.discount) > 0 || Number(product.original_price) > Number(product.price))
       .slice(0, 2)
-  }, [allProducts])
+  }, [weeklyDealsData, allProducts])
 
   return (
     <div className="home-page">
