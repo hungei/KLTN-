@@ -249,9 +249,30 @@ def extract_user_build_preferences(user_query: str) -> Dict[str, Any]:
         brand_prefs["Case"] = "xigmatek"
 
     # 2. Nhận diện LINH KIỆN CỐ ĐỊNH (Fixed Components):
+    # 2.0 Khớp trực tiếp tên chính xác của linh kiện trong Neo4j (bao phủ cả 8 danh mục: CPU, GPU, Mainboard, RAM, Storage, PSU, Cooler, Case)
+    try:
+        exact_q = """
+        MATCH (n)
+        WHERE (n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:Storage OR n:PSU OR n:Cooler OR n:Case)
+          AND n.name IS NOT NULL AND size(n.name) >= 6
+          AND toLower($q) CONTAINS toLower(n.name)
+        RETURN labels(n) AS lbls, n.name AS name
+        ORDER BY size(n.name) DESC
+        LIMIT 5
+        """
+        exact_recs = neo4j_db.execute_query(exact_q, {"q": user_query})
+        valid_8 = {"CPU", "GPU", "Mainboard", "RAM", "Storage", "PSU", "Cooler", "Case"}
+        for rec in (exact_recs or []):
+            lbls = rec.get("lbls") or []
+            matched_cat = next((l for l in lbls if l in valid_8), None)
+            if matched_cat and matched_cat not in fixed_comps:
+                fixed_comps[matched_cat] = rec["name"]
+    except Exception:
+        pass
+
     # 2.1 CPU cố định:
     cpu_tokens = re.findall(r"\b(i[3579][\s-]?\d{4,5}[a-z]*|ryzen[\s-]?[3579][\s-]?\d{4}[a-z]*|r[3579][\s-]?\d{4}[a-z]*)\b", q_low)
-    if cpu_tokens:
+    if cpu_tokens and "CPU" not in fixed_comps:
         tok = cpu_tokens[0].replace(" ", "").replace("-", "")
         cypher = """
         MATCH (c:CPU)
@@ -269,7 +290,7 @@ def extract_user_build_preferences(user_query: str) -> Dict[str, Any]:
 
     # 2.2 GPU cố định:
     gpu_tokens = re.findall(r"\b(rtx[\s-]?\d{4}(?:\s*ti(?:\s*super)?)?|gtx[\s-]?\d{4}(?:\s*ti)?|rx[\s-]?[67]\d{3}(?:\s*xt)?|arc[\s-]?a\d{3})\b", q_low)
-    if gpu_tokens:
+    if gpu_tokens and "GPU" not in fixed_comps:
         g_tok = gpu_tokens[0].replace(" ", "").replace("-", "")
         vendor_req = brand_prefs.get("GPU_vendor", "")
         cypher = """
@@ -289,7 +310,7 @@ def extract_user_build_preferences(user_query: str) -> Dict[str, Any]:
 
     # 2.3 Mainboard cố định:
     main_tokens = re.findall(r"\b(b760[a-z]*|b650[a-z]*|h610[a-z]*|z790[a-z]*|a520[a-z]*|x670[a-z]*|b550[a-z]*|mortar|tomahawk)\b", q_low)
-    if main_tokens:
+    if main_tokens and "Mainboard" not in fixed_comps:
         m_tok = main_tokens[0].replace(" ", "").replace("-", "")
         m_vendor = brand_prefs.get("Mainboard", "")
         cypher = """
@@ -431,7 +452,7 @@ def _build_archetype_candidate(
             or any(k in user_q_lower for k in ["render", "blender", "3d", "cinema4d", "vray", "maya"])
             or any(k in str(constraints).lower() for k in ["blender", "render 3d", "3d render"])
         )
-        require_nvidia_gpu = (workload_type == "ai_ml") or is_3d_render_task
+        require_nvidia_gpu = (workload_type == "ai_ml") or is_3d_render_task or (brand_prefs.get("GPU") == "nvidia")
         if is_3d_render_task and target_budget >= 28_000_000:
             vram_min = max(vram_min, 12)
         effective_gpu_budget = max(gpu_budget, 3_500_000) if (target_budget < 15_000_000 and "office" not in workload_type and require_gpu) else gpu_budget
@@ -495,7 +516,18 @@ def _build_archetype_candidate(
                     if matched_maker:
                         gpus = matched_maker
                 if target_ven:
-                    matched_ven = [g for g in gpus if target_ven in (g.get("name") or "").lower()]
+                    if target_ven == "nvidia":
+                        matched_ven = [
+                            g for g in gpus
+                            if any(k in (g.get("name") or "").lower() for k in ("nvidia", "geforce", "rtx", "gtx"))
+                        ]
+                    elif target_ven == "amd":
+                        matched_ven = [
+                            g for g in gpus
+                            if any(k in (g.get("name") or "").lower() for k in ("amd", "radeon", "rx "))
+                        ]
+                    else:
+                        matched_ven = [g for g in gpus if target_ven in (g.get("name") or "").lower()]
                     if matched_ven:
                         gpus = matched_ven
                 gpu_name = gpus[0]["name"]
@@ -1678,6 +1710,7 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
     u_query = state.get("user_query", "")
     u_prefs = extract_user_build_preferences(u_query)
     brand_prefs = u_prefs.get("brand_preferences", {})
+    user_fixed_comps = u_prefs.get("fixed_components", {})
 
     for build_key, cand in proposals.items():
         criticals = issue_report.get(build_key, {}).get("critical", [])
@@ -1992,7 +2025,7 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                     build["PSU"] = selected_psu
 
             # 2. Khắc phục lỗi VRAM thiếu hụt hoặc tràn VRAM ở 2K Ultrawide / 4K hoặc 3D Render
-            elif "[VRAM]" in issue or "Tràn bộ nhớ VRAM" in issue or "[3D GPU VRAM]" in issue:
+            elif ("[VRAM]" in issue or "Tràn bộ nhớ VRAM" in issue or "[3D GPU VRAM]" in issue) and "GPU" not in user_fixed_comps:
                 user_q_l = (state.get("user_query") or "").lower()
                 req_nvidia = (
                     "[3D GPU VRAM]" in issue
@@ -2148,7 +2181,7 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                     cheap_m = get_compatible_mainboards(cpu_name, max_price=None, sort_by="price_asc", limit=1)
                     if cheap_m and _get_comp_price(cheap_m[0]["name"]) < _get_comp_price(main_name):
                         build["Mainboard"] = cheap_m[0]["name"]
-                if _calculate_total_price(build) > budget_ceiling and build.get("GPU"):
+                if _calculate_total_price(build) > budget_ceiling and build.get("GPU") and "GPU" not in user_fixed_comps:
                     overage = _calculate_total_price(build) - budget_ceiling
                     curr_gpu_price = _get_comp_price(build["GPU"])
                     safer_gpus = get_gpu_candidates_for_workload(
@@ -2227,9 +2260,9 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                             remaining_budget -= price_diff
                             break
 
-            # 3. Nâng cấp GPU lên phân khúc cao hơn từ CSDL Neo4j (không nâng cấp cho emulator_multitab)
+            # 3. Nâng cấp GPU lên phân khúc cao hơn từ CSDL Neo4j (không nâng cấp cho emulator_multitab hoặc khi khách đã khóa cứng GPU)
             gpu_curr = build.get("GPU", "")
-            if gpu_curr and remaining_budget > 1_000_000 and workload_type != "emulator_multitab":
+            if gpu_curr and "GPU" not in user_fixed_comps and remaining_budget > 1_000_000 and workload_type != "emulator_multitab":
                 curr_gpu_p = _get_comp_price(gpu_curr)
                 better_gpus = get_gpu_candidates_for_workload(
                     workload_type,
@@ -2246,9 +2279,9 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                         remaining_budget -= (g_p - curr_gpu_p)
                         break
 
-            # 4. Nâng cấp Tản nhiệt tháp đôi 6 ống đồng lớn nếu còn dư
+            # 4. Nâng cấp Tản nhiệt tháp đôi 6 ống đồng lớn nếu còn dư (không ghi đè nếu khách đã khóa cứng Cooler)
             cooler_curr = build.get("Cooler", "")
-            if cooler_curr and remaining_budget > 300_000:
+            if cooler_curr and "Cooler" not in user_fixed_comps and remaining_budget > 300_000:
                 twin_coolers = [
                     "Tản Nhiệt Khí CPU Cooler Master Hyper 620S ARGB",
                     "Tản Nhiệt Khí CPU Deepcool AK620 Digital",
@@ -2391,24 +2424,21 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
                 {
                     "role": "system",
                     "content": (
-                        "Bạn là chuyên gia tư vấn phần cứng PC cao cấp và am hiểu sâu sắc về kiến trúc máy tính. "
-                        "Nhiệm vụ của bạn là giải thích vì sao cấu hình 8 món được đề xuất là phương án tối ưu nhất cho người dùng.\n"
+                        "Bạn là nhân viên tư vấn PC của TechShop. Hãy tóm tắt bộ PC này NGẮN GỌN HẾT SỨC CÓ THỂ cho người mua phổ thông.\n"
                         "QUY TẮC BẮT BUỘC:\n"
-                        "- Nếu người dùng có yêu cầu linh kiện cố định hoặc thương hiệu cụ thể, hãy xác nhận ngay ở đầu đoạn rằng cấu hình đã tích hợp chính xác theo đúng linh kiện và thương hiệu người dùng mong muốn.\n"
-                        "- Nêu bật giá trị thực tế: Phân tích vì sao sự kết hợp của 8 linh kiện này đem lại hiệu năng/giá thành (P/P) vượt trội, độ bền cao và đáp ứng trơn tru tác vụ của khách hàng.\n"
-                        "- Giải thích sự đánh đổi hợp lý (Trade-off): Nếu có linh kiện chọn ở mức cơ bản để tiết kiệm tiền (như Mainboard phổ thông, Nguồn Bronze), hãy giải thích rõ tại sao việc này giúp dồn tiền cho CPU/GPU/RAM là hoàn toàn thông minh và an toàn.\n"
-                        "- TUYỆT ĐỐI KHÔNG tự mâu thuẫn, không tự chê cấu hình do chính hệ thống chọn (ví dụ: không chê tản nhiệt là thừa/lãng phí, không bảo linh kiện chưa đủ khi nó đã đáp ứng chuẩn).\n"
-                        "- TUYỆT ĐỐI KHÔNG viết lại bảng giá, không tạo bảng Markdown (|...|), không tính nhẩm lại tiền.\n"
-                        "- Trình bày mạch lạc dưới dạng 1-2 đoạn văn chuyên nghiệp, súc tích."
+                        "- CHỈ viết đúng 2–3 gạch đầu dòng siêu ngắn (mỗi ý 1 câu ngắn, tổng cộng DƯỚI 60 TỪ).\n"
+                        "- KHÔNG dùng icon/emoji, KHÔNG dùng thuật ngữ kỹ thuật khó hiểu, KHÔNG viết lại tên bảng hay cộng lại tiền.\n"
+                        "- Ý 1: Xác nhận đúng linh kiện/hãng khách yêu cầu (nếu có) và máy chơi/làm mượt tác vụ gì.\n"
+                        "- Ý 2: Xác nhận đã tương thích 100%, nguồn đủ tải an toàn và dễ nâng cấp sau này."
                     ),
                 },
                 {
                     "role": "user",
                     "content": (
-                        f"Tác vụ người dùng: {workload_label} (Ngân sách trần: {budget_ceiling:,} VND)\n"
-                        f"Yêu cầu riêng của khách hàng:\n{req_str}\n\n"
-                        f"Cấu hình 8 món tối ưu đã chọn:\n{config_text}\n\n"
-                        "Hãy viết đoạn nhận xét kỹ thuật chuyên sâu làm nổi bật tính tối ưu và việc đáp ứng hoàn hảo yêu cầu của khách hàng."
+                        f"Nhu cầu: {workload_label} (Ngân sách: {budget_ceiling:,} VND)\n"
+                        f"Yêu cầu riêng: {req_str}\n"
+                        f"Cấu hình:\n{config_text}\n\n"
+                        "Viết đúng 2–3 gạch đầu dòng cực ngắn (dưới 60 từ), không icon."
                     ),
                 },
             ]
@@ -2477,146 +2507,49 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
         savings_text = f"*(Cần cân nhắc: vượt ngân sách {-savings:,} VND)*"
 
     archetype_labels = {
-        "balanced": "Cân Bằng Toàn Diện (Balanced)",
-        "value": "Tối Ưu Chi Phí (Value-Focused)",
-        "performance": "Hiệu Năng Tối Đa (Performance-Focused)",
-        "upgrade": "Định Hướng Nâng Cấp (Upgrade-Oriented)",
+        "balanced": "Cân bằng hiệu năng & chi phí",
+        "value": "Tối ưu chi phí",
+        "performance": "Ưu tiên hiệu năng cao",
+        "upgrade": "Dễ nâng cấp về sau",
     }
 
     output_parts = [
-        f"Dạ chào bạn, dựa trên mức ngân sách và yêu cầu tác vụ của bạn, chuyên gia hệ thống đã tính toán và xây dựng phương án cấu hình PC tối ưu nhất có sẵn tại cửa hàng:\n",
-        f"# 🖥️ TƯ VẤN CẤU HÌNH PC — {workload_label.upper()}",
-        f"",
+        f"Dạ đây là cấu hình **{workload_label}** phù hợp ngân sách (tổng **{winner_price:,} VND**):\n",
     ]
 
     owned_comps = state.get("owned_components") or []
     if owned_comps:
         output_parts.extend([
-            f"> 💡 **Tối ưu theo linh kiện có sẵn:** Cấu hình đã tự động khấu trừ {len(owned_cats)} linh kiện bạn đã có sẵn ({', '.join(owned_comps)}: 0 VND) và chỉ tính tổng ngân sách cho các linh kiện còn thiếu cần mua thêm.",
-            f""
+            f"*Đã trừ {len(owned_cats)} linh kiện bạn có sẵn ({', '.join(owned_comps)}: 0 VND).*\n",
         ])
 
     if budget_ceiling > 0 and winner_price > budget_ceiling * 1.10:
         diff_val = winner_price - budget_ceiling
         output_parts.extend([
-            f"> ⚠️ **THÔNG BÁO VỀ TỔNG CHI PHÍ & TRẦN NGÂN SÁCH:**",
-            f"> - **Ngân sách mong muốn của bạn:** **{budget_ceiling:,} VND**",
-            f"> - **Chi phí tối thiểu cấu hình đạt chuẩn kỹ thuật trong kho:** **{winner_price:,} VND** *(Chênh lệch: +{diff_val:,} VND)*",
-            f"> ",
-            f"> 💡 *Lưu ý trung thực:* Với yêu cầu tác vụ **{workload_label}**, hệ thống chọn lọc các linh kiện chính hãng đạt chuẩn chất lượng có giá thấp nhất thực tế trong kho hàng TechShop. Hệ thống **tuyệt đối không bịa đặt linh kiện trôi nổi/nguồn noname kém chất lượng** để hạ giá giả tạo. Dưới đây là phương án tối ưu thấp nhất thực tế để bạn tham khảo hoặc cân nhắc nâng ngân sách!",
-            f"",
-            f"---",
-            f""
-        ])
-    else:
-        output_parts.extend([
-            f"---",
-            f""
+            f"*Lưu ý: Cấu hình thấp nhất đạt chuẩn cho {workload_label} hiện là **{winner_price:,} VND** (chênh +{diff_val:,} VND so với {budget_ceiling:,} VND).*\n",
         ])
 
     output_parts.extend([
-        f"## 🏆 CẤU HÌNH KHUYÊN DÙNG — {archetype_labels.get(winner_key, winner_key.title())}",
-        f"**Tổng chi phí ước tính:** **{winner_price:,} VND** {savings_text}",
-        f"",
         deterministic_table,
     ])
 
-    if llm_commentary:
-        output_parts.extend([
-            f"",
-            f"### 📝 NHẬN XÉT KỸ THUẬT & TỐI ƯU HÓA TÁC VỤ",
-            f"{llm_commentary}",
-            f"",
-        ])
-
-    clean_win_cpu = winner_comps.get("CPU")
-    win_cpu = get_component_by_name(clean_win_cpu) if clean_win_cpu else None
-    clean_win_gpu = winner_comps.get("GPU")
-    win_gpu = get_component_by_name(clean_win_gpu) if clean_win_gpu else None
     clean_win_psu = winner_comps.get("PSU")
     win_psu = get_component_by_name(clean_win_psu) if clean_win_psu else None
-    cpu_t = (win_cpu.get("base_tdp") or win_cpu.get("tdp_w") or 65) if win_cpu else 65
-    gpu_t = (win_gpu.get("power_consumption_w") or win_gpu.get("tdp_w") or 150) if win_gpu else 0
     psu_wat = (win_psu.get("wattage_w") or win_psu.get("wattage") or win_psu.get("power_w") or 600) if win_psu else 600
-    total_tdp = cpu_t + gpu_t
-    headroom_pct = int(((psu_wat - total_tdp) / psu_wat) * 100) if psu_wat > 0 else 25
-    p_base_val = total_tdp + 100
-    he_so_val = 1.40 if gpu_t >= 300 else (1.35 if gpu_t >= 200 else 1.25)
-    rec_w_val = (win_gpu.get("recommended_psu_w") or 0) if win_gpu else 0
-    p_chuan_val = int(max(rec_w_val, p_base_val * he_so_val, 750 if gpu_t >= 300 else 550))
 
-    output_parts += [
-        f"",
-        f"**Tình trạng tương thích:** {'✅ Tương thích hoàn toàn (Đã kiểm định Socket, RAM, Nguồn & Kích thước)' if winner.get('rule_check', {}).get('is_compatible') else '⚠️ Đã hiệu chỉnh an toàn'}",
-        f"",
-        f"---",
-        f"",
-        f"## ⚡ PHÂN TÍCH AN TOÀN ĐIỆN NĂNG & TRÁNH NGHẼN",
-        f"- **Công suất nguồn thực tế:** **{psu_wat}W** (P_Chuan chuẩn chống sốc điện tải đỉnh: `{p_chuan_val}W`, khuyến nghị chuẩn ATX 3.0 / PCIe 5.0).",
-        f"- **Mức Headroom an toàn:** **{headroom_pct}%** (Tổng tải CPU + GPU ước tính: `{total_tdp}W`, an toàn trước Transient Spikes).",
-        f"- **Khả năng đáp ứng tác vụ:** Hệ thống triệt tiêu hoàn toàn nghẽn cổ chai cho **{workload_label}**, cân đối xung nhịp đơn nhân/đa nhân và không lo tràn VRAM.",
-        f"- **Đánh giá chuyên sâu theo tác vụ:**",
-        f"  + **Vận hành & Ổn định:** Tối ưu hóa hiệu năng vi xử lý kết hợp SSD NVMe tốc độ cao, khởi động và phản hồi ứng dụng tức thì.",
-        f"  + **Nhiệt độ & Độ ồn:** Hệ thống vận hành ở ngưỡng nhiệt mát mẻ, tiết kiệm điện năng và êm ái 24/7.",
-        f"",
-        f"---",
-        f"",
-        f"## 📊 TẠI SAO CẤU HÌNH NÀY PHÙ HỢP NHẤT?",
-        f"",
-        f"- **Thành phần trọng tâm:** {primary}",
-        f"- **Nguyên tắc phân bổ:** {rationale}",
-        f"",
-    ]
-
-    # Phân tích lợi ích cận biên và ngân sách dôi dư
-    output_parts += [
-        f"---",
-        f"",
-        f"## 💰 PHÂN BỔ NGÂN SÁCH & LỢI ÍCH CẬN BIÊN",
-        f"",
-    ]
-    if savings > 1_000_000:
-        output_parts += [
-            f"### 💡 HIỆU QUẢ TẬN DỤNG NGÂN SÁCH & KHOẢN TIẾT KIỆM ({savings:,} VND):",
-            f"Cấu hình đã được tối ưu hóa đạt hiệu suất rất cao trong kho hàng TechShop mà vẫn tiết kiệm được **{savings:,} VND** cho bạn.",
-            f"Khoản tiết kiệm này đạt được nhờ việc lựa chọn các mã linh kiện chính hãng có tỷ số P/P (Hiệu năng / Giá thành) vượt trội, không hao phí tiền vào các linh kiện màu mè mà vẫn giữ trọn vẹn sức mạnh xử lý.",
-            f"",
-        ]
+    if llm_commentary:
+        output_parts.extend([
+            "",
+            f"{llm_commentary}",
+            "",
+        ])
     else:
-        output_parts += [
-            f"### 💡 HIỆU QUẢ SỬ DỤNG NGÂN SÁCH:",
-            f"Ngân sách được phân bổ tiệm cận 100% trần ngân sách cho phép ({budget_ceiling:,} VND) để tối đa hóa hiệu năng GPU, xung nhịp CPU và dung lượng RAM/SSD theo đúng yêu cầu tác vụ của bạn.",
-            f"",
-        ]
-
-    if pros_list:
-        output_parts += [
-            f"## ⚡ ĐIỂM MẠNH & ƯU ĐIỂM NỔI BẬT",
+        output_parts.extend([
             "",
-        ] + pros_list[:5] + [""]
-
-    if cons_list:
-        output_parts += [
-            f"## 📌 LƯU Ý KỸ THUẬT & ĐẶC TÍNH VẬN HÀNH (HARDWARE NOTES)",
-            f"*Dưới đây là các đặc tính kỹ thuật cần lưu ý để bạn nắm rõ khi vận hành cấu hình này:*",
+            f"- Tối ưu cho **{workload_label}**, các linh kiện tương thích 100%.",
+            f"- Nguồn **{psu_wat}W** dư tải an toàn, dễ nâng cấp RAM/SSD về sau.",
             "",
-        ] + cons_list[:5] + [""]
-
-    # Lời khuyên định hướng nâng cấp & tùy biến (Trình bày DUY NHẤT 1 cấu hình hoàn chỉnh tối ưu, tránh in 2 bảng gây xung đột và bối rối)
-    upgrade_lines = [
-        f"---",
-        f"",
-        f"## 💡 ĐỊNH HƯỚNG NÂNG CẤP VÀ TÙY BIẾN VỀ SAU",
-        f"- **Khả năng nâng cấp RAM:** Bo mạch chủ và nền tảng hỗ trợ mở rộng thêm dung lượng RAM khi khối lượng công việc tăng cao.",
-        f"- **Khả năng nâng cấp GPU & Nguồn:** Hệ thống nguồn (PSU) và luồng gió vỏ case đã được tính toán công suất an toàn, sẵn sàng cho các đợt nâng cấp card đồ họa mạnh mẽ hơn trong tương lai.",
-        f"- **Khả năng mở rộng lưu trữ:** Máy có sẵn các khe cắm M.2 PCIe NVMe và cổng SATA, dễ dàng gắn thêm ổ SSD/HDD chứa dữ liệu khi cần."
-    ]
-    if savings > 1_000_000:
-        upgrade_lines.append(
-            f"- **Tùy chọn tận dụng ngân sách dôi dư ({savings:,} VND):** Nếu bạn muốn đầu tư tối đa trong tầm giá {budget_ceiling:,} VND, khoản tiền tiết kiệm này có thể dùng để nâng cấp bo mạch chủ lên dòng cao hơn (nhiều cổng kết nối và khe M.2 hơn) hoặc nâng cấp dung lượng SSD lên 2TB!"
-        )
-    upgrade_lines.append("")
-    output_parts += upgrade_lines
+        ])
 
     # Lưu vết cấu hình chuẩn 8 món vào agent_memory để email quote và các lượt chat kế tiếp đọc được ngay lập tức
     try:

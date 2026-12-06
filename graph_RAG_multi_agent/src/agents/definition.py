@@ -67,27 +67,26 @@ def get_default_llm() -> Optional[Any]:
     fallback_llm = None
 
     if groq_api_key:
-        groq_model = (os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-20b").strip()
-        if "120b" in groq_model:
-            groq_model = "openai/gpt-oss-20b"
-        # Lưu ý LiteLLM/CrewAI: luôn cần tiền tố 'openai/' đầu tiên để báo provider OpenAI-compatible,
-        # LiteLLM sẽ tự cắt tiền tố 'openai/' đầu tiên và gửi nguyên model_id (VD: 'openai/gpt-oss-20b') lên Groq!
-        model_str = f"openai/{groq_model}"
-        fallback_model = (os.getenv("GROQ_FALLBACK_MODEL") or "qwen/qwen3.8-27b").strip()
-        fallback_str = f"openai/{fallback_model}" if not fallback_model.startswith("openai/qwen") else fallback_model
+        groq_model = (os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-120b").strip()
+        # Fallback chuẩn trên Groq (Llama 3.3 70B viết tiếng Việt tự nhiên, mạch lạc, ổn định khi model chính bị 429)
+        fallback_model = (os.getenv("GROQ_FALLBACK_MODEL") or "llama-3.3-70b-versatile").strip()
+        if fallback_model.startswith("openai/qwen"):
+            fallback_model = "llama-3.3-70b-versatile"
         try:
             primary_llm = LLM(
-                model=model_str,
+                model=groq_model,
+                provider="openai",
                 base_url="https://api.groq.com/openai/v1",
                 api_key=groq_api_key,
-                max_tokens=2500,
+                max_tokens=1400,
                 temperature=0.3
             )
             fallback_llm = LLM(
-                model=fallback_str,
+                model=fallback_model,
+                provider="openai",
                 base_url="https://api.groq.com/openai/v1",
                 api_key=groq_api_key,
-                max_tokens=2500,
+                max_tokens=1400,
                 temperature=0.3
             )
         except Exception as e:

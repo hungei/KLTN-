@@ -34,6 +34,7 @@ export function AuthProvider({ children }) {
   const register = async (payload) => {
     const res = await AuthService.register(payload)
     localStorage.setItem('token', res.token)
+    localStorage.removeItem('techshop_ai_build_3d')
     setUser(res.user)
     return res
   }
@@ -43,6 +44,7 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('techshop_chat_messages')
     localStorage.removeItem('techshop_chat_session_id')
     localStorage.removeItem('techshop_chat_open')
+    localStorage.removeItem('techshop_ai_build_3d')
     setUser(null)
     window.dispatchEvent(new CustomEvent('auth:logout'))
   }

@@ -335,7 +335,6 @@ export default function PCBuilder() {
         setGroupedProducts(updatedGrp)
         setSelected(rec)
         setActivePreset('custom_ai')
-        addToast('Đã đồng bộ chính xác 100% cấu hình từ Trợ lý AI!', 'success')
         return true
       }
     } catch (e) {
@@ -409,6 +408,7 @@ export default function PCBuilder() {
       '/models/real/asus_rog_geforce_rtx_4090_v2.0.glb',
       '/models/real/ssd_kit_-_samsung.glb',
       '/models/real/m1000_inspired_by_corsair_hx1000_free.glb',
+      '/models/real/corsair_h150i_elitie_cpu_liquid_cooler.glb',
     ])
   }, [location.search])
 
@@ -445,6 +445,7 @@ export default function PCBuilder() {
   }, [selectedMap, selectedProducts])
 
   const totalPrice = useMemo(() => {
+    if (selectedProducts.length === 0) return 0
     const rawAi = typeof window !== 'undefined' ? localStorage.getItem('techshop_ai_build_3d') : null
     let aiTotal = 0
     if (rawAi) {
@@ -457,7 +458,7 @@ export default function PCBuilder() {
     if (activePreset === 'custom_ai' && aiTotal > 0) {
       return aiTotal
     }
-    return calculatedTotal > 0 ? calculatedTotal : aiTotal
+    return calculatedTotal
   }, [selectedProducts, activePreset])
 
   const { score: benchmarkScore, games: gameFpsList } = useMemo(
@@ -486,7 +487,11 @@ export default function PCBuilder() {
 
   const handleReset = () => {
     setSelected({})
+    setActivePreset('custom')
     setReport(null)
+    try {
+      localStorage.removeItem('techshop_ai_build_3d')
+    } catch {}
   }
 
   const addEntireBuild = () => {
@@ -494,7 +499,14 @@ export default function PCBuilder() {
       addToast('Chưa chọn linh kiện nào để thêm vào giỏ', 'warning')
       return
     }
-    selectedProducts.forEach(p => add(p, p.quantity || 1))
+    selectedProducts.forEach(p => {
+      const qty = Math.max(1, Number(p.quantity || 1))
+      const rawPrice = parsePriceNumber(p.price)
+      const unitPrice = qty > 1
+        ? (parsePriceNumber(p.unitPrice) || Math.round(rawPrice / qty))
+        : rawPrice
+      add({ ...p, price: unitPrice }, qty)
+    })
     addToast(`Đã thêm toàn bộ ${selectedProducts.length} linh kiện vào giỏ hàng!`, 'success')
   }
 
@@ -624,7 +636,6 @@ export default function PCBuilder() {
           <div className="flex flex-wrap items-center gap-2">
             {/* 1. Price Badge (Green) */}
             <div className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 text-xs font-mono font-black text-emerald-600 dark:text-emerald-400">
-              <span>₫</span>
               <span>{formatPrice(totalPrice)}</span>
             </div>
 

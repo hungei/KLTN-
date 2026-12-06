@@ -143,16 +143,58 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     from src.services.semantic_router import route_and_rewrite_with_llm
 
     build_ctx = agent_memory.get_build_context(session_id)
+    comp_winner = comp_ctx.get("recommended_winner")
+    losing_comps = [c for c in (active_candidates or []) if comp_winner and c != comp_winner]
+    conv_context_for_router = conv_context or ""
+    if comp_winner:
+        conv_context_for_router = (
+            f"{conv_context_for_router}\n"
+            f"[LINH KIỆN THẮNG CUỘC ĐƯỢC AI KHUYÊN DÙNG Ở LƯỢT SO SÁNH TRƯỚC]: {comp_winner}\n"
+            f"(Nếu khách nói 'con tốt hơn', 'linh kiện tốt hơn', 'con đó', 'con này', 'linh kiện vừa gợi ý' -> BẮT BUỘC dùng duy nhất '{comp_winner}', TUYỆT ĐỐI KHÔNG nhắc lại {', '.join(losing_comps) if losing_comps else 'linh kiện còn lại'})."
+        ).strip()
+
     sem_res = route_and_rewrite_with_llm(
         query=query,
-        conversation_context=conv_context,
-        recent_components=active_candidates,
+        conversation_context=conv_context_for_router,
+        recent_components=[comp_winner] if comp_winner else active_candidates,
         build_context=build_ctx,
     )
     if sem_res:
         sem_intent = sem_res["intent"]
         rewritten_q = sem_res["rewritten_query"]
         extracted = dict(sem_res.get("extracted_entities") or {})
+
+        # Chốt chặn an toàn: nếu rule-based đã nhận diện rõ câu hỏi kiểm tra tương thích (VD: AIO 360mm + M100A, GPU + nguồn W),
+        # không cho LLM nhầm sang liệt kê danh mục sản phẩm (component_inquiry).
+        if rule_intent == "basic_compatibility" and sem_intent == "component_inquiry":
+            sem_intent = "basic_compatibility"
+
+        # Chốt chặn cứng (Deterministic Winner Lock): Khi khách yêu cầu build PC theo "con tốt hơn / linh kiện vừa gợi ý",
+        # đảm bảo rewritten_q CHỈ chứa linh kiện thắng cuộc (comp_winner), tuyệt đối không dính linh kiện thua cuộc!
+        if sem_intent == "deep_consultation" and comp_winner:
+            ref_pronouns = [
+                "tốt hơn", "ngon hơn", "mạnh hơn", "đáng mua hơn", "tốt nhất",
+                "thắng", "vừa gợi ý", "vừa khuyên", "vừa chọn", "đã chọn", "được gợi ý",
+                "con đó", "con này", "cái đó", "cái này", "card đó", "card này",
+                "chip đó", "chip này", "linh kiện đó", "linh kiện này", "theo nó", "dùng nó",
+            ]
+            user_explicitly_named_loser = any(
+                lc.lower() in q_lower or any(tok in q_lower for tok in re.findall(r"\b(?:rtx|gtx|rx|i[3579]|ryzen|b\d{3}|z\d{3})[\s-]?\d{3,4}[a-z]*\b", lc.lower()))
+                for lc in losing_comps
+            )
+            if any(rp in q_lower for rp in ref_pronouns) and not user_explicitly_named_loser:
+                cleaned_rw = rewritten_q
+                for lc in losing_comps:
+                    if lc and lc.lower() in cleaned_rw.lower():
+                        cleaned_rw = re.sub(re.escape(lc), comp_winner, cleaned_rw, flags=re.IGNORECASE)
+                    # Xóa luôn mã ngắn của con thua cuộc nếu LLM viết tắt (vd "RTX 3050" thay vì tên đầy đủ)
+                    for short_m in re.findall(r"\b(?:rtx|gtx|rx|i[3579]|ryzen\s*[3579])[\s-]?\d{3,4}[a-z]*\b", lc, flags=re.IGNORECASE):
+                        if short_m.lower() not in comp_winner.lower():
+                            cleaned_rw = re.sub(re.escape(short_m), "", cleaned_rw, flags=re.IGNORECASE)
+                if comp_winner.lower() not in cleaned_rw.lower():
+                    cleaned_rw = f"{cleaned_rw.strip()} (sử dụng linh kiện: {comp_winner})"
+                rewritten_q = re.sub(r"\s{2,}", " ", cleaned_rw).strip()
+                extracted["components"] = [comp_winner]
 
         # Kế thừa linh kiện từ anchor / candidate pool nếu là câu hỏi so sánh thiếu < 2 ứng viên
         raw_comps = list(extracted.get("components") or [])
@@ -211,9 +253,19 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     ]
     if rule_intent == "deep_consultation" or any(kw in q_lower for kw in rebuild_repair_keywords):
         agent_memory.clear_pending_clarification(session_id)
+        fallback_q = query
+        if comp_winner:
+            ref_pronouns = [
+                "tốt hơn", "ngon hơn", "mạnh hơn", "đáng mua hơn", "tốt nhất",
+                "thắng", "vừa gợi ý", "vừa khuyên", "vừa chọn", "đã chọn", "được gợi ý",
+                "con đó", "con này", "cái đó", "cái này", "card đó", "card này",
+                "chip đó", "chip này", "linh kiện đó", "linh kiện này", "theo nó", "dùng nó",
+            ]
+            if any(rp in q_lower for rp in ref_pronouns) and comp_winner.lower() not in fallback_q.lower():
+                fallback_q = f"{fallback_q.strip()} (sử dụng linh kiện: {comp_winner})"
         agent_memory.flush_on_intent_shift(session_id, "deep_consultation")
-        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [DEEP_CONSULTATION] (Rule Fallback)")
-        return {"intent": "deep_consultation"}
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{fallback_q[:70]}' -> Nhóm: [DEEP_CONSULTATION] (Rule Fallback)")
+        return {"intent": "deep_consultation", "user_query": fallback_q}
 
     if rule_intent == "laptop_consultation":
         agent_memory.flush_on_intent_shift(session_id, rule_intent)
@@ -254,7 +306,6 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     ]
     if (comp_ctx.get("base_component") or len(active_candidates) >= 1) and any(kw in q_lower for kw in seq_compare_patterns):
         if not any(k in q_lower for k in ["bảo hành", "đổi trả", "trả góp", "lỗi", "hỏng", "sự cố", "không lên"]):
-            import re
             cleaned_q = re.sub(r"^(?:thế\s+)?(?:nếu\s+)?(?:còn\s+)?(?:so\s+)?(?:với|vs|con\s+[a-z0-9\s]+với)\s+", "", query, flags=re.IGNORECASE).strip()
             cleaned_q = re.sub(r"\s*(?:thì\s+sao|thế\s+nào|hơn|nhỉ|ạ|\?)\s*$", "", cleaned_q, flags=re.IGNORECASE).strip()
             extracted_c = [cleaned_q] if len(cleaned_q) >= 3 else []

@@ -198,38 +198,17 @@ def generate_smart_followups(intent: str, budget_vnd: int = 0, answer_text: str 
     if "bạn có thể hỏi tiếp" in answer_text.lower() or "gợi ý bước tiếp theo" in answer_text.lower():
         return ""
 
-    suggestions: List[str] = []
     if intent == "deep_consultation":
-        suggestions = [
-            "📧 **Gửi báo giá cấu hình này qua Email** *(VD: \"Gửi báo giá cấu hình này về email tenban@gmail.com\")*",
-            "🔧 **Tinh chỉnh linh kiện hoặc đổi ngân sách** *(VD: \"Nâng SSD lên 1TB\" hoặc \"Giảm xuống còn "
-            + (f"{max(8, int(budget_vnd / 1_000_000) - 3)} triệu" if budget_vnd >= 12_000_000 else "mức tiết kiệm hơn")
-            + "\")*",
-            "💳 **Tính trả góp 0% & chính sách bảo hành** *(VD: \"Cấu hình này trả góp 0% mỗi tháng bao nhiêu?\")*",
-        ]
+        return "\n*Bạn cần đổi linh kiện, tính trả góp 0% hoặc gửi báo giá qua email thì nhắn mình nhé.*"
     elif intent == "component_comparison":
-        suggestions = [
-            "🏆 **Build dàn PC quanh linh kiện thắng cuộc:** `Build PC 20 triệu dùng linh kiện tốt hơn ở trên`",
-        ]
+        return "\n*Bạn muốn build PC quanh linh kiện tốt hơn ở trên không ạ?*"
     elif intent == "component_inquiry":
-        suggestions = [
-            "⚖️ **So sánh trực tiếp với đối thủ cùng tầm giá** *(VD: \"So sánh con này với mẫu tương đương của AMD/Intel\")*",
-            "🖥️ **Build dàn PC quanh linh kiện này** *(VD: \"Tư vấn dàn PC 20 triệu dùng linh kiện này\")*",
-        ]
+        return "\n*Bạn muốn so sánh với mẫu khác hay build PC quanh linh kiện này không ạ?*"
     elif intent == "laptop_consultation":
-        suggestions = [
-            "⚖️ **So sánh chi tiết 2 mẫu laptop nổi bật nhất ở trên**",
-            "💳 **Hỏi về trả góp 0%, quà tặng & bảo hành 1 đổi 1 trong 30 ngày**",
-        ]
+        return "\n*Bạn muốn so sánh 2 mẫu nổi bật nhất hoặc hỏi về trả góp 0% không ạ?*"
     elif intent == "upgrade_consultation":
-        suggestions = [
-            "🔌 **Kiểm tra xem bộ nguồn (PSU) hiện tại có đủ tải sau khi nâng cấp không**",
-            "⚖️ **So sánh hiệu năng trước và sau nâng cấp**",
-        ]
-    else:
-        return ""
-
-    return "\n\n> 💡 **Gợi ý bước tiếp theo bạn có thể hỏi:**\n" + "\n".join(f"> - {s}" for s in suggestions)
+        return "\n*Bạn muốn kiểm tra nguồn hiện tại có đủ tải sau khi nâng cấp không ạ?*"
+    return ""
 
 
 # ---------------------------------------------------------------------------

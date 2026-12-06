@@ -503,7 +503,7 @@ def classify_user_intent(query: str) -> str:
     is_full_build = any(kw in query_lower for kw in [
         "build pc", "build dàn", "dàn pc", "dàn máy", "mua máy mới", "lắp nguyên dàn", "nguyên bộ", "full bộ",
         "bộ máy tính", "cả dàn", "nguyên cây", "build máy", "build máy tính", "ráp máy", "ráp pc", "ráp máy tính",
-        "lắp máy", "lắp pc", "lắp máy tính", "cấu hình máy", "cấu hình pc", "build case", "thùng máy", "bộ pc",
+        "lắp máy", "lắp pc", "lắp máy tính", "cấu hình máy", "cấu hình pc", "build case", "bộ case", "build giúp", "thùng máy", "bộ pc",
         "dàn pc gaming", "dàn máy gaming", "tư vấn máy", "tư vấn pc", "tư vấn dàn", "mua máy tính", "mua pc", "tư vấn cấu hình",
         "linh kiện còn lại", "món còn lại", "phần còn lại", "các món còn lại", "cả thùng máy", "thùng máy lẫn", "trọn bộ",
         "bộ máy", "cây máy", "thùng pc", "cây pc", "dàn máy tính", "máy chiến game", "máy chơi game", "máy làm việc", "máy lập trình"
@@ -531,7 +531,11 @@ def classify_user_intent(query: str) -> str:
         r"gắn\s+vừa",
         r"có\s+cần\s+(nâng\s+cấp|thay|dùng)\s+tản\s+nước",
         r"có\s+lên\s+hình\s+được\s+không",
-        r"không\s+có\s+card\s+rời\s+có\s+lên\s+hình"
+        r"không\s+có\s+card\s+rời\s+có\s+lên\s+hình",
+        r"(gắn|lắp)\s+(lên|vào|vô).*(được\s+không|vừa\s+không|ổn\s+không)",
+        r"(lắp|dùng|chạy|xài)\s+(?:bộ\s+)?(?:nguồn|nguốn|psu)\s*\d+\s*w",
+        r"(?:nguồn|nguốn|psu)\s*\d+\s*w.*(đủ|thiếu|ổn|chạy|gánh|cân)",
+        r"có\s+(đủ\s+công\s+suất|chạy\s+ổn|chạy\s+được|xuất\s+hình)"
     ]
     if any(re.search(pat, query_lower) for pat in compat_patterns) and not any(kw in query_lower for kw in ["tư vấn", "build pc", "cấu hình", "nâng cấp", "ngân sách", "triệu"]):
         return "basic_compatibility"

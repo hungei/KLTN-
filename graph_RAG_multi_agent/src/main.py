@@ -276,7 +276,20 @@ async def chat_with_multi_agent(payload: ChatRequest):
                     except Exception:
                         pass
         if not resolved_budget or resolved_budget <= 0:
-            resolved_budget = agent_memory.get_last_budget(active_session)
+            # Chỉ kế thừa ngân sách cũ nếu khách đang chỉnh sửa/tiếp nối cấu hình trước đó,
+            # KHÔNG kế thừa cho câu hỏi mới hoàn toàn (tránh làm hỏng luồng Clarification First như "Tư vấn build PC cho em với").
+            q_low_b = payload.user_question.lower()
+            is_build_followup = any(
+                kw in q_low_b
+                for kw in [
+                    "sửa lại", "sửa cấu hình", "chỉnh lại", "tối ưu lại", "đổi sang", "thay sang",
+                    "thay bằng", "cắt giảm", "giữ nguyên", "cấu hình trên", "bộ trên", "dàn trên",
+                    "nâng ổ", "nâng ram", "thay main", "đổi main", "thay card", "đổi card",
+                    "thay cpu", "đổi cpu", "fix lại", "build lại",
+                ]
+            )
+            if is_build_followup or agent_memory.get_pending_clarification(active_session):
+                resolved_budget = agent_memory.get_last_budget(active_session)
 
         if resolved_budget and resolved_budget > 0:
             agent_memory.set_last_budget(active_session, resolved_budget)

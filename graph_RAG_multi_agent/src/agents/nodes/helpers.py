@@ -1172,7 +1172,7 @@ def render_deterministic_markdown_table(
 
         # Linh kiện khách hàng đã có sẵn -> Ghi nhận 0 VND và gắn nhãn rõ ràng
         if cat in owned_set:
-            lines.append(f"| {stt} | {icon} **{cat}** | {clean_name} *(Linh kiện bạn đã có sẵn)* | 0 VND (Có sẵn) | 🟢 Khách có sẵn |")
+            lines.append(f"| {stt} | **{cat}** | {clean_name} *(Đã có sẵn)* | 0 VND | Có sẵn |")
             stt += 1
             continue
 
@@ -1184,7 +1184,7 @@ def render_deterministic_markdown_table(
         ):
             disp_name = "Đồ họa tích hợp (iGPU)"
             price = 0
-            lines.append(f"| {stt} | {icon} **{cat}** | {disp_name} | 0 VND | ✅ Tích hợp CPU |")
+            lines.append(f"| {stt} | **{cat}** | {disp_name} | 0 VND | Tích hợp CPU |")
             stt += 1
             continue
 
@@ -1215,15 +1215,15 @@ def render_deterministic_markdown_table(
             disp_name = official_name
 
         actual_total += price
-        lines.append(f"| {stt} | {icon} **{cat}** | {disp_name} | {price:,} VND | ✅ Chính hãng |")
+        lines.append(f"| {stt} | **{cat}** | {disp_name} | {price:,} VND | Chính hãng |")
         stt += 1
 
-    status_note = "✅ Đạt chuẩn ngân sách" if actual_total <= budget_vnd else f"⚠️ Vượt nhẹ {actual_total - budget_vnd:,} VND"
+    status_note = "Đạt ngân sách" if actual_total <= budget_vnd else f"Vượt {actual_total - budget_vnd:,} VND"
     if owned_set:
         remaining_count = max(0, 8 - len(owned_set))
-        lines.append(f"| 💰 | **TỔNG CỘNG CẦN MUA THÊM** | **{remaining_count} linh kiện còn thiếu** | **{actual_total:,} VND** | {status_note} |")
+        lines.append(f"| - | **TỔNG CỘNG CẦN MUA THÊM** | **{remaining_count} linh kiện còn thiếu** | **{actual_total:,} VND** | {status_note} |")
     else:
-        lines.append(f"| 💰 | **TỔNG CỘNG** | **8 linh kiện hoàn chỉnh (8 bộ phận)** | **{actual_total:,} VND** | {status_note} |")
+        lines.append(f"| - | **TỔNG CỘNG** | **8 linh kiện** | **{actual_total:,} VND** | {status_note} |")
 
     return RenderedTable("\n".join(lines), actual_total)
 
@@ -1251,7 +1251,7 @@ def _reconcile_markdown_prices(text: str, budget_vnd: Optional[int] = None) -> s
     5. Đảm bảo cấu trúc Markdown chuẩn cho thư viện marked.js hiển thị không bị vỡ.
     """
     # Nếu bảng đã được xuất từ render_deterministic_markdown_table -> BẢO TOÀN NGUYÊN VẸN 100%
-    if "| 💰 | **TỔNG CỘNG" in text or "TỔNG CỘNG CẦN MUA THÊM" in text:
+    if "**TỔNG CỘNG" in text or "TỔNG CỘNG CẦN MUA THÊM" in text:
         return text
 
     lines = text.split("\n")

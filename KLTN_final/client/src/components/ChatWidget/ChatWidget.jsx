@@ -40,15 +40,15 @@ function MessageBubble({ message, isLast, isLoading, isSpeaking, onToggleSpeak, 
       className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
     >
       {!isUser && (
-        <div className="h-7 w-7 flex-shrink-0 flex items-center justify-center rounded-full bg-brand mr-2 mt-auto">
+        <div className="h-7 w-7 flex-shrink-0 flex items-center justify-center rounded-full bg-brand mr-2 mt-0.5 shadow-xs">
           <Sparkles className="h-3.5 w-3.5 text-white" />
         </div>
       )}
       <div
-        className={`relative group/bubble max-w-[94%] rounded-2xl px-4 py-3 text-sm leading-relaxed break-words shadow-xs
+        className={`relative group/bubble ${isUser ? 'max-w-[84%]' : 'max-w-[90%]'} rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-relaxed break-words shadow-xs
           ${isUser
             ? 'bg-brand text-white rounded-br-sm'
-            : 'bg-slate-50 dark:bg-slate-800/95 text-slate-800 dark:text-slate-100 rounded-bl-sm border border-slate-200/80 dark:border-slate-700'
+            : 'bg-slate-50 dark:bg-slate-800/95 text-slate-800 dark:text-slate-100 rounded-tl-sm border border-slate-200/80 dark:border-slate-700'
           }`}
       >
         {message.image && (
@@ -127,7 +127,13 @@ export default function ChatWidget() {
 
   const [question, setQuestion] = useState('')
   const [selectedImage, setSelectedImage] = useState(null)
-  const [showCallout, setShowCallout] = useState(true)
+  const [showCallout, setShowCallout] = useState(() => {
+    try {
+      return sessionStorage.getItem('techshop_chat_callout_dismissed') !== 'true'
+    } catch {
+      return false
+    }
+  })
   const [isExpanded, setIsExpanded] = useState(false)
   const [isListening, setIsListening] = useState(false)
   const [speakingMsgId, setSpeakingMsgId] = useState(null)
@@ -137,6 +143,8 @@ export default function ChatWidget() {
   const [visualViewportTop, setVisualViewportTop] = useState(0)
 
   const bottomRef = useRef(null)
+  const lastMsgRef = useRef(null)
+  const prevMsgCountRef = useRef(0)
   const inputRef = useRef(null)
   const scrollRef = useRef(null)
   const recognitionRef = useRef(null)
@@ -201,9 +209,17 @@ export default function ChatWidget() {
     }
   }, [editingQuestion, setEditingQuestion])
 
-  /* ── Smooth auto-scroll on new message ── */
+  /* ── Smart auto-scroll: cuộn tới đầu câu trả lời mới của AI thay vì kéo tuột xuống đáy ── */
   useEffect(() => {
-    if (scrollRef.current) {
+    if (!scrollRef.current) return
+    const count = messages.length
+    const lastMsg = count > 0 ? messages[count - 1] : null
+    const isNewMessage = count !== prevMsgCountRef.current
+    prevMsgCountRef.current = count
+
+    if (isNewMessage && lastMsg?.role !== 'user' && lastMsgRef.current) {
+      lastMsgRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else if ((isNewMessage && lastMsg?.role === 'user') || (loading && lastMsg?.role === 'user')) {
       scrollRef.current.scrollTo({
         top: scrollRef.current.scrollHeight,
         behavior: 'smooth',
@@ -263,6 +279,25 @@ export default function ChatWidget() {
       document.body.style.overflow = prevOverflow
     }
   }, [open, isMobileViewport])
+
+  /* ── Tự ẩn lời nhắc nổi sau 6 giây & hỗ trợ phím Esc để đóng cửa sổ chat ── */
+  useEffect(() => {
+    if (!showCallout || open) return
+    const timer = setTimeout(() => {
+      setShowCallout(false)
+      try { sessionStorage.setItem('techshop_chat_callout_dismissed', 'true') } catch {}
+    }, 6000)
+    return () => clearTimeout(timer)
+  }, [showCallout, open])
+
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, setOpen])
 
   /* ── Listen to external trigger ── */
   useEffect(() => {
@@ -409,75 +444,72 @@ export default function ChatWidget() {
               isMobileViewport
                 ? 'w-full h-full'
                 : isExpanded
-                  ? 'w-[min(96vw,840px)]'
-                  : 'w-[min(94vw,480px)]'
+                  ? 'w-[min(94vw,780px)]'
+                  : 'w-[min(94vw,460px)]'
             } overflow-hidden rounded-2xl bg-white dark:bg-slate-900
-                       border border-surface-200 dark:border-slate-800 shadow-2xl flex flex-col transition-all duration-200`}
+                       border border-surface-200/90 dark:border-slate-700/80 shadow-[0_20px_60px_-15px_rgba(15,23,42,0.32)] flex flex-col transition-all duration-200`}
             style={
               isMobileViewport
                 ? { transformOrigin: 'bottom center' }
                 : {
-                    height: isExpanded ? 'min(calc(100dvh - 100px), 680px)' : 'min(calc(100dvh - 100px), 540px)',
-                    maxHeight: 'calc(100dvh - 100px)',
+                    height: isExpanded ? 'min(calc(100dvh - 40px), 760px)' : 'min(calc(100dvh - 40px), 640px)',
+                    maxHeight: 'calc(100dvh - 40px)',
                     transformOrigin: 'bottom right'
                   }
             }
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3.5 border-b border-surface-100 dark:border-slate-800 bg-surface-50/60 dark:bg-slate-900/60 backdrop-blur-sm">
-              <div className="flex items-center gap-2.5">
-                <div className="relative">
-                  <div className="h-9 w-9 flex items-center justify-center rounded-xl bg-brand shadow-brand-md">
-                    <Bot className="h-4.5 w-4.5 text-white" />
+            <div className="flex items-center justify-between px-4 py-3 border-b border-surface-100 dark:border-slate-800 bg-gradient-to-r from-surface-50 to-white dark:from-slate-900 dark:to-slate-900/95">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="relative flex-shrink-0">
+                  <div className="h-8 w-8 flex items-center justify-center rounded-xl bg-brand shadow-sm">
+                    <Bot className="h-4 w-4 text-white" />
                   </div>
-                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-positive-500 border-2 border-white" />
+                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900" />
                 </div>
-                <div>
-                  <p className="text-sm font-semibold text-ink">LAPTOPAI Assistant</p>
-                  <p className="text-[11px] text-ink-faint">AI tư vấn phần cứng · Đang trực tuyến</p>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-ink truncate">Trợ lý AI LaptopAI</p>
+                  <p className="text-[11px] text-ink-faint truncate">Tư vấn PC & linh kiện · Trực tuyến</p>
                 </div>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 flex-shrink-0">
                 <button
                   onClick={() => {
                     createNewSession()
                     setShowHistory(false)
                     addToast('Đã bắt đầu đoạn chat mới', 'info')
                   }}
-                  className="p-1.5 rounded-lg text-ink-faint hover:bg-surface-100 hover:text-brand transition-colors"
-                  title="Bắt đầu đoạn chat mới (+)"
+                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-ink-muted hover:bg-surface-100 dark:hover:bg-slate-800 hover:text-brand transition-colors"
+                  title="Tạo cuộc trò chuyện mới"
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Mới</span>
                 </button>
                 <button
                   onClick={() => setShowHistory(v => !v)}
                   className={`p-1.5 rounded-lg transition-colors ${
                     showHistory
                       ? 'bg-brand/10 text-brand ring-1 ring-brand/30'
-                      : 'text-ink-faint hover:bg-surface-100 hover:text-ink'
+                      : 'text-ink-faint hover:bg-surface-100 dark:hover:bg-slate-800 hover:text-ink'
                   }`}
-                  title={showHistory ? 'Trở lại cuộc trò chuyện' : 'Xem lịch sử các đoạn chat'}
+                  title={showHistory ? 'Trở lại cuộc trò chuyện' : 'Lịch sử chat'}
                 >
                   <History className="h-4 w-4" />
                 </button>
-                <button
-                  onClick={() => setIsExpanded(prev => !prev)}
-                  className="p-1.5 rounded-lg text-ink-faint hover:bg-surface-100 hover:text-ink transition-colors"
-                  title={isExpanded ? 'Thu nhỏ cửa sổ' : 'Phóng to cửa sổ rộng'}
-                >
-                  {isExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-                </button>
-                <button
-                  onClick={handleReset}
-                  className="p-1.5 rounded-lg text-ink-faint hover:bg-surface-100 hover:text-ink transition-colors"
-                  title="Làm mới nội dung"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                </button>
+                {!isMobileViewport && (
+                  <button
+                    onClick={() => setIsExpanded(prev => !prev)}
+                    className="p-1.5 rounded-lg text-ink-faint hover:bg-surface-100 dark:hover:bg-slate-800 hover:text-ink transition-colors"
+                    title={isExpanded ? 'Thu nhỏ cửa sổ' : 'Mở rộng cửa sổ'}
+                  >
+                    {isExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                  </button>
+                )}
+                <div className="w-px h-4 bg-surface-200 dark:bg-slate-700 mx-0.5" />
                 <button
                   onClick={() => setOpen(false)}
-                  className="p-1.5 rounded-lg text-ink-faint hover:bg-surface-100 hover:text-ink transition-colors"
-                  title="Đóng cửa sổ chat"
+                  className="p-1.5 rounded-lg text-ink-faint hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 transition-colors"
+                  title="Đóng (Esc)"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -576,20 +608,24 @@ export default function ChatWidget() {
                 ref={scrollRef}
                 className="flex-1 overflow-y-auto px-4 py-4 space-y-3 scroll-smooth"
               >
-                {messages.map((msg, i) => (
-                  <MessageBubble
-                    key={i}
-                    message={msg}
-                    isLast={i === messages.length - 1}
-                    isLoading={loading}
-                    isSpeaking={speakingMsgId === (msg.id || msg.text)}
-                    onToggleSpeak={handleToggleSpeak}
-                    onEdit={(txt) => {
-                      setQuestion(txt)
-                      inputRef.current?.focus()
-                    }}
-                  />
-                ))}
+                {messages.map((msg, i) => {
+                  const isLast = i === messages.length - 1
+                  return (
+                    <div key={i} ref={isLast ? lastMsgRef : null}>
+                      <MessageBubble
+                        message={msg}
+                        isLast={isLast}
+                        isLoading={loading}
+                        isSpeaking={speakingMsgId === (msg.id || msg.text)}
+                        onToggleSpeak={handleToggleSpeak}
+                        onEdit={(txt) => {
+                          setQuestion(txt)
+                          inputRef.current?.focus()
+                        }}
+                      />
+                    </div>
+                  )
+                })}
                 <div ref={bottomRef} />
               </div>
             )}
@@ -734,98 +770,62 @@ export default function ChatWidget() {
         )}
       </AnimatePresence>
 
-      {/* ── Callout Badge / Dòng nhắc nhở thu hút khách hàng ── */}
+      {/* ── Callout Badge gọn nhẹ (tự ẩn sau 6s & nhớ trong phiên) ── */}
       <AnimatePresence>
         {!open && showCallout && (
           <motion.div
-            initial={{ opacity: 0, y: 12, scale: 0.9 }}
+            initial={{ opacity: 0, y: 10, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.85 }}
-            transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-            onClick={() => setOpen(true)}
-            className="group/callout flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900
-                       border border-surface-200 dark:border-slate-700 shadow-xl hover:shadow-2xl hover:border-brand/50
-                       transition-all cursor-pointer max-w-[280px] select-none text-left"
+            exit={{ opacity: 0, y: 6, scale: 0.92 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => {
+              setOpen(true)
+              setShowCallout(false)
+              try { sessionStorage.setItem('techshop_chat_callout_dismissed', 'true') } catch {}
+            }}
+            className="flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-white dark:bg-slate-900
+                       border border-surface-200 dark:border-slate-700 shadow-lg hover:border-brand/50
+                       transition-all cursor-pointer max-w-[260px] select-none"
           >
-            <div className="relative flex-shrink-0 flex items-center justify-center">
-              <span className="absolute inline-flex h-3 w-3 rounded-full bg-emerald-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold text-brand uppercase tracking-wider flex items-center gap-1">
-                <Sparkles className="h-3 w-3 text-brand" /> Trợ lý TechShop AI
-              </p>
-              <p className="text-xs text-ink font-medium leading-tight mt-0.5">
-                Cần tư vấn PC, laptop hay phụ kiện? Chat ngay nhé! 👋
-              </p>
-            </div>
+            <span className="h-2 w-2 rounded-full bg-emerald-500 flex-shrink-0" />
+            <span className="text-xs text-ink font-medium truncate">
+              Cần tư vấn PC? Chat AI ngay!
+            </span>
             <button
               onClick={(e) => {
                 e.stopPropagation()
                 setShowCallout(false)
+                try { sessionStorage.setItem('techshop_chat_callout_dismissed', 'true') } catch {}
               }}
-              className="p-1 rounded-full text-ink-faint hover:text-ink hover:bg-surface-100 transition-colors flex-shrink-0"
+              className="p-0.5 rounded-full text-ink-faint hover:text-ink hover:bg-surface-100 transition-colors flex-shrink-0"
               title="Đóng lời nhắc"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3 w-3" />
             </button>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* ── Launcher Button (ẩn trên mobile khi đang mở chat để không chiếm chỗ bàn phím) ── */}
-      {!(open && isMobileViewport) && (
+      {/* ── Launcher Button (chỉ hiện khi cửa sổ chat đang đóng để không chiếm chỗ dưới đáy) ── */}
+      {!open && (
       <div className="relative group">
-        {/* Breathing pulse ring */}
-        {!open && (
-          <motion.div
-            animate={{ scale: [1, 1.3, 1.3], opacity: [0.45, 0, 0] }}
-            transition={{ duration: 2.2, repeat: Infinity, ease: 'easeOut' }}
-            className="absolute inset-0 rounded-full bg-brand"
-          />
-        )}
         <motion.button
           type="button"
           onClick={() => {
-            setOpen((v) => !v)
-            if (!open) setShowCallout(false)
+            setOpen(true)
+            setShowCallout(false)
+            try { sessionStorage.setItem('techshop_chat_callout_dismissed', 'true') } catch {}
           }}
-          animate={!open ? { scale: [1, 1.04, 1] } : { scale: 1 }}
-          transition={!open
-            ? { duration: 2.5, repeat: Infinity, ease: 'easeInOut' }
-            : { duration: 0.2 }
-          }
-          whileHover={{ scale: 1.08 }}
+          whileHover={{ scale: 1.06 }}
           whileTap={{ scale: 0.94 }}
-          className="relative z-10 flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full
-                     bg-gradient-to-tr from-brand-700 via-brand to-brand-500 text-white shadow-2xl shadow-brand/40
-                     transition-transform hover:shadow-brand/60"
-          title={open ? 'Đóng chat AI' : 'Tư vấn AI'}
-          aria-label={open ? 'Đóng chat AI' : 'Mở chat AI'}
-          aria-expanded={open}
-          aria-controls={open ? 'chat-widget-window' : undefined}
+          className="relative z-10 flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full
+                     bg-gradient-to-tr from-brand-700 via-brand to-brand-500 text-white shadow-xl shadow-brand/35
+                     transition-shadow hover:shadow-2xl hover:shadow-brand/50 cursor-pointer"
+          title="Mở trợ lý tư vấn AI"
+          aria-label="Mở chat AI"
+          aria-expanded={false}
         >
-          <AnimatePresence mode="wait">
-            {open ? (
-              <motion.span key="x"
-                initial={{ rotate: -90, opacity: 0 }}
-                animate={{ rotate: 0,   opacity: 1 }}
-                exit={{    rotate: 90,  opacity: 0 }}
-                transition={{ duration: 0.2 }}
-              >
-                <X className="h-6 w-6 sm:h-7 sm:w-7" />
-              </motion.span>
-            ) : (
-              <motion.span key="bot"
-                initial={{ rotate: 90, opacity: 0 }}
-                animate={{ rotate: 0,  opacity: 1 }}
-                exit={{    rotate: -90, opacity: 0 }}
-                transition={{ duration: 0.2 }}
-              >
-                <Bot className="h-7 w-7 sm:h-8 sm:w-8" />
-              </motion.span>
-            )}
-          </AnimatePresence>
+          <Bot className="h-6 w-6" />
         </motion.button>
       </div>
       )}

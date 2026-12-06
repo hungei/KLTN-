@@ -375,7 +375,12 @@ def parse_user_requirements(user_query: str, explicit_budget: Optional[int] = No
     is_emulator = any(a in detected_apps for a in ["nox"]) or any(k in q for k in ["giả lập", "gia lap", "nox", "ldplayer", "memu", "bluestacks", "cày tab", "máy ảo", "chạy tab", "tab nox", "tab ld", "tab giả lập"])
     is_ai = any(a in detected_apps for a in ["pytorch", "comfyui", "ollama"]) or any(k in q for k in ["machine learning", "deep learning", "llm", "học máy", "stable diffusion", "train model", "huấn luyện", "học sâu", "sdxl"]) or bool(re.search(r"\bai\b", q))
     is_autocad_2d = ("autocad" in q or "bản vẽ" in q) and any(w in q for w in ["2d", "văn phòng", "không chơi game", "tuyệt đối không chơi game", "không card"])
-    is_content = (any(a in detected_apps for a in ["premiere", "after_effects", "davinci", "blender", "autocad", "revit", "sketchup", "solidworks", "photoshop", "capcut", "illustrator", "lightroom"]) or any(k in q for k in ["edit video", "dựng video", "dung video", "dựng phim", "dung phim", "capcut", "premiere", "davinci", "after effects", "after effect", "render", "render 3d", "3d", "photoshop", "lightroom", "thiết kế", "thiet ke", "đồ họa", "do hoa", "kiến trúc", "autocad", "sketchup", "solidworks", "làm nhạc", "fl studio"])) and not is_autocad_2d
+    q_no_gpu_phrase = re.sub(
+        r"\b(?:card|cạc|nhân|chip|vga|gpu)\s+(?:đồ\s+họa|do\s+hoa)\b|\b(?:đồ\s+họa|do\s+hoa)\s+(?:tích\s+hợp|rời|nvidia|amd|intel)\b",
+        " ",
+        q,
+    )
+    is_content = (any(a in detected_apps for a in ["premiere", "after_effects", "davinci", "blender", "autocad", "revit", "sketchup", "solidworks", "photoshop", "capcut", "illustrator", "lightroom"]) or any(k in q_no_gpu_phrase for k in ["edit video", "dựng video", "dung video", "dựng phim", "dung phim", "capcut", "premiere", "davinci", "after effects", "after effect", "render", "render 3d", "3d", "photoshop", "lightroom", "thiết kế", "thiet ke", "đồ họa", "do hoa", "kiến trúc", "autocad", "sketchup", "solidworks", "làm nhạc", "fl studio"])) and not is_autocad_2d
     is_office = (any(a in detected_apps for a in ["office", "coding"]) or any(k in q for k in ["văn phòng", "van phong", "lập trình", "lap trinh", "học tập", "hoc tap", "code", "web dev", "kế toán", "ke toan", "excel", "word", "thu ngân", "bán hàng"]) or is_autocad_2d)
     is_gaming = any(a in detected_apps for a in ["cyberpunk", "cs2", "valorant", "gta_v", "lol", "black_myth_wukong"]) or any(k in q for k in ["game", "gaming", "chơi game", "choi game", "fps", "esport", "esports", "liên minh", "lien minh", "fo4", "fifa", "pubg"])
 
@@ -1209,7 +1214,12 @@ def analyze_workload(
     ])
 
     # - is_editing: edit, video, premiere, capcut, davinci, after effects, dựng phim...
-    is_editing = any(k in q_low for k in [
+    q_low_no_gpu_phrase = re.sub(
+        r"\b(?:card|cạc|nhân|chip|vga|gpu)\s+(?:đồ\s+họa|do\s+hoa)\b|\b(?:đồ\s+họa|do\s+hoa)\s+(?:tích\s+hợp|rời|nvidia|amd|intel)\b",
+        " ",
+        q_low,
+    )
+    is_editing = any(k in q_low_no_gpu_phrase for k in [
         "edit", "video", "premiere", "capcut", "davinci", "after effects", "after effect",
         "dựng phim", "dung phim", "dựng video", "dung video", "render", "render 3d", "blender",
         "cinema4d", "v-ray", "maya", "photoshop", "đồ họa", "do hoa"

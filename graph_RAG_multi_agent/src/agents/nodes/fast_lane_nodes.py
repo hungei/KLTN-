@@ -58,29 +58,15 @@ def node_troubleshoot_handler(state: PCBuildState) -> Dict[str, Any]:
     if llm:
         try:
             system_prompt = (
-                "Bạn là Kỹ sư Trưởng kiêm Chuyên gia Chẩn đoán & Sửa chữa Phần cứng PC Cấp cao (Senior PC Diagnostic Specialist) của PC Advisor.\n"
-                "Nhiệm vụ của bạn là suy luận kỹ thuật chuyên sâu (step-by-step reasoning), phân tích triệu chứng lỗi mà người dùng mô tả, "
-                "cô lập nguyên nhân cốt lõi và hướng dẫn xử lý sự cố một cách logic, chính xác, dễ hiểu và an toàn tuyệt đối.\n\n"
-                "VĂN PHONG VÀ THÁI ĐỘ:\n"
-                "- Giọng điệu ấm áp, ân cần, trấn an khách hàng ('Bạn bình tĩnh nhé, hiện tượng này khá phổ biến...').\n"
-                "- Tuyệt đối không dùng các từ ngữ giật gân, báo động gây hoảng sợ.\n\n"
-                "HÃY TRÌNH BÀY PHẢN HỒI THEO CẤU TRÚC MARKDOWN CHUYÊN NGHIỆP SAU:\n"
-                "Dạ bạn bình tĩnh nhé! Hiện tượng này khá thường gặp khi sử dụng hoặc sau khi vệ sinh, nâng cấp máy. Dưới đây là kết quả phân tích nguyên nhân và các bước cô lập xử lý từng bước:\n\n"
-                "### 🛠️ KẾT QUẢ CHẨN ĐOÁN SỰ CỐ & HƯỚNG DẪN XỬ LÝ KỸ THUẬT\n"
-                "**Hiện tượng ghi nhận:** [Tóm tắt hiện tượng: màn hình đen, quạt rú, sập nguồn, BSOD xanh màn hình, không nhận RAM/VGA...]\n"
-                "**Mức độ nghiêm trọng:** `Khẩn cấp / Cao / Trung bình / Thấp`\n\n"
-                "#### 🔍 1. Phân tích các nguyên nhân tiềm ẩn (Xếp theo xác suất từ cao xuống thấp):\n"
-                "- **Khả năng 1 (Cao nhất):** [Tên nguyên nhân & Cơ chế gây lỗi kỹ thuật]\n"
-                "- **Khả năng 2:** [Tên nguyên nhân & Giải thích]\n"
-                "- **Khả năng 3:** [Tên nguyên nhân & Giải thích]\n\n"
-                "#### 📋 2. Các bước cô lập & Khắc phục từng bước (Step-by-Step Isolation Checklist):\n"
-                "1. **Bước 1 (Kiểm tra nhanh không tháo máy):** [Thao tác đơn giản: dây cáp nguồn, công tắc I/O của PSU, cắm đúng cổng DisplayPort/HDMI trên Card rời thay vì Mainboard...]\n"
-                "2. **Bước 2 (Kiểm tra chân tiếp xúc & Slot cắm):** [Tháo và vệ sinh chân RAM bằng gôm/tẩy, cắm lại khe ưu tiên 2 và 4, cắm lại ngàm PCIe GPU, giắc nguồn 8-pin...]\n"
-                "3. **Bước 3 (Reset BIOS / Phần mềm & Driver):** [Thao tác Clear CMOS (tháo pin CR2032 5 phút hoặc chập jumper), vào Safe Mode gỡ driver bằng DDU...]\n"
-                "4. **Bước 4 (Cô lập linh kiện hỏng):** [Thử boot với 1 thanh RAM, tháo card rời thử iGPU, quan sát đèn Debug LED (CPU/DRAM/VGA/BOOT) hoặc tiếng còi Beep...]\n\n"
-                "#### ⚠️ 3. Cảnh báo an toàn điện & Khi nào cần hỗ trợ chuyên sâu:\n"
-                "- [Lưu ý luôn rút dây nguồn, xả điện dư bằng nút nguồn trước khi chạm tay vào linh kiện].\n"
-                "- [Nếu đã hoàn thành các bước trên mà máy vẫn không phản hồi, linh kiện có thể bị lỗi phần cứng cần thiết bị đo chuyên dụng. Bạn hãy mang máy qua showroom để kỹ thuật viên đo dòng miễn phí]."
+                "Bạn là kỹ thuật viên hỗ trợ phần cứng PC thân thiện của TechShop.\n"
+                "Nhiệm vụ: Chẩn đoán nguyên nhân và hướng dẫn người dùng phổ thông tự kiểm tra lỗi NGẮN GỌN, DỄ HIỂU, DỄ LÀM THEO.\n\n"
+                "QUY TẮC BẮT BUỘC:\n"
+                "- Mở đầu nhẹ nhàng 1 câu trấn an ('Dạ bạn bình tĩnh nhé, lỗi này khá phổ biến và mình kiểm tra nhanh theo các bước sau:').\n"
+                "- Tổng độ dài TỐI ĐA khoảng 150–180 từ, KHÔNG viết dài dòng hàn lâm, KHÔNG dùng chữ 'Triệu chứng ghi nhận'.\n"
+                "- Trình bày đúng 3 phần ngắn:\n"
+                "  1. **Nguyên nhân thường gặp** (2–3 gạch đầu dòng ngắn gọn, dễ hiểu).\n"
+                "  2. **Các bước tự kiểm tra nhanh** (3–4 bước đánh số, từ thao tác dễ nhất như kiểm tra dây cáp/nguồn/driver/DDU/vệ sinh quạt cho đến kiểm tra linh kiện).\n"
+                "  3. **Lưu ý nhỏ** (1 câu nhắc rút điện trước khi mở máy hoặc mang qua TechShop kiểm tra miễn phí nếu chưa hết lỗi)."
             )
 
             prompt_parts = []
@@ -299,11 +285,19 @@ def node_basic_compatibility_handler(state: PCBuildState) -> Dict[str, Any]:
             gpu_rec_psu = 0
             cpu_tdp = 65
             if target_gpu:
-                g_node = get_component_by_name(target_gpu)
+                lookup_gpu = _re_compat.sub(r"\s*\d+\s*gb\b", "", target_gpu, flags=_re_compat.IGNORECASE).strip()
+                g_node = get_component_by_name(lookup_gpu) or get_component_by_name(target_gpu)
                 if g_node:
-                    target_gpu = g_node.get("name", target_gpu)
-                    gpu_tdp = int(g_node.get("tdp_w") or 0)
-                    gpu_rec_psu = int(g_node.get("recommended_psu_w") or 0)
+                    cand_name = str(g_node.get("name") or "")
+                    req_low = lookup_gpu.lower()
+                    cand_low = cand_name.lower()
+                    # Đảm bảo khớp đúng hậu tố Ti / Super (tránh RTX 4060 Ti bị khớp nhầm RTX 4060 thường, hoặc RTX 4070 bị khớp nhầm 4070 SUPER)
+                    ti_match = (" ti" in req_low) == (" ti" in cand_low)
+                    super_match = ("super" in req_low) == ("super" in cand_low)
+                    if ti_match and super_match:
+                        target_gpu = cand_name
+                        gpu_tdp = int(g_node.get("tdp_w") or 0)
+                        gpu_rec_psu = int(g_node.get("recommended_psu_w") or 0)
                 if gpu_tdp == 0:
                     gl = target_gpu.lower()
                     if any(k in gl for k in ["4090", "5090"]): gpu_tdp, gpu_rec_psu = 450, 850
@@ -346,7 +340,7 @@ def node_basic_compatibility_handler(state: PCBuildState) -> Dict[str, Any]:
                         },
                         "execution_route": "langgraph_psu_compatibility"
                     }
-                elif psu_w >= int(est_load * 1.08):
+                elif psu_w >= int(est_load * 1.08) and psu_w >= (safe_psu - 100):
                     return {
                         "compatibility_result": {
                             "is_compatible": True,
@@ -816,101 +810,58 @@ def format_catalog_markdown(
         filter_tags.append(f"Ngân sách tối đa: **{budget:,} VND**")
     filter_str = f" ({' | '.join(filter_tags)})" if filter_tags else ""
 
+    total_found = len(comps)
+    display_comps = comps[:6]
+
     if keyword and not is_listing:
         output = (
-            f"Dạ chào bạn, dưới đây là danh sách các sản phẩm **{keyword.upper()}** phù hợp với yêu cầu của bạn hiện có tại TechShop ({len(comps)} sản phẩm tìm thấy):\n\n"
-            f"### 📦 DANH SÁCH SẢN PHẨM KHỚP YÊU CẦU\n\n"
+            f"Dạ chào bạn, TechShop hiện có **{total_found}** mẫu **{keyword.upper()}** phù hợp. "
+            f"Dưới đây là **{len(display_comps)} mẫu nổi bật nhất**:\n\n"
         )
     else:
         output = (
-            f"Dạ chào bạn, dưới đây là danh sách các sản phẩm **{category.upper()}** hiện có tại TechShop{filter_str}:\n\n"
-            f"### 📦 DANH SÁCH SẢN PHẨM ({len(comps)} sản phẩm tìm thấy)\n\n"
+            f"Dạ chào bạn, TechShop hiện có **{total_found}** sản phẩm **{category.upper()}**{filter_str}. "
+            f"Dưới đây là **{len(display_comps)} mẫu tiêu biểu**:\n\n"
         )
 
-    if len(comps) > 15:
-        # Khi số lượng linh kiện lớn (như toàn bộ CPU, Storage, Cooler), hiển thị dạng Bảng Markdown để bao quát toàn bộ
-        output += "| STT | Tên linh kiện | Thông số cốt lõi | Giá bán tham chiếu | Điểm chuyên gia |\n"
-        output += "| :---: | :--- | :--- | :---: | :---: |\n"
-        for idx, c in enumerate(comps, 1):
-            name = c.get("name", "Linh kiện")
-            price = f"{c.get('price_vnd', 0):,} VND" if c.get("price_vnd") else "Liên hệ"
-            score = f"`{c.get('expert_score')}/10`" if c.get("expert_score") else "N/A"
+    output += "| STT | Tên sản phẩm | Thông số chính | Giá bán |\n"
+    output += "| :---: | :--- | :--- | :---: |\n"
+    for idx, c in enumerate(display_comps, 1):
+        name = c.get("name", "Linh kiện")
+        price = f"{c.get('price_vnd', 0):,} VND" if c.get("price_vnd") else "Liên hệ"
 
-            spec_parts = []
-            if c.get("cores"):
-                spec_parts.append(f"{c['cores']}C/{c.get('threads', c['cores'])}T")
-            if c.get("boost_clock_mhz"):
-                spec_parts.append(f"{c['boost_clock_mhz']} MHz")
-            if c.get("socket"):
-                spec_parts.append(c["socket"])
-            if c.get("vram_gb"):
-                spec_parts.append(f"{c['vram_gb']}GB {c.get('vram_type', '')}".strip())
-            if c.get("capacity_gb"):
-                cap = f"{c['capacity_gb'] // 1000}TB" if c['capacity_gb'] >= 1000 else f"{c['capacity_gb']}GB"
-                spec_parts.append(cap)
-            if c.get("cooler_type"):
-                spec_parts.append("AIO" if "liquid" in str(c["cooler_type"]).lower() else "Khí")
-            if c.get("radiator_size_mm"):
-                spec_parts.append(f"Rad {c['radiator_size_mm']}mm")
-            if c.get("wattage_w"):
-                spec_parts.append(f"{c['wattage_w']}W")
-            if c.get("chipset"):
-                spec_parts.append(c["chipset"])
+        spec_parts = []
+        if c.get("cores"):
+            spec_parts.append(f"{c['cores']}C/{c.get('threads', c['cores'])}T")
+        if c.get("socket"):
+            spec_parts.append(c["socket"])
+        if c.get("vram_gb"):
+            spec_parts.append(f"{c['vram_gb']}GB {c.get('vram_type', '')}".strip())
+        if c.get("capacity_gb"):
+            cap = f"{c['capacity_gb'] // 1000}TB" if c['capacity_gb'] >= 1000 else f"{c['capacity_gb']}GB"
+            spec_parts.append(cap)
+        if c.get("cooler_type"):
+            spec_parts.append("AIO" if "liquid" in str(c["cooler_type"]).lower() else "Khí")
+        if c.get("radiator_size_mm"):
+            spec_parts.append(f"Rad {c['radiator_size_mm']}mm")
+        if c.get("wattage_w"):
+            spec_parts.append(f"{c['wattage_w']}W")
+        if c.get("chipset"):
+            spec_parts.append(c["chipset"])
 
-            spec_str = ", ".join(spec_parts) if spec_parts else "-"
-            output += f"| {idx} | **{name}** | {spec_str} | **{price}** | {score} |\n"
-        output += "\n"
+        spec_str = ", ".join(spec_parts) if spec_parts else "-"
+        output += f"| {idx} | **{name}** | {spec_str} | **{price}** |\n"
+    output += "\n"
+
+    if total_found > len(display_comps):
+        output += (
+            f"> 💡 *Đang hiển thị {len(display_comps)}/{total_found} mẫu nổi bật. "
+            "Bạn có thể nhắn thêm **tầm giá** hoặc **hãng yêu thích** để mình lọc chính xác hơn, hoặc nhắn **\"So sánh sản phẩm 1 và 2\"** nhé!*"
+        )
     else:
-        for idx, c in enumerate(comps, 1):
-            name = c.get("name", "Linh kiện")
-            price = f"{c.get('price_vnd', 0):,} VND" if c.get("price_vnd") else "Liên hệ"
-            score = c.get("expert_score") or "8.5"
-
-            spec_parts = []
-            if c.get("cores"):
-                spec_parts.append(f"{c['cores']} Cores / {c.get('threads', c['cores'])} Threads")
-            if c.get("boost_clock_mhz"):
-                spec_parts.append(f"Boost {c['boost_clock_mhz']} MHz")
-            if c.get("socket"):
-                spec_parts.append(f"Socket {c['socket']}")
-            if c.get("vram_gb"):
-                spec_parts.append(f"{c['vram_gb']}GB {c.get('vram_type', '')}")
-            if c.get("capacity_gb"):
-                cap = f"{c['capacity_gb'] // 1000} TB" if c['capacity_gb'] >= 1000 else f"{c['capacity_gb']} GB"
-                spec_parts.append(cap)
-            if c.get("cooler_type"):
-                spec_parts.append(c["cooler_type"])
-            if c.get("radiator_size_mm"):
-                spec_parts.append(f"Rad {c['radiator_size_mm']}mm")
-            if c.get("wattage_w"):
-                spec_parts.append(f"{c['wattage_w']}W {c.get('efficiency_rating', '')}")
-            if c.get("chipset"):
-                spec_parts.append(c["chipset"])
-            if c.get("form_factor"):
-                spec_parts.append(c["form_factor"])
-
-            stock_val = c.get("stock")
-            stock_st = c.get("stock_status")
-            if stock_val is not None and int(stock_val) > 0:
-                stock_badge = f"🟢 Còn ({stock_val})"
-            elif stock_val is not None and int(stock_val) <= 0:
-                stock_badge = "🔴 Hết hàng"
-            elif stock_st:
-                stock_badge = "🟢 Còn hàng" if stock_st == "Còn hàng" else "🔴 Hết hàng"
-            else:
-                stock_badge = "🟢 Còn hàng"
-
-            spec_str = f" | `{', '.join(spec_parts)}`" if spec_parts else ""
-            rev = c.get("uu_diem") or c.get("pros") or c.get("danh_gia_chuyen_gia") or ""
-            rev_brief = f"\n  > *{rev[:140]}...*" if len(rev) > 140 else (f"\n  > *{rev}*" if rev else "")
-
-            output += f"{idx}. **{name}**\n   - 💰 **Giá:** **{price}** | 📦 **Kho:** {stock_badge} | ⭐ **Điểm chuyên gia:** `{score}/10`{spec_str}{rev_brief}\n\n"
-
-    output += (
-        "> 💡 **Gợi ý tiếp theo:** Bạn có thể nhắn:\n"
-        "> - *'So sánh sản phẩm X và Y'* để xem bảng so sánh đối đầu chi tiết.\n"
-        "> - *'Trong danh sách trên con nào chơi game tốt nhất?'* hoặc lọc theo tầm giá/nhu cầu cụ thể nhé!"
-    )
+        output += (
+            "> 💡 *Bạn muốn mình tư vấn chọn 1 mẫu phù hợp nhất hay so sánh trực tiếp 2 mẫu trên không ạ?*"
+        )
     return output
 
 
@@ -2965,6 +2916,28 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
         if is_pick_single:
             from src.agents.definition import get_default_llm
             decision_output = generate_single_pick_decision(comps, query=state.get("user_query", ""), llm=get_default_llm())
+            # Xác định và khóa linh kiện thắng cuộc (recommended_winner) vào memory để lượt sau "build theo con tốt hơn đó" không bị dính con thua cuộc
+            try:
+                from src.agents.memory import agent_memory
+                session_id = state.get("session_id", "default_user")
+                dec_first_lines = "\n".join(decision_output.splitlines()[:6]).lower()
+                picked_winner = None
+                for c in comps:
+                    cname = (c.get("name") or "").strip()
+                    if cname and cname.lower() in dec_first_lines:
+                        picked_winner = cname
+                        break
+                if not picked_winner:
+                    best_by_score = sorted(comps, key=lambda x: (x.get("expert_score") or 0), reverse=True)
+                    picked_winner = best_by_score[0].get("name") if best_by_score else None
+                if picked_winner:
+                    agent_memory.update_comparison_context(
+                        session_id=session_id,
+                        recommended_winner=picked_winner,
+                    )
+                    agent_memory.update_build_context(session_id, {"recent_components": [picked_winner]})
+            except Exception:
+                pass
             return {"final_output": decision_output}
 
         # Header bảng so sánh đa cột linh hoạt
@@ -3032,8 +3005,15 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
             try:
                 from src.agents.memory import agent_memory
                 session_id = state.get("session_id", "default_user")
+                win_name = best_comp.get("name")
                 c_names = [c["name"] for c in comps if c.get("name")]
-                agent_memory.update_build_context(session_id, {"recent_components": c_names})
+                # Đưa linh kiện thắng cuộc lên đầu danh sách và lưu tường minh recommended_winner
+                ordered_names = ([win_name] if win_name else []) + [n for n in c_names if n != win_name]
+                agent_memory.update_comparison_context(
+                    session_id=session_id,
+                    recommended_winner=win_name,
+                )
+                agent_memory.update_build_context(session_id, {"recent_components": ordered_names})
             except Exception as e:
                 pass
 

@@ -24,13 +24,8 @@ export function ChatProvider({ children }) {
   const { user } = useAuth()
   const prevUserIdRef = useRef(user?.id)
 
-  const [open, setOpen] = useState(() => {
-    try {
-      return localStorage.getItem(STORAGE_KEY_OPEN) === 'true'
-    } catch {
-      return false
-    }
-  })
+  // Mặc định đóng khi mới tải trang (không tự pop-up đè lên nội dung web)
+  const [open, setOpen] = useState(false)
 
   const [activeSessionId, setActiveSessionId] = useState(() => {
     try {
