@@ -734,18 +734,6 @@ def _extract_category_and_keywords(query: str, extracted_entities: Optional[Dict
             elif isinstance(raw_comp, str) and raw_comp.strip():
                 keyword = normalize_model_spacing(raw_comp.strip())
 
-    # Bổ sung trích xuất đặc tả chuẩn (DDR4/DDR5, 8GB/16GB/32GB, NVMe/SATA, 500W/650W/750W...) nếu extract_component_keyword bỏ sót
-    if not keyword:
-        m_spec = re.search(
-            r"\b(DDR[345]|NVMe|SATA|M\.2|AIO|ITX|ATX|M-ATX|LGA\s*1700|AM[45]|"
-            r"(?:8|16|32|64)GB|(?:256|500|512)GB|[124]TB|(?:500|550|600|650|750|850|1000)W|"
-            r"80\s*Plus\s*(?:Bronze|Gold|Platinum))\b",
-            normalized_query,
-            re.IGNORECASE,
-        )
-        if m_spec:
-            keyword = m_spec.group(1).strip()
-
     # Làm sạch cụm câu tự nhiên nếu keyword vô tình ôm cả câu ("tôi muốn mua ram ddr4" -> "DDR4")
     if keyword:
         kw_clean = re.sub(
@@ -788,6 +776,21 @@ def _extract_category_and_keywords(query: str, extracted_entities: Optional[Dict
         "case", "vỏ case", "thùng máy"
     ]:
         keyword = None
+
+    # Bổ sung trích xuất đặc tả chuẩn & tên hãng (NVIDIA, AMD, Intel, ASUS, MSI, DDR4/DDR5, NVMe/SATA...) sau khi dọn rác câu hội thoại
+    if not keyword:
+        m_spec = re.search(
+            r"\b(NVIDIA|AMD|Intel|ASUS|MSI|Gigabyte|ASRock|Corsair|Kingston|Samsung|Western\s*Digital|WD|Seagate|"
+            r"Deepcool|Noctua|NZXT|Lian\s*Li|Cooler\s*Master|G\.Skill|Crucial|TeamGroup|Lexar|Kioxia|GeForce|Radeon|"
+            r"RTX(?:\s*\d{4}(?:\s*(?:Ti|Super))?)?|GTX(?:\s*\d{3,4}(?:\s*(?:Ti|Super))?)?|RX\s*\d{3,4}(?:\s*XT[X]?)?|"
+            r"DDR[345]|NVMe|SATA|M\.2|AIO|ITX|ATX|M-ATX|LGA\s*1700|AM[45]|"
+            r"(?:8|16|32|64)GB|(?:256|500|512)GB|[124]TB|(?:500|550|600|650|750|850|1000)W|"
+            r"80\s*Plus\s*(?:Bronze|Gold|Platinum))\b",
+            normalized_query,
+            re.IGNORECASE,
+        )
+        if m_spec:
+            keyword = m_spec.group(1).strip()
 
     # Nhận diện Category bổ sung từ Keyword nếu chưa xác định được từ câu
     if not cat and keyword:
@@ -875,6 +878,10 @@ def format_catalog_markdown(
         output += (
             f"> 💡 *Đang hiển thị {len(display_comps)}/{total_found} mẫu nổi bật. "
             "Bạn có thể nhắn thêm **tầm giá** hoặc **hãng yêu thích** để mình lọc chính xác hơn, hoặc nhắn **\"So sánh sản phẩm 1 và 2\"** nhé!*"
+        )
+    elif len(display_comps) == 1:
+        output += (
+            "> 💡 *Bạn có muốn mình tư vấn cấu hình PC đi kèm sản phẩm này hoặc xem thêm chi tiết không ạ?*"
         )
     else:
         output += (

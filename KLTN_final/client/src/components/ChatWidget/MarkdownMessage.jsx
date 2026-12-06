@@ -264,13 +264,23 @@ export function extractProductsFromMarkdown(text) {
       addProd(name, name, '', priceNum, 'Linh kiện')
     }
 
-    // 5. Quét bảng danh mục sản phẩm (Hỗ trợ cả | 1 | Tên | Giá |, | Phương án 1 | Tên | Giá | và | Phương án 1: Tên | Giá |)
+    // 5. Quét bảng danh mục sản phẩm (Hỗ trợ cả bảng 3 cột | 1 | Tên | Giá | và bảng 4 cột | 1 | Tên | Thông số/SKU | Giá |)
     const catTableRegex = /\|\s*(?:\*\*)?(?:(?:\d+|Phương án\s*#?\d+|Lựa chọn\s*#?\d+))(?:\*\*)?\s*\|\s*(?:\*\*)?([^*|]+?)(?:\*\*)?\s*\|\s*(?:\*\*)?([\d.,]{5,12})\s*(?:VND|VNĐ|đ|₫|Vnd)?(?:\*\*)?\s*\|/gi
     let catTableMatch
     while ((catTableMatch = catTableRegex.exec(safeText)) !== null) {
       const name = catTableMatch[1].trim()
       const priceNum = parseInt(catTableMatch[2].replace(/[.,]/g, ''), 10) || 0
       addProd(name, name, '', priceNum, 'Linh kiện')
+    }
+
+    const catTable4ColRegex = /\|\s*(?:\*\*)?\d+(?:\*\*)?\s*\|\s*(?:\*\*)?([^|\n]+?)(?:\*\*)?\s*\|\s*([^|\n]*?)\s*\|\s*(?:\*\*)?([\d.,]{5,12})\s*(?:VND|VNĐ|đ|₫|Vnd)(?:\*\*)?\s*\|/gi
+    let cat4Match
+    while ((cat4Match = catTable4ColRegex.exec(safeText)) !== null) {
+      const name = cat4Match[1].replace(/\*\*/g, '').trim()
+      const col3 = cat4Match[2].replace(/[`*]/g, '').trim()
+      const skuGuess = /^[A-Z0-9\-_]{5,}$/i.test(col3) ? col3 : ''
+      const priceNum = parseInt(cat4Match[3].replace(/[.,]/g, ''), 10) || 0
+      addProd(name, name, skuGuess, priceNum, 'Linh kiện')
     }
 
     const catTableCombinedRegex = /\|\s*\**\s*(?:Phương án|Lựa chọn|Mẫu)\s*#?\d+\s*:\s*([^*|]+?)\**\s*\|\s*(?:\*\*)?([\d.,]{5,12})\s*(?:VND|VNĐ|đ|₫|Vnd)?/gi

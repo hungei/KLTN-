@@ -127,13 +127,15 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         print(f"\n🎯 [ROUTER TRIAGE] Hỏi hàng miễn phí: '{raw_query[:70]}' -> Nhóm: [CONVERSATIONAL_RAG]")
         return {"intent": "conversational_rag", "user_query": raw_query}
 
-    # Fast-track -0.1: Hỏi thống kê số lượng, tìm theo mã SKU, hoặc sản phẩm mới nhất của hãng -> conversational_rag (Tool-Use Neo4j + Policy)
+    # Fast-track -0.1: Hỏi thống kê số lượng, tìm theo mã SKU (có hoặc không có tiền tố 'mã'/'sku'), hoặc sản phẩm mới nhất của hãng -> conversational_rag
     is_catalog_count = any(p in raw_lower for p in ["mấy mặt hàng", "bao nhiêu mặt hàng", "có mấy sản phẩm", "có bao nhiêu sản phẩm", "có mấy mã", "có bao nhiêu mã", "có bao nhiêu card", "có bao nhiêu cpu", "có bao nhiêu ram", "có mấy con", "có bao nhiêu con", "số lượng mặt hàng", "tổng số sản phẩm"])
-    is_sku_lookup = bool(re.search(r"(?:#p\d{3,}|(?:mã|sku)\s*[:#]?\s*[a-z0-9\-_]{3,})", raw_lower))
+    is_sku_lookup = bool(
+        re.search(r"(?:#p\d{3,}|(?:mã|sku)\s*[:#]?\s*[a-z0-9\-_]{3,}|\b[a-z0-9]{2,}(?:-[a-z0-9]{2,}){2,}\b)", raw_lower)
+    )
     is_brand_latest = any(p in raw_lower for p in ["mới nhất", "đời mới nhất", "thế hệ mới nhất", "ra mắt mới nhất"]) and any(b in q_lower for b in ["nvidia", "amd", "intel", "asus", "msi", "gigabyte", "corsair", "samsung", "kingston", "rtx", "ryzen", "core", "gpu", "cpu"])
     if is_catalog_count or is_sku_lookup or is_brand_latest:
         print(f"\n🎯 [ROUTER TRIAGE] Thống kê/SKU/Mới nhất theo hãng: '{query[:70]}' -> Nhóm: [CONVERSATIONAL_RAG]")
-        return {"intent": "conversational_rag", "user_query": query}
+        return {"intent": "conversational_rag", "user_query": raw_query if is_sku_lookup else query}
 
     # Fast-track 0: Chốt chặn Scope, Clarification Guardrails & Nối mạch bổ sung thông tin (< 5ms)
     rule_intent = classify_user_intent(query)
@@ -257,8 +259,19 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
                 rewritten_q = f"{rewritten_q.strip()} (sử dụng linh kiện: {target_pick})"
                 extracted["components"] = [target_pick]
 
-        # Chốt chặn cứng (Deterministic Winner Lock): Khi khách yêu cầu build PC theo "con tốt hơn / linh kiện vừa gợi ý",
-        # đảm bảo rewritten_q CHỈ chứa linh kiện thắng cuộc (comp_winner), tuyệt đối không dính linh kiện thua cuộc!
+        # Chốt chặn cứng (Deterministic Anchor Lock): Khi khách yêu cầu build PC dựa vào "nó / con đó / linh kiện vừa tìm",
+        # tự động khóa cứng linh kiện gần nhất (comp_winner hoặc recent_comps[0]) vào rewritten_q để Deep Lane giữ đúng linh kiện đó!
+        if sem_intent == "deep_consultation":
+            anchor_from_recent = None
+            if not comp_winner and recent_comps:
+                first_rc = recent_comps[0]
+                anchor_from_recent = first_rc.get("name") if isinstance(first_rc, dict) else str(first_rc)
+            if anchor_from_recent and any(
+                rp in q_lower for rp in ["dựa vào nó", "dựa trên nó", "theo nó", "dùng nó", "với nó", "kèm nó", "con đó", "con này", "cái đó", "cái này", "card đó", "card này", "chip đó", "chip này"]
+            ) and anchor_from_recent.lower() not in rewritten_q.lower():
+                rewritten_q = f"{rewritten_q.strip()} (sử dụng linh kiện: {anchor_from_recent})"
+                extracted["components"] = [anchor_from_recent]
+
         if sem_intent == "deep_consultation" and comp_winner:
             ref_pronouns = [
                 "tốt hơn", "ngon hơn", "mạnh hơn", "đáng mua hơn", "tốt nhất",
@@ -344,15 +357,20 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     if rule_intent == "deep_consultation" or any(kw in q_lower for kw in rebuild_repair_keywords):
         agent_memory.clear_pending_clarification(session_id)
         fallback_q = query
-        if comp_winner:
+        anchor_comp = comp_winner
+        if not anchor_comp and recent_comps:
+            first_rc = recent_comps[0]
+            anchor_comp = first_rc.get("name") if isinstance(first_rc, dict) else str(first_rc)
+        if anchor_comp:
             ref_pronouns = [
                 "tốt hơn", "ngon hơn", "mạnh hơn", "đáng mua hơn", "tốt nhất",
                 "thắng", "vừa gợi ý", "vừa khuyên", "vừa chọn", "đã chọn", "được gợi ý",
+                "dựa vào nó", "dựa trên nó", "với nó", "kèm nó", "theo nó", "dùng nó",
                 "con đó", "con này", "cái đó", "cái này", "card đó", "card này",
-                "chip đó", "chip này", "linh kiện đó", "linh kiện này", "theo nó", "dùng nó",
+                "chip đó", "chip này", "linh kiện đó", "linh kiện này",
             ]
-            if any(rp in q_lower for rp in ref_pronouns) and comp_winner.lower() not in fallback_q.lower():
-                fallback_q = f"{fallback_q.strip()} (sử dụng linh kiện: {comp_winner})"
+            if any(rp in q_lower for rp in ref_pronouns) and anchor_comp.lower() not in fallback_q.lower():
+                fallback_q = f"{fallback_q.strip()} (sử dụng linh kiện: {anchor_comp})"
         agent_memory.flush_on_intent_shift(session_id, "deep_consultation")
         print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{fallback_q[:70]}' -> Nhóm: [DEEP_CONSULTATION] (Rule Fallback)")
         return {"intent": "deep_consultation", "user_query": fallback_q}

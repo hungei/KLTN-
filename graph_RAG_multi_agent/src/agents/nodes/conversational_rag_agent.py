@@ -65,12 +65,17 @@ def _heuristic_tool_plan(query: str) -> List[Dict[str, Any]]:
     q_low = q.lower()
     calls: List[Dict[str, Any]] = []
 
-    # 1. Tìm theo mã SKU
-    m_sku = re.search(r"(?:#(p\d{3,})|(?:mã\s*(?:sản\s*phẩm|sku)?|sku)\s*[:#]?\s*([a-z0-9\-_]{3,}))", q_low)
+    # 1. Tìm theo mã SKU (hỗ trợ cả dạng có tiền tố 'mã'/'sku' và mã có >= 2 dấu gạch nối như '3D-HDD-WD-GREEN-1TB')
+    m_sku = re.search(
+        r"(?:#(p\d{3,})|(?:mã\s*(?:sản\s*phẩm|sku)?|sku)\s*[:#]?\s*([a-z0-9\-_]{3,})|\b([a-z0-9]{2,}(?:-[a-z0-9]{2,}){2,})\b)",
+        q_low,
+    )
+    has_direct_sku = False
     if m_sku:
-        sku_tok = (m_sku.group(1) or m_sku.group(2) or "").strip()
+        sku_tok = (m_sku.group(1) or m_sku.group(2) or m_sku.group(3) or "").strip()
         if sku_tok and sku_tok not in ("nào", "gì", "bao", "nhiêu", "mấy"):
             calls.append({"name": "lookup_sku", "args": {"sku": sku_tok}})
+            has_direct_sku = True
 
     # Suy luận category & keyword ngắn
     cat = None
@@ -99,14 +104,14 @@ def _heuristic_tool_plan(query: str) -> List[Dict[str, Any]]:
     )
     kw = m_kw.group(1).strip() if m_kw else None
 
-    # 2. Hỏi đếm số lượng
-    if any(p in q_low for p in ["mấy mặt hàng", "bao nhiêu mặt hàng", "có mấy sản phẩm", "có bao nhiêu sản phẩm", "có mấy mã", "có bao nhiêu mã", "có bao nhiêu card", "có bao nhiêu gpu", "có bao nhiêu cpu", "có mấy con", "có bao nhiêu con", "số lượng"]):
+    # 2. Hỏi đếm số lượng (chỉ chạy khi KHÔNG phải hỏi tồn kho của 1 mã SKU cụ thể)
+    if not has_direct_sku and any(p in q_low for p in ["mấy mặt hàng", "bao nhiêu mặt hàng", "có mấy sản phẩm", "có bao nhiêu sản phẩm", "có mấy mã", "có bao nhiêu mã", "có bao nhiêu card", "có bao nhiêu gpu", "có bao nhiêu cpu", "có mấy con", "có bao nhiêu con", "số lượng"]):
         calls.append({"name": "count_catalog", "args": {"category": cat, "keyword": kw}})
 
     # 3. Hỏi sản phẩm mới nhất / rẻ nhất / đắt nhất / liệt kê
-    elif any(p in q_low for p in ["mới nhất", "đời mới nhất", "đắt nhất", "mắc nhất", "cao cấp nhất", "xịn nhất"]):
+    elif not has_direct_sku and any(p in q_low for p in ["mới nhất", "đời mới nhất", "đắt nhất", "mắc nhất", "cao cấp nhất", "xịn nhất"]):
         calls.append({"name": "search_catalog", "args": {"category": cat, "keyword": kw, "sort_by": "price_desc", "limit": 5}})
-    elif any(p in q_low for p in ["rẻ nhất", "giá rẻ nhất", "thấp nhất"]):
+    elif not has_direct_sku and any(p in q_low for p in ["rẻ nhất", "giá rẻ nhất", "thấp nhất"]):
         calls.append({"name": "search_catalog", "args": {"category": cat, "keyword": kw, "sort_by": "price_asc", "limit": 5}})
     elif not calls and (cat or kw) and any(p in q_low for p in ["có bán", "có những", "danh sách", "giá bao nhiêu", "giá ", "thông số", "tìm ", "xem ", "mẫu nào"]):
         calls.append({"name": "search_catalog", "args": {"category": cat, "keyword": kw, "sort_by": "score", "limit": 5}})
@@ -176,9 +181,14 @@ def _format_products_block(products: List[Dict[str, Any]]) -> str:
         p_str = f"{price:,} VNĐ" if price > 0 else "Liên hệ"
         sku = p.get("sku") or ""
         cat = p.get("category") or ""
+        stock_val = p.get("stock")
+        if stock_val is not None:
+            stock_s = f" | Tồn kho: Còn {int(stock_val)} sản phẩm" if int(stock_val) > 0 else " | Tồn kho: Hết hàng"
+        else:
+            stock_s = ""
         meta = f" | SKU: `{sku}`" if sku else ""
         cat_s = f" [{cat}]" if cat else ""
-        lines.append(f"{idx}. **{name}**{cat_s}{meta} — **{p_str}**")
+        lines.append(f"{idx}. **{name}**{cat_s}{meta}{stock_s} — **{p_str}**")
     return "\n".join(lines)
 
 
