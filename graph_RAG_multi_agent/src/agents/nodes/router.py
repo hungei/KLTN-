@@ -326,6 +326,14 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
                 "metadata": current_meta
             }
 
+    if rule_intent in ("basic_compatibility", "troubleshoot", "upgrade_consultation", "clarification_needed"):
+        if rule_intent == "clarification_needed":
+            agent_memory.set_pending_clarification(session_id, query)
+        else:
+            agent_memory.flush_on_intent_shift(session_id, rule_intent)
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [{rule_intent.upper()}] (Rule Fallback < 5ms)")
+        return {"intent": rule_intent}
+
     if rule_intent == "component_inquiry":
         agent_memory.flush_on_intent_shift(session_id, rule_intent)
         print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [COMPONENT_INQUIRY] (Fast-track < 5ms)")

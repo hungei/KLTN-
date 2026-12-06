@@ -199,7 +199,7 @@ def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 6.0) -> Op
     primary_model = (os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-20b").strip()
     if "120b" in primary_model:
         primary_model = "openai/gpt-oss-20b"
-    models_to_try = [primary_model, "qwen/qwen3.8-27b"]
+    models_to_try = [primary_model, "llama-3.3-70b-versatile"]
 
     for model_id in models_to_try:
         try:

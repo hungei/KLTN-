@@ -2476,64 +2476,6 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
     except Exception as e:
         print(f"[node_finalize_verdict] LLM wrapper notice: {e}")
 
-    # Lấy thông tin phản biện thực từ Neo4j dựa trên tên chính xác
-    all_names = []
-    for v in winner_comps.values():
-        if v:
-            clean_v = str(v).strip()
-            for pfx in ["2 x ", "2x ", "2 * ", "2*"]:
-                if clean_v.lower().startswith(pfx):
-                    clean_v = clean_v[len(pfx):].strip()
-            all_names.append(clean_v)
-    critique_data = get_critique_data(all_names)
-
-    pros_list = [f"- **{d.get('ten_san_pham') or d.get('name')}**: {d.get('pros')}" for d in critique_data if d.get("pros")]
-    
-    # LỌC THÔNG MINH CONS: Loại bỏ các câu ghi chú lắp ráp / điều kiện mà cấu hình ĐÃ ĐÁP ỨNG ĐẦY ĐỦ
-    raw_cons = []
-    curr_ram_str = str(winner_comps.get("RAM", "")).lower()
-    has_dual_ram = curr_ram_str.startswith(("2 x", "2x", "2 *", "2*")) or "2x" in curr_ram_str or "kit" in curr_ram_str
-
-    for d in critique_data:
-        c_text = d.get("cons")
-        if not c_text:
-            continue
-        c_text_l = c_text.lower()
-        # 1. Đã cắm Dual-Channel thì không in khuyến nghị cắm dual-channel
-        if has_dual_ram and any(k in c_text_l for k in ["dual-channel", "cắm cặp", "kênh đôi", "chạy 2 thanh"]):
-            continue
-        # 2. Mainboard và SSD đã tương thích M.2 thì không in "đảm bảo có khe m.2"
-        if winner_comps.get("Mainboard") and any(k in c_text_l for k in ["khe m.2", "khe cắm m.2"]):
-            continue
-        # 3. Nguồn đã dư tải an toàn thì không in "tính toán tổng công suất"
-        if any(k in c_text_l for k in ["tính toán tổng công suất"]):
-            continue
-        # 4. Bỏ qua các ràng buộc socket hiển nhiên (bắt buộc am4, bắt buộc lga1700) vì cấu hình đã khớp 100%
-        if any(k in c_text_l for k in ["bắt buộc am4", "bắt buộc lga1700", "bắt buộc am5", "bắt buộc ddr4", "bắt buộc ddr5"]):
-            continue
-
-        comp_display = d.get("ten_san_pham") or d.get("name")
-        raw_cons.append(f"- **{comp_display}**: {c_text}")
-
-    cons_list = raw_cons
-
-    # Tiền tiết kiệm
-    savings = budget_ceiling - winner_price
-    savings_text = ""
-    if savings > 1_000_000:
-        savings_text = f"*(Tiết kiệm **{savings:,} VND** so với trần ngân sách {budget_ceiling:,} VND)*"
-    elif savings >= 0:
-        savings_text = f"*(Trong phạm vi trần ngân sách {budget_ceiling:,} VND)*"
-    else:
-        savings_text = f"*(Cần cân nhắc: vượt ngân sách {-savings:,} VND)*"
-
-    archetype_labels = {
-        "balanced": "Cân bằng hiệu năng & chi phí",
-        "value": "Tối ưu chi phí",
-        "performance": "Ưu tiên hiệu năng cao",
-        "upgrade": "Dễ nâng cấp về sau",
-    }
-
     if llm_full_wrapper:
         if "{{BUILD_TABLE}}" in llm_full_wrapper:
             final_text = llm_full_wrapper.replace("{{BUILD_TABLE}}", f"\n{deterministic_table}\n")

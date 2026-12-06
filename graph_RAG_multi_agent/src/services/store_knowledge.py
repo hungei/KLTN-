@@ -535,6 +535,7 @@ def classify_user_intent(query: str) -> str:
         r"(gắn|lắp)\s+(lên|vào|vô).*(được\s+không|vừa\s+không|ổn\s+không)",
         r"(lắp|dùng|chạy|xài)\s+(?:bộ\s+)?(?:nguồn|nguốn|psu)\s*\d+\s*w",
         r"(?:nguồn|nguốn|psu)\s*\d+\s*w.*(đủ|thiếu|ổn|chạy|gánh|cân)",
+        r"(lắp|gắn|cắm|dùng)\s+.{1,40}\s+có\s+(được|vừa|ổn|chạy|tương\s+thích)",
         r"có\s+(đủ\s+công\s+suất|chạy\s+ổn|chạy\s+được|xuất\s+hình)"
     ]
     if any(re.search(pat, query_lower) for pat in compat_patterns) and not any(kw in query_lower for kw in ["tư vấn", "build pc", "cấu hình", "nâng cấp", "ngân sách", "triệu"]):
