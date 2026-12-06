@@ -32,10 +32,10 @@ const footerLinks = {
 }
 
 const contacts = [
-  { icon: Phone,   text: '1900 6868' },
-  { icon: Mail,    text: 'support@laptopai.vn' },
-  { icon: Clock,   text: '8:00 – 21:00 mỗi ngày' },
-  { icon: MapPin,  text: 'TP. Hồ Chí Minh, Việt Nam' },
+  { icon: Phone,   text: '1900 1234' },
+  { icon: Mail,    text: 'support@aibuild.ap.vn' },
+  { icon: Clock,   text: '08:00 – 21:30 mỗi ngày' },
+  { icon: MapPin,  text: '123 Lê Lợi, Q.1, TP.HCM' },
 ]
 
 export default function Footer() {
@@ -64,7 +64,7 @@ export default function Footer() {
             />
             <div className="leading-tight">
               <span className="block text-base font-black text-white tracking-tight">
-                AI <span className="text-brand-300">BUILD</span> • LAPTOPAI
+                AI <span className="text-brand-300">BUILD</span>
               </span>
               <span className="block text-[10px] font-bold text-slate-400 tracking-[0.14em] uppercase">
                 Smart PC Store & AI Advisor

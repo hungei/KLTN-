@@ -48,6 +48,7 @@ from src.agents.nodes.fast_lane_nodes import (
     node_crewai_deep_consultation_handler,
     node_out_of_scope_guardrail,
     node_out_of_scope_handler,
+    node_security_guardrail,
     node_clarification_handler,
     node_email_quote_handler,
     generate_single_pick_decision,
@@ -407,6 +408,7 @@ def build_hybrid_orchestrator(use_cache: bool = True):
         workflow.add_node("desktop_consultation_handler", node_desktop_consultation_handler)
         workflow.add_node("crewai_deep_consultation_handler", node_crewai_deep_consultation_handler)
         workflow.add_node("out_of_scope_handler", node_out_of_scope_handler)
+        workflow.add_node("security_handler", node_security_guardrail)
         workflow.add_node("clarification_handler", node_clarification_handler)
         workflow.add_node("email_quote_handler", node_email_quote_handler)
         workflow.add_node("hybrid_finalize", node_hybrid_finalize)
@@ -429,6 +431,7 @@ def build_hybrid_orchestrator(use_cache: bool = True):
                 "desktop_consultation": "desktop_consultation_handler",
                 "deep_consultation": "crewai_deep_consultation_handler",
                 "out_of_scope": "out_of_scope_handler",
+                "security_block": "security_handler",
                 "clarification_needed": "clarification_handler",
                 "email_quote": "email_quote_handler",
             }
@@ -446,6 +449,7 @@ def build_hybrid_orchestrator(use_cache: bool = True):
         workflow.add_edge("desktop_consultation_handler", "hybrid_finalize")
         workflow.add_edge("crewai_deep_consultation_handler", "hybrid_finalize")
         workflow.add_edge("out_of_scope_handler", "hybrid_finalize")
+        workflow.add_edge("security_handler", "hybrid_finalize")
         workflow.add_edge("clarification_handler", "hybrid_finalize")
         workflow.add_edge("email_quote_handler", "hybrid_finalize")
         workflow.add_edge("hybrid_finalize", END)
@@ -550,12 +554,20 @@ def run_hybrid_orchestrator(
     }
 
     from src.services.advisor_intelligence import enrich_advisor_response
+    from src.services.security_guard import sanitize_sensitive_output
 
     app = build_hybrid_orchestrator()
     if app:
         result = app.invoke(initial_state)
         final_intent = result.get("intent", "deep_consultation")
         final_route = result.get("execution_route", "hybrid_langgraph")
+        if final_intent == "security_block":
+            return {
+                "answer": sanitize_sensitive_output(result.get("final_output", "")),
+                "intent": final_intent,
+                "execution_route": final_route,
+                "state": result
+            }
         enriched_ans = enrich_advisor_response(
             user_query=user_query,
             answer=result.get("final_output", ""),
@@ -565,7 +577,7 @@ def run_hybrid_orchestrator(
             execution_route=final_route,
         )
         return {
-            "answer": enriched_ans,
+            "answer": sanitize_sensitive_output(enriched_ans),
             "intent": final_intent,
             "execution_route": final_route,
             "state": result
@@ -574,6 +586,14 @@ def run_hybrid_orchestrator(
         # Fallback tuần tự nếu StateGraph compiler không khả dụng
         s0 = {**initial_state, **node_triage_router(initial_state)}
         intent = s0.get("intent", "deep_consultation")
+        if intent == "security_block":
+            s1 = {**s0, **node_security_guardrail(s0)}
+            return {
+                "answer": sanitize_sensitive_output(s1.get("final_output", "")),
+                "intent": intent,
+                "execution_route": s1.get("execution_route", "security_guardrail"),
+                "state": s1
+            }
         if intent == "greeting":
             s1 = {**s0, **node_greeting_handler(s0)}
         elif intent == "general_qa":

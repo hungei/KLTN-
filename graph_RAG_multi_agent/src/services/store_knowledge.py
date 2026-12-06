@@ -21,15 +21,18 @@ import re
 
 STORE_POLICIES: Dict[str, Any] = {
     "opening_hours": {
-        "title": "Giờ mở cửa & Thời gian làm việc",
-        "keywords": ["giờ mở cửa", "mở cửa", "đóng cửa", "mấy giờ", "thời gian làm việc", "lịch làm việc", "chủ nhật"],
+        "title": "Giờ mở cửa & Hệ thống Showroom AI Build",
+        "keywords": ["giờ mở cửa", "mở cửa", "đóng cửa", "mấy giờ", "thời gian làm việc", "lịch làm việc", "chủ nhật", "địa chỉ", "chi nhánh", "showroom", "đậu xe", "gửi xe", "tết", "ngày lễ"],
         "content": (
-            "🕒 **Thời gian làm việc của cửa hàng:**\n"
-            "- **Thứ Hai đến Thứ Bảy:** 08:30 – 21:30 (Không nghỉ trưa)\n"
-            "- **Chủ Nhật & Ngày Lễ:** 09:00 – 20:30\n"
-            "- **Bộ phận Kỹ thuật & Bảo hành:** 09:00 – 18:00 hàng ngày\n"
-            "📍 **Showroom chính:** 123 Đường Công Nghệ, Quận 1, TP. Hồ Chí Minh\n"
-            "📞 **Hotline tư vấn & hỗ trợ:** 1900 xxxx (Hỗ trợ 24/7)"
+            "**Thời gian làm việc của AI Build:**\n"
+            "- **Thứ Hai đến Thứ Sáu:** 08:00 – 21:30 (Không nghỉ trưa)\n"
+            "- **Thứ Bảy & Chủ Nhật:** 08:00 – 22:00\n"
+            "- **Ngày Lễ:** 09:00 – 21:00\n"
+            "**Hệ thống Showroom AI Build:**\n"
+            "- **TP.HCM:** 123 Lê Lợi, P. Bến Thành, Q.1 (miễn phí gửi xe máy trước cửa & hỗ trợ 100% phí gửi ô tô hầm B2 Saigon Centre)\n"
+            "- **Hà Nội:** 456 Xuân Thủy, P. Dịch Vọng Hậu, Q. Cầu Giấy (có bãi đỗ ô tô & xe máy miễn phí)\n"
+            "- **Đà Nẵng:** 78 Nguyễn Văn Linh, P. Nam Dương, Q. Hải Châu (có chỗ đỗ ô tô & xe máy miễn phí)\n"
+            "**Hotline:** 1900 1234 | **Website:** https://aibuild.ap.vn | **Email:** support@aibuild.ap.vn"
         )
     },
     "warranty_policy": {
@@ -102,7 +105,7 @@ TROUBLESHOOTING_KNOWLEDGE: List[Dict[str, Any]] = [
             "1. **Kiểm tra nhanh tách lỗi Màn hình vs Card đồ họa (Quan trọng nhất):**\n   - **Thử chụp ảnh màn hình (PrintScreen / Windows + Shift + S)** rồi gửi sang điện thoại xem. Nếu ảnh chụp **KHÔNG có sọc** → 100% do phần cứng màn hình hoặc dây cáp. Nếu ảnh chụp **CÓ sọc/rác hình** → lỗi từ GPU hoặc Driver.\n   - **Thử vào màn hình BIOS lúc mới bật máy** (nhấn `Del` hoặc `F2`): Nếu ngay trong BIOS vẫn bị sọc thì chắc chắn là lỗi phần cứng (panel/cáp/GPU), không phải lỗi Windows.",
             "2. **Kiểm tra lại dây cáp & cổng kết nối:** Tháo và cắm chặt lại 2 đầu dây HDMI/DisplayPort, hoặc đổi sang một sợi cáp khác / cổng xuất hình khác trên GPU. Với màn hình tần số quét cao (144Hz/165Hz), thử hạ xuống 60Hz trong *Display Settings* xem sọc có giảm không.",
             "3. **Cài lại sạch Driver GPU:** Dùng phần mềm **DDU (Display Driver Uninstaller)** gỡ sạch driver cũ trong Safe Mode rồi cài lại bản mới nhất từ NVIDIA/AMD/Intel.",
-            "4. **Hướng xử lý tại TechShop:** Nếu đã đổi cáp và test sang màn hình/máy khác mà màn hình vẫn bị sọc cố định → tấm nền LCD đã bị lỗi phần cứng. Bạn có thể mang qua kỹ thuật viên TechShop kiểm tra miễn phí, bảo hành hãng (nếu còn hạn) hoặc tham khảo đổi màn hình mới chính hãng nhé!"
+            "4. **Hướng xử lý tại AI Build:** Nếu đã đổi cáp và test sang màn hình/máy khác mà màn hình vẫn bị sọc cố định → tấm nền LCD đã bị lỗi phần cứng. Bạn có thể mang qua kỹ thuật viên AI Build kiểm tra miễn phí, bảo hành hãng (nếu còn hạn) hoặc tham khảo đổi màn hình mới chính hãng nhé!"
         ],
         "severity": "High"
     },
@@ -257,11 +260,160 @@ TROUBLESHOOTING_KNOWLEDGE: List[Dict[str, Any]] = [
 
 
 # ===========================================================================
-# 3. CÁC HÀM TRA CỨU NHANH CHO LANGGRAPH
+# 3. STORE POLICY HYBRID RAG RETRIEVER (SINGLE SOURCE OF TRUTH)
 # ===========================================================================
 
+_CACHED_POLICY_CHUNKS: Optional[List[Dict[str, Any]]] = None
+
+
+def _tokenize_vi(text: str) -> List[str]:
+    """Tách từ nhẹ không dấu/có dấu cho TF-IDF + keyword matching tiếng Việt."""
+    cleaned = re.sub(r"[^\w\s]", " ", (text or "").lower())
+    return [t for t in cleaned.split() if len(t) >= 2]
+
+
+def _load_policy_kb_chunks() -> List[Dict[str, Any]]:
+    """
+    Nạp và cắt chunk theo từng mục (## / ###) từ tài liệu chính thức:
+    KLTN_final/Data/KNOWLEDGE_BASE_CHINH_SACH_LAPTOPAI.md
+    """
+    global _CACHED_POLICY_CHUNKS
+    if _CACHED_POLICY_CHUNKS is not None:
+        return _CACHED_POLICY_CHUNKS
+
+    from pathlib import Path
+    chunks: List[Dict[str, Any]] = []
+    # Tìm file KB ở repo gốc
+    here = Path(__file__).resolve()
+    candidates = [
+        here.parents[3] / "KLTN_final" / "Data" / "KNOWLEDGE_BASE_CHINH_SACH_LAPTOPAI.md",
+        here.parents[2] / "Data" / "KNOWLEDGE_BASE_CHINH_SACH_LAPTOPAI.md",
+        Path(r"d:\KLTN\KLTN_final\Data\KNOWLEDGE_BASE_CHINH_SACH_LAPTOPAI.md"),
+    ]
+    kb_path = next((p for p in candidates if p.exists()), None)
+
+    if kb_path:
+        try:
+            raw = kb_path.read_text(encoding="utf-8")
+            # Tách theo đề mục cấp 2 hoặc cấp 3 để mỗi chunk trọn ý và không cắt ngang bảng/mục
+            raw_sections = re.split(r"\n(?=##\s+|###\s+)", raw)
+            current_h2 = ""
+            for idx, sec in enumerate(raw_sections):
+                s = sec.strip()
+                if len(s) < 40 or s.startswith("## MỤC LỤC"):
+                    continue
+                first_line = s.splitlines()[0].strip()
+                if first_line.startswith("## "):
+                    current_h2 = first_line.lstrip("# ").strip()
+                    # Nếu mục ## chỉ là tiêu đề ngắn trước ### thì bỏ qua để tránh chunk rỗng
+                    if len(s) < 90:
+                        continue
+                title = first_line.lstrip("# ").strip()
+                full_title = f"{current_h2} > {title}" if current_h2 and title != current_h2 else title
+                chunks.append({
+                    "id": f"kb_sec_{idx}",
+                    "title": full_title,
+                    "content": s,
+                    "tokens": set(_tokenize_vi(full_title + " " + s)),
+                    "lower": (full_title + "\n" + s).lower(),
+                })
+        except Exception as e:
+            print(f"[StoreKnowledgeRAG] Lỗi nạp KB chính sách: {e}")
+
+    # Bổ sung fallback từ STORE_POLICIES nếu không tìm thấy file markdown
+    if not chunks:
+        for key, pol in STORE_POLICIES.items():
+            txt = f"{pol['title']}\n{pol['content']}"
+            chunks.append({
+                "id": f"fallback_{key}",
+                "title": pol["title"],
+                "content": pol["content"],
+                "tokens": set(_tokenize_vi(txt)),
+                "lower": txt.lower(),
+            })
+
+    _CACHED_POLICY_CHUNKS = chunks
+    return chunks
+
+
+def retrieve_store_policy_chunks(query: str, top_k: int = 4) -> List[Dict[str, Any]]:
+    """
+    Truy xuất Top-K đoạn tri thức chính sách cửa hàng liên quan nhất bằng Hybrid Scoring:
+    - Exact bigram / domain phrase boost (chính xác cao với tiếng Việt)
+    - IDF-weighted token overlap
+    - Title match bonus
+    """
+    import math
+    chunks = _load_policy_kb_chunks()
+    if not chunks:
+        return []
+
+    q_low = (query or "").lower().strip()
+    q_tokens = _tokenize_vi(q_low)
+    q_token_set = set(q_tokens)
+    q_bigrams = {f"{q_tokens[i]} {q_tokens[i+1]}" for i in range(len(q_tokens) - 1)}
+
+    # Tính IDF đơn giản trên tập chunks
+    n_docs = len(chunks)
+    df: Dict[str, int] = {}
+    for ch in chunks:
+        for t in ch["tokens"]:
+            df[t] = df.get(t, 0) + 1
+
+    # Ánh xạ nhóm chủ đề để boost chính xác
+    topic_boosts = [
+        (["địa chỉ", "chi nhánh", "showroom", "ở đâu", "hà nội", "đà nẵng", "hồ chí minh", "tp.hcm", "lê lợi", "xuân thủy", "gửi xe", "đậu xe", "bãi xe", "ô tô", "xe máy"], "showroom"),
+        (["giờ mở cửa", "mở cửa", "đóng cửa", "mấy giờ", "chủ nhật", "thứ 7", "ngày lễ", "tết", "làm việc"], "khung giờ"),
+        (["hotline", "tổng đài", "số điện thoại", "sđt", "email", "liên hệ", "website", "fanpage", "zalo", "mã số thuế", "tên công ty", "tên shop"], "hotline"),
+        (["bảo hành", "1 đổi 1", "đổi trả", "hoàn tiền", "khấu hao", "mượn máy", "zero-downtime", "từ chối bảo hành", "sla"], "bảo hành"),
+        (["thanh toán", "trả góp", "lãi suất", "thẻ tín dụng", "cccd", "vietqr", "sepay", "cod", "momo", "vnpay", "quẹt thẻ"], "thanh toán"),
+        (["giao hàng", "vận chuyển", "ship", "freeship", "hỏa tốc", "đồng kiểm", "tỉnh", "toàn quốc"], "giao hàng"),
+        (["điểm thưởng", "tích điểm", "loyalty", "voucher", "vòng quay", "50 điểm", "1 điểm"], "tích điểm"),
+        (["vệ sinh", "tra keo", "lắp ráp", "build pc", "thu cũ", "đổi mới", "trade-in", "stress test", "bios"], "dịch vụ"),
+    ]
+
+    active_boost_terms: List[str] = []
+    for triggers, target_hint in topic_boosts:
+        if any(tr in q_low for tr in triggers):
+            active_boost_terms.append(target_hint)
+
+    scored = []
+    for ch in chunks:
+        score = 0.0
+        # 1. IDF-weighted unigram overlap
+        for t in q_token_set:
+            if t in ch["tokens"]:
+                idf = math.log((n_docs + 1) / (df.get(t, 1) + 1)) + 1.0
+                score += idf
+        # 2. Bigram exact match (rất quan trọng với cụm từ tiếng Việt như "đậu xe", "đổi trả", "hà nội", "mượn máy")
+        for bg in q_bigrams:
+            if bg in ch["lower"]:
+                score += 3.5
+        # 3. Title match bonus
+        title_low = ch["title"].lower()
+        for t in q_token_set:
+            if t in title_low:
+                score += 1.5
+        for hint in active_boost_terms:
+            if hint in title_low or hint in ch["lower"]:
+                score += 3.0
+
+        if score > 0:
+            scored.append((score, ch))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [c for _, c in scored[:top_k]]
+
+
 def search_store_policy(query: str) -> Optional[Dict[str, Any]]:
-    """Tra cứu chính sách cửa hàng theo từ khóa."""
+    """Tra cứu chính sách cửa hàng ưu tiên RAG từ Knowledge Base chính thức, fallback từ khóa."""
+    rag_hits = retrieve_store_policy_chunks(query, top_k=2)
+    if rag_hits:
+        return {
+            "title": rag_hits[0]["title"],
+            "content": "\n\n".join(h["content"] for h in rag_hits),
+        }
+
     query_lower = query.lower()
     best_match = None
     max_score = 0
@@ -341,7 +493,24 @@ def classify_user_intent(query: str) -> str:
         "keo tản nhiệt", "fan case", "quạt case", "arm màn hình", "giá treo", "ghế gaming", "bàn gaming",
         "phần mềm", "windows", "office", "bản quyền", "antivirus", "diệt virus", "phụ kiện"
     ]
-    # Ngoại lệ: Nếu câu hỏi về RAM ECC / Server hoặc Macbook mà không phải hỏi PC/Laptop TechShop -> coi là out_of_scope
+    # 0.5. Kiểm tra chính sách & thông tin cửa hàng AI Build TRƯỚC out_of_scope
+    # (để các câu như "shop có chỗ đậu xe ô tô / gửi xe máy không?" không bị chặn nhầm bởi từ khóa "ô tô"/"xe máy"!)
+    policy_keywords = [
+        "bảo hành", "1 đổi 1", "đổi trả", "trả góp", "giờ mở cửa", "mở cửa mấy giờ", "mấy giờ mở cửa",
+        "đóng cửa", "mấy giờ đóng cửa", "địa chỉ shop", "địa chỉ cửa hàng", "showroom", "chi nhánh",
+        "chỗ đậu xe", "bãi đậu xe", "bãi gửi xe", "gửi xe", "đậu xe",
+        "thanh toán thế nào", "hình thức thanh toán", "phương thức thanh toán", "vietqr", "sepay",
+        "giao hàng", "freeship", "miễn phí ship", "vận chuyển", "đồng kiểm", "hoàn tiền", "chính sách",
+        "tích điểm", "điểm thưởng", "vòng quay", "kho voucher", "mượn máy", "zero-downtime",
+        "vệ sinh máy", "vệ sinh pc", "tra keo miễn phí", "thu cũ đổi mới", "trade-in",
+        "hotline", "tổng đài", "số điện thoại shop", "email hỗ trợ", "liên hệ shop", "liên hệ cửa hàng",
+        "tên cửa hàng", "tên shop", "website của shop", "ai build ở đâu", "cửa hàng ở đâu", "shop ở đâu",
+        "mã số thuế", "tết có mở cửa", "ngày lễ có mở cửa", "chủ nhật có mở cửa",
+    ]
+    if any(kw in query_lower for kw in policy_keywords):
+        return "store_policy"
+
+    # Ngoại lệ: Nếu câu hỏi về RAM ECC / Server hoặc Macbook mà không phải hỏi PC/Laptop AI Build -> coi là out_of_scope
     server_mac_phone_kw = ["ram ecc", "ecc registered", "ram server", "xeon", "máy chủ", "server", "pin macbook", "sạc macbook", "iphone", "ipad", "điện thoại", "smartphone"]
     if any(re.search(r"\b" + re.escape(sk) + r"\b", query_lower) for sk in server_mac_phone_kw):
         return "out_of_scope"
@@ -349,15 +518,6 @@ def classify_user_intent(query: str) -> str:
     has_tech_kw = any(tk in query_lower for tk in tech_keywords)
     if any(re.search(r"\b" + re.escape(ok) + r"\b", query_lower) for ok in out_of_scope_keywords) and not has_tech_kw:
         return "out_of_scope"
-
-    # 1. Kiểm tra chính sách cửa hàng (Store Policy)
-    policy_keywords = [
-        "bảo hành", "đổi trả", "trả góp", "giờ mở cửa", "mở cửa mấy giờ",
-        "đóng cửa", "địa chỉ shop", "showroom", "thanh toán thế nào",
-        "giao hàng", "ship", "hoàn tiền", "chính sách"
-    ]
-    if any(kw in query_lower for kw in policy_keywords):
-        return "store_policy"
 
     # 2. Kiểm tra sự cố / Bắt bệnh phần cứng & phần mềm (Troubleshooting)
     troubleshoot_keywords = [

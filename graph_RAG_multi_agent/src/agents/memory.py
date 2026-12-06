@@ -93,7 +93,8 @@ class BuildContextMemory:
             "base_component": None,     # Linh kiện mốc (Anchor), dùng làm đối tượng so sánh nền
             "target_component": None,   # Linh kiện vừa đem ra đối chiếu
             "candidate_pool": [],       # Danh sách toàn bộ các ứng viên đã tham gia chuỗi so sánh [A, B, C...]
-            "history_pairs": []         # Lưu vết các cặp đối đầu: [(A, B), (A, C)]
+            "history_pairs": [],        # Lưu vết các cặp đối đầu: [(A, B), (A, C)]
+            "recommended_winner": None  # Linh kiện thắng cuộc / được AI khuyên dùng ở lượt so sánh gần nhất
         }
 
     def get_comparison_context(self, session_id: str = "default_user") -> Dict[str, Any]:
@@ -118,7 +119,8 @@ class BuildContextMemory:
         base_component: Optional[str] = None,
         target_component: Optional[str] = None,
         candidate_pool: Optional[List[str]] = None,
-        pair: Optional[Any] = None
+        pair: Optional[Any] = None,
+        recommended_winner: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         Cập nhật phân vùng comparison_context cho session_id:
@@ -126,6 +128,7 @@ class BuildContextMemory:
         - target_component: Linh kiện vừa đem ra đối chiếu
         - candidate_pool: Danh sách toàn bộ các ứng viên đã tham gia chuỗi so sánh [A, B, C...]
         - pair: Cặp đối đầu vừa thực hiện: (base, target)
+        - recommended_winner: Linh kiện thắng cuộc / được khuyên dùng ở lượt so sánh
         Đồng thời đồng bộ recent_components (tối đa 2 linh kiện của lượt gần nhất) phục vụ giải quyết đại từ.
         """
         ctx = self.get_comparison_context(session_id)
@@ -139,6 +142,11 @@ class BuildContextMemory:
             ctx["target_component"] = target_component
             if target_component not in ctx["candidate_pool"]:
                 ctx["candidate_pool"].append(target_component)
+
+        if recommended_winner:
+            ctx["recommended_winner"] = recommended_winner
+            if recommended_winner not in ctx["candidate_pool"]:
+                ctx["candidate_pool"].append(recommended_winner)
 
         if candidate_pool:
             for c in candidate_pool:
@@ -351,8 +359,24 @@ class BuildContextMemory:
         comps = []
         noise_words = {
             "tiêu chí so sánh", "tiêu chí", "linh kiện", "giá bán tham chiếu", "phân loại",
-            "điểm chuyên gia", "thông số", "đặc điểm", "ưu điểm", "nhược điểm", "sản phẩm"
+            "điểm chuyên gia", "thông số", "đặc điểm", "ưu điểm", "nhược điểm", "sản phẩm",
+            "hiệu năng", "lưu ý", "lưu ý quan trọng", "kết luận", "tổng quan", "nhận xét",
+            "gợi ý", "khuyến nghị", "đánh giá", "tương thích", "hỗ trợ", "hỗ trợ từ ai build",
+            "hỗ trợ từ techshop", "thông tin báo giá", "email nhận", "tổng ngân sách",
+            "bảo hành", "nhiệt độ", "điện năng", "nguồn điện", "tản nhiệt", "giá bán",
+            "mục đích", "ngân sách", "tổng cộng", "lời khuyên", "phân tích", "điểm mạnh",
+            "điểm yếu", "cấu hình đề xuất", "khả năng nâng cấp", "trải nghiệm thực tế",
+            "so sánh", "tóm tắt", "thông số kỹ thuật", "tình trạng", "đơn giá",
         }
+        hw_signal_re = re.compile(
+            r"(?:intel|amd|ryzen|core\s*i[3579]|ultra\s*[579]|rtx|gtx|radeon|rx\s*\d|arc\s*[ab]\d|"
+            r"asus|msi|gigabyte|asrock|corsair|kingston|g\.skill|crucial|samsung|western|wd\b|"
+            r"seagate|lexar|kioxia|deepcool|thermalright|noctua|id-cooling|cooler\s*master|"
+            r"nzxt|lian\s*li|montech|xigmatek|mik\b|seasonic|antec|segotep|thermaltake|super\s*flower|"
+            r"ddr[345]|nvme|ssd|hdd|mainboard|vga|gpu|cpu|psu|case|aio|"
+            r"\b[abzhx][45678]\d{2}[a-z]?\b|\b\d{3,4}w\b|\b\d+\s*(?:gb|tb)\b)",
+            re.IGNORECASE,
+        )
 
         # Pattern 0: Bảng 5 cột tiền định (| 1 | 🔲 Vi xử lý (CPU) | Intel Core i5-12400F | 2,790,000 | Sẵn hàng |)
         p0 = re.findall(r"\|\s*\d+\s*\|\s*[^|]+?\s*\|\s*([^|]+?)\s*\|\s*[\d,\.]+\s*\|", text)
@@ -386,10 +410,16 @@ class BuildContextMemory:
                         comps.append(clean)
 
         # Pattern 4: Danh sách so sánh chi tiết (- **Tên linh kiện:**)
+        # Chỉ nhận các mục thực sự giống tên linh kiện phần cứng, loại bỏ heading văn bản như "Hiệu năng", "Lưu ý".
         p4 = re.findall(r"^[\s\-\*]*\*\*([^*:\n]+?)\*\*\s*:", text, flags=re.MULTILINE)
         for c in p4:
             clean = c.strip()
-            if len(clean) > 3 and clean.lower() not in noise_words and clean not in comps:
+            if (
+                len(clean) > 3
+                and clean.lower() not in noise_words
+                and hw_signal_re.search(clean)
+                and clean not in comps
+            ):
                 comps.append(clean)
 
         # Pattern 5: Chuỗi đối đầu giữa các linh kiện: "giữa **Comp A vs Comp B**"

@@ -63,6 +63,18 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     query = state.get("user_query", "")
     session_id = state.get("session_id", "default_user")
 
+    # Fast-track -1 (Security Guardrail): Chặn tuyệt đối Prompt Injection, SQL/Cypher Injection, rò rỉ dữ liệu CSDL/PII (< 1ms)
+    from src.services.security_guard import detect_security_threat
+    threat = detect_security_threat(query)
+    if threat:
+        current_meta = dict(state.get("metadata") or {})
+        current_meta["security_category"] = threat["category"]
+        print(f"\n🛡️ [SECURITY GUARD] Chặn truy vấn nguy hiểm ({threat['category']}): '{query[:70]}'")
+        return {
+            "intent": "security_block",
+            "metadata": current_meta,
+        }
+
     # Lấy ngữ cảnh hội thoại, danh sách linh kiện và phân vùng comparison_context từ bộ nhớ phiên
     from src.agents.memory import agent_memory
     conv_context = agent_memory.get_conversation_context_str(session_id=session_id, limit=4)
@@ -128,6 +140,13 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     if rule_intent == "email_quote":
         print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [EMAIL_QUOTE]")
         return {"intent": "email_quote"}
+
+    # Fast-track cho câu hỏi chính sách/thông tin cửa hàng AI Build để luôn đi qua Store Policy RAG,
+    # tránh bị LLM Semantic Router phân loại nhầm sang general_qa rồi tự bịa địa chỉ/giờ mở cửa.
+    if rule_intent == "store_policy":
+        agent_memory.flush_on_intent_shift(session_id, "store_policy")
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [STORE_POLICY] (Fast-track RAG < 5ms)")
+        return {"intent": "store_policy"}
 
     # Fast-track cho lời chào thuần túy rất ngắn (<= 5 từ, không chứa đại từ/linh kiện)
     if rule_intent == "greeting" and len(q_lower.split()) <= 5:

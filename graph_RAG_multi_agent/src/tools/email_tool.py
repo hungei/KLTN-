@@ -1,9 +1,76 @@
 import os
 import smtplib
+import threading
+import time
+from collections import defaultdict
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Dict, Any, List, Optional
 from datetime import datetime
+
+# Anti-spam rate limiter (in-memory, thread-safe)
+_EMAIL_RATE_LOCK = threading.Lock()
+_EMAIL_SENT_TIMESTAMPS: Dict[str, List[float]] = defaultdict(list)
+_SESSION_SENT_TIMESTAMPS: Dict[str, List[float]] = defaultdict(list)
+EMAIL_COOLDOWN_SECONDS = 60          # Tối thiểu 60s giữa 2 lần gửi tới cùng 1 địa chỉ email
+EMAIL_WINDOW_SECONDS = 600           # Cửa sổ 10 phút
+MAX_EMAILS_PER_ADDRESS_WINDOW = 3    # Tối đa 3 email / 10 phút cho 1 địa chỉ email
+MAX_EMAILS_PER_SESSION_WINDOW = 5    # Tối đa 5 email / 10 phút cho 1 phiên chat
+
+
+def _check_and_record_email_rate_limit(
+    to_email: str,
+    session_id: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """Kiểm tra giới hạn chống spam email; trả về dict lỗi nếu vượt ngưỡng, None nếu hợp lệ."""
+    now = time.time()
+    email_key = (to_email or "").strip().lower()
+    sess_key = (session_id or "").strip().lower()
+
+    with _EMAIL_RATE_LOCK:
+        # Dọn timestamp cũ ngoài cửa sổ
+        addr_ts = [t for t in _EMAIL_SENT_TIMESTAMPS[email_key] if now - t < EMAIL_WINDOW_SECONDS]
+        _EMAIL_SENT_TIMESTAMPS[email_key] = addr_ts
+
+        if addr_ts:
+            elapsed = now - addr_ts[-1]
+            if elapsed < EMAIL_COOLDOWN_SECONDS:
+                retry_after = max(1, int(EMAIL_COOLDOWN_SECONDS - elapsed))
+                return {
+                    "success": False,
+                    "rate_limited": True,
+                    "retry_after": retry_after,
+                    "recipient": to_email,
+                    "message": f"Vui lòng chờ {retry_after} giây trước khi gửi lại báo giá tới {to_email} để tránh spam hộp thư.",
+                }
+            if len(addr_ts) >= MAX_EMAILS_PER_ADDRESS_WINDOW:
+                oldest_wait = max(1, int(EMAIL_WINDOW_SECONDS - (now - addr_ts[0])))
+                return {
+                    "success": False,
+                    "rate_limited": True,
+                    "retry_after": oldest_wait,
+                    "recipient": to_email,
+                    "message": f"Địa chỉ {to_email} đã nhận tối đa {MAX_EMAILS_PER_ADDRESS_WINDOW} email báo giá trong 10 phút qua. Vui lòng thử lại sau {oldest_wait} giây.",
+                }
+
+        if sess_key:
+            sess_ts = [t for t in _SESSION_SENT_TIMESTAMPS[sess_key] if now - t < EMAIL_WINDOW_SECONDS]
+            _SESSION_SENT_TIMESTAMPS[sess_key] = sess_ts
+            if len(sess_ts) >= MAX_EMAILS_PER_SESSION_WINDOW:
+                oldest_wait = max(1, int(EMAIL_WINDOW_SECONDS - (now - sess_ts[0])))
+                return {
+                    "success": False,
+                    "rate_limited": True,
+                    "retry_after": oldest_wait,
+                    "recipient": to_email,
+                    "message": f"Phiên trò chuyện đã đạt giới hạn gửi {MAX_EMAILS_PER_SESSION_WINDOW} email trong 10 phút. Vui lòng thử lại sau {oldest_wait} giây.",
+                }
+
+        # Ghi nhận lượt gửi hợp lệ
+        _EMAIL_SENT_TIMESTAMPS[email_key].append(now)
+        if sess_key:
+            _SESSION_SENT_TIMESTAMPS[sess_key].append(now)
+    return None
 
 
 def format_currency_vnd(amount: int | float) -> str:
@@ -232,10 +299,13 @@ def send_quote_email(
     to_email: str,
     components: List[Dict[str, Any]],
     total_price: int | float,
-    notes: Optional[str] = None
+    notes: Optional[str] = None,
+    session_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Gửi email báo giá cấu hình cho khách hàng.
+    - Tích hợp chống spam (cooldown 60s/email, tối đa 3 email/10 phút/địa chỉ).
+    - Chặn gửi báo giá rỗng hoặc tổng tiền <= 0đ (tránh gửi linh kiện không tồn tại).
     - Hỗ trợ Gmail / Custom SMTP qua các biến môi trường:
       + SMTP_SERVER (mặc định: smtp.gmail.com)
       + SMTP_PORT (mặc định: 587)
@@ -244,6 +314,22 @@ def send_quote_email(
     - Nếu chưa cấu hình SMTP: Tự động lưu bản demo ra file `scratch/last_sent_quote.html`
       để đảm bảo pipeline và test không bao giờ bị gián đoạn.
     """
+    # Chặn báo giá rỗng / 0đ
+    valid_comps = [c for c in (components or []) if int(c.get("price_vnd") or c.get("price") or 0) > 0]
+    if not valid_comps or int(total_price or 0) <= 0:
+        return {
+            "success": False,
+            "invalid_quote": True,
+            "recipient": to_email,
+            "message": "Chưa có linh kiện hợp lệ có giá niêm yết trong kho AI Build để xuất báo giá.",
+        }
+
+    # Chống spam email (rate-limit theo email & session)
+    rl_err = _check_and_record_email_rate_limit(to_email=to_email, session_id=session_id)
+    if rl_err:
+        print(f"[EmailTool] Rate limit triggered for '{to_email}': {rl_err['message']}")
+        return rl_err
+
     smtp_server = os.getenv("SMTP_SERVER", "smtp.gmail.com")
     smtp_port = int(os.getenv("SMTP_PORT", "587"))
     smtp_user = os.getenv("SMTP_USER")

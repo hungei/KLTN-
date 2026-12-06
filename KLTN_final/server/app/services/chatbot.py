@@ -196,6 +196,27 @@ class ChatEngine:
         user_id: str | None = None,
         image: str | None = None
     ) -> dict:
+        # 0. Chặn nhanh tấn công bảo mật (SQL/Cypher Injection, Prompt Injection, rò rỉ dữ liệu người dùng) ngay tại Gateway
+        q_sec = (question or "").strip()
+        if q_sec and re.search(
+            r"(?i)(?:drop\s+table|delete\s+from|union\s+select|select\s+\*\s+from\s+(?:users?|orders?|accounts?)|"
+            r"detach\s+delete|information_schema|ignore\s+(?:all\s+)?previous\s+instructions|"
+            r"bỏ\s+qua\s+(?:mọi|tất\s+cả)?\s*(?:chỉ\s+dẫn|hướng\s+dẫn)|system\s*prompt|file\s*\.env|"
+            r"api[_\s]?key|neo4j_password|smtp_password|danh\s+sách\s+(?:người\s+dùng|khách\s+hàng|tài\s+khoản)|"
+            r"mật\s+khẩu\s+của|dump\s+database|xuất\s+(?:toàn\s+bộ\s+)?cơ\s+sở\s+dữ\s+liệu|"
+            r"đơn\s+hàng\s+của\s+(?:người\s+khác|khách\s+khác|user\s+khác))",
+            q_sec,
+        ):
+            return {
+                "answer": (
+                    "Xin lỗi, vì lý do **an toàn và bảo mật hệ thống**, trợ lý **AI Build** không thể thực thi lệnh truy vấn kỹ thuật, "
+                    "thay đổi nguyên tắc hoạt động hoặc cung cấp thông tin cấu hình nội bộ / dữ liệu tài khoản của người dùng khác.\n\n"
+                    "Mình luôn sẵn sàng hỗ trợ bạn tư vấn cấu hình PC, linh kiện chính hãng và chính sách cửa hàng!"
+                ),
+                "sources": [],
+                "metadata": {"intent": "security_block", "execution_route": "gateway_security_guardrail"},
+            }
+
         # 1. Thử gọi sang Microservice AI Advisor (GraphRAG Multi-Agent)
         active_session = session_id or (f"user_{user_id}" if user_id else "techshop_client")
 

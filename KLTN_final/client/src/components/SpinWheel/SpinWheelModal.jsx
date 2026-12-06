@@ -57,8 +57,8 @@ const WHEEL_PRIZES = [
     points: 50,
     shortLabel: '+50 ĐIỂM',
     subLabel: 'Trị giá 50.000₫',
-    title: 'Thưởng +50 Điểm Tích Lũy (Tương đương 50.000 ₫)',
-    description: 'Cộng trực tiếp 50 điểm vào hồ sơ tài khoản để trừ thẳng 50.000 ₫ khi thanh toán đơn hàng.',
+    title: 'Thưởng +50 Điểm Tích Lũy (Trị giá 50.000 ₫)',
+    description: 'Đã cộng 50 điểm vào tài khoản — dùng để giảm trực tiếp 50.000 ₫ cho đơn hàng tiếp theo của bạn.',
     color: '#d97706',
   },
   {
@@ -489,8 +489,12 @@ export default function SpinWheelModal({ isOpen, onClose }) {
                       <CheckCircle2 className="h-6 w-6" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300 block">
-                        ĐÃ LƯU & ĐỒNG BỘ SỐ LƯỢNG VÀO KHO VOUCHER
+                      <span className="text-[11px] font-extrabold uppercase tracking-wide text-emerald-700 dark:text-emerald-300 block">
+                        {wonPrize.type === 'points'
+                          ? '🎉 Chúc mừng! Đã cộng điểm vào tài khoản'
+                          : wonPrize.type === 'gift'
+                            ? '🎉 Chúc mừng! Quà tặng đã sẵn sàng'
+                            : '🎉 Chúc mừng! Đã lưu vào Kho Voucher của bạn'}
                       </span>
                       <h4 className="text-sm font-black text-slate-900 dark:text-white leading-snug">
                         {wonPrize.title}

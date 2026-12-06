@@ -537,11 +537,28 @@ def node_greeting_handler(state: PCBuildState) -> Dict[str, Any]:
     }
 
 
+def node_security_guardrail(state: PCBuildState) -> Dict[str, Any]:
+    """
+    Node Security Guardrail:
+    Chặn các câu hỏi tấn công bảo mật (SQL/Cypher Injection, Prompt Injection, Jailbreak,
+    truy xuất CSDL/thông tin cá nhân/mật khẩu người dùng khác, rò rỉ .env/API key).
+    """
+    from src.services.security_guard import build_security_refusal
+    meta = state.get("metadata") or {}
+    category = meta.get("security_category", "general")
+    refusal = build_security_refusal(category)
+    return {
+        "final_output": refusal,
+        "intent": "security_block",
+        "execution_route": f"security_guardrail_{category}",
+    }
+
+
 def node_out_of_scope_guardrail(state: PCBuildState) -> Dict[str, Any]:
     """
     Node Out-of-Scope Guardrail:
     Khi nhận diện các chủ đề ngoài phạm vi chuyên môn:
-    - Nếu là Server / Xeon / ECC Registered / Macbook / iPhone: Phản hồi rõ TechShop chuyên về hệ sinh thái PC linh kiện phổ thông, không kinh doanh máy chủ chuyên dụng hoặc linh kiện Apple.
+    - Nếu là Server / Xeon / ECC Registered / Macbook / iPhone: Phản hồi rõ AI Build chuyên về hệ sinh thái PC linh kiện phổ thông, không kinh doanh máy chủ chuyên dụng hoặc linh kiện Apple.
     - Nếu là chủ đề đời sống (du lịch, ẩm thực, xe cộ, thời trang): Từ chối lịch sự, nêu rõ phạm vi hỗ trợ PC.
     """
     query = state.get("user_query", "")
@@ -549,20 +566,20 @@ def node_out_of_scope_guardrail(state: PCBuildState) -> Dict[str, Any]:
 
     if any(k in q_low for k in ["ram ecc", "ecc registered", "ram server", "xeon", "máy chủ", "server"]):
         out_of_scope_text = (
-            "Dạ chào bạn! Hiện tại TechShop chuyên sâu về hệ sinh thái **máy tính để bàn (PC gaming, đồ họa, văn phòng)** và linh kiện phần cứng phổ thông (Core i / Ryzen / RTX / Radeon).\n\n"
+            "Dạ chào bạn! Hiện tại **AI Build** chuyên sâu về hệ sinh thái **máy tính để bàn (PC gaming, đồ họa, văn phòng)** và linh kiện phần cứng phổ thông (Core i / Ryzen / RTX / Radeon).\n\n"
             "Cửa hàng **chưa kinh doanh dòng máy chủ chuyên dụng (Server)** cũng như các linh kiện máy chủ như CPU Intel Xeon hay RAM ECC Registered.\n\n"
-            "💡 Nếu bạn có nhu cầu xây dựng cấu hình máy trạm Workstation hoặc PC đa nhiệm chạy giả lập, render đồ họa bằng linh kiện dân dụng cao cấp, bạn cứ chia sẻ mức ngân sách để mình hỗ trợ tư vấn phương án tối ưu nhất nhé!"
+            "Nếu bạn có nhu cầu xây dựng cấu hình máy trạm Workstation hoặc PC đa nhiệm chạy giả lập, render đồ họa bằng linh kiện dân dụng cao cấp, bạn cứ chia sẻ mức ngân sách để mình hỗ trợ tư vấn phương án tối ưu nhất nhé!"
         )
     elif any(k in q_low for k in ["macbook", "pin macbook", "sạc macbook", "iphone", "ipad", "apple"]):
         out_of_scope_text = (
-            "Dạ chào bạn! Hiện tại TechShop tập trung vào **máy tính để bàn (PC)** và các dòng laptop Windows phổ thông. Cửa hàng chưa hỗ trợ thay thế linh kiện, pin sạc hoặc sửa chữa chuyên biệt cho các thiết bị của Apple (MacBook, iPhone, iPad).\n\n"
-            "💡 Bạn có thể liên hệ các trung tâm bảo hành ủy quyền của Apple (AASP) để được hỗ trợ linh kiện chính hãng tốt nhất nhé. Nếu bạn cần tư vấn bất kỳ cấu hình PC hay phụ kiện máy tính nào, mình luôn sẵn sàng hỗ trợ!"
+            "Dạ chào bạn! Hiện tại **AI Build** tập trung vào **máy tính để bàn (PC)** và các dòng laptop Windows phổ thông. Cửa hàng chưa hỗ trợ thay thế linh kiện, pin sạc hoặc sửa chữa chuyên biệt cho các thiết bị của Apple (MacBook, iPhone, iPad).\n\n"
+            "Bạn có thể liên hệ các trung tâm bảo hành ủy quyền của Apple (AASP) để được hỗ trợ linh kiện chính hãng tốt nhất nhé. Nếu bạn cần tư vấn bất kỳ cấu hình PC hay phụ kiện máy tính nào, mình luôn sẵn sàng hỗ trợ!"
         )
     else:
         out_of_scope_text = (
-            "Dạ chào bạn! Mình là **PC Advisor** – trợ lý tư vấn chuyên sâu về phần cứng máy tính và giải pháp build PC của TechShop.\n\n"
+            "Dạ chào bạn! Mình là **AI Build Advisor** – trợ lý tư vấn chuyên sâu về phần cứng máy tính và giải pháp build PC của **AI Build**.\n\n"
             "Câu hỏi của bạn hiện nằm ngoài phạm vi chuyên môn của mình (mình chưa hỗ trợ các chủ đề về đời sống, du lịch, thời trang, ẩm thực, xe cộ hay tài chính ngoài máy tính).\n\n"
-            "💡 Bạn có thể hỏi mình bất kỳ thông tin nào về **tư vấn build PC, nâng cấp linh kiện (CPU, VGA, RAM, SSD...), kiểm tra tương thích phần cứng hay chẩn đoán sự cố máy tính** — mình luôn sẵn sàng đồng hành cùng bạn!"
+            "Bạn có thể hỏi mình bất kỳ thông tin nào về **tư vấn build PC, nâng cấp linh kiện (CPU, VGA, RAM, SSD...), kiểm tra tương thích phần cứng, chính sách cửa hàng hay chẩn đoán sự cố máy tính** — mình luôn sẵn sàng đồng hành cùng bạn!"
         )
 
     return {
@@ -1932,44 +1949,38 @@ def node_general_qa_handler(state: PCBuildState) -> Dict[str, Any]:
 
 def node_store_policy_handler(state: PCBuildState) -> Dict[str, Any]:
     """
-    Node 2C (Store Policy & FAQ):
-    Giải đáp thắc mắc về cửa hàng & chính sách với giọng điệu mềm mại, tự nhiên, lễ phép như người thật:
-    - Địa chỉ showroom, bãi đậu xe ô tô & xe máy miễn phí
-    - Giờ mở cửa các ngày trong tuần (đến 21:30) và Chủ Nhật/Lễ (đến 20:30)
-    - Bảo hành 1 đổi 1 trong 30 ngày, 24-36 tháng chính hãng, vệ sinh tra keo trọn đời
-    - Trả góp 0%, VietQR SePay, thanh toán quẹt thẻ
-    - Giao hàng hỏa tốc 2h nội thành, ship COD toàn quốc đồng kiểm
+    Node 2C (Store Policy & FAQ — Grounded RAG):
+    Truy xuất trực tiếp từ tài liệu chính thức KNOWLEDGE_BASE_CHINH_SACH_LAPTOPAI.md (Single Source of Truth)
+    của AI Build để trả lời chính xác 100%, không bịa thông tin và không mâu thuẫn giữa các kênh.
     """
+    from src.services.store_knowledge import retrieve_store_policy_chunks
+
     query = state.get("user_query", "")
+    rag_chunks = retrieve_store_policy_chunks(query, top_k=4)
     policy = search_store_policy(query)
-    q_low = query.lower()
+
+    grounded_context = "\n\n---\n\n".join(
+        f"[{c['title']}]\n{c['content']}" for c in rag_chunks
+    ) if rag_chunks else (policy.get("content", "") if policy else "")
 
     soft_answer = None
     try:
         from src.agents.definition import get_default_llm
         llm = get_default_llm()
-        if llm:
+        if llm and grounded_context:
             sys_prompt = (
-                "Bạn là tư vấn viên thân thiện, tận tâm, lịch sự và chu đáo của cửa hàng máy tính LaptopAI.\n"
-                "Nhiệm vụ của bạn là giải đáp thắc mắc của khách hàng về cửa hàng, thông tin dịch vụ hoặc chính sách bán hàng.\n"
-                "QUY TẮC PHẢN HỒI (BẮT BUỘC):\n"
-                "1. XƯNG HÔ MỀM MẠI NHƯ NGƯỜI THẬT: Luôn mở đầu bằng lời chào ấm áp, lễ phép ('Dạ em chào anh/chị ạ...', xưng 'em', gọi 'anh/chị').\n"
-                "2. TRẢ LỜI ĐÚNG TRỌNG TÂM TRƯỚC TIÊN: Trả lời trực tiếp ngay vào câu hỏi của khách hàng ở câu đầu tiên (ví dụ khách hỏi có chỗ đậu xe ô tô không thì khẳng định ngay cửa hàng có bãi đậu ô tô miễn phí và có bảo vệ trông coi; khách hỏi giờ mở cửa tối thì trả lời rõ mở đến 21:30 các ngày trong tuần).\n"
-                "3. TUYỆT ĐỐI KHÔNG DÙNG TIÊU ĐỀ THÔ CỨNG: Tuyệt đối không viết '### 🏢 THÔNG TIN CỬA HÀNG...' hoặc dập nguyên khối gạch đầu dòng vô cảm như bot rập khuôn.\n"
-                "4. THÔNG TIN THỰC TẾ:\n"
-                "   - Showroom: 123 Đường Công Nghệ, Quận 1, TP. Hồ Chí Minh.\n"
-                "   - Giờ làm việc: Thứ Hai - Thứ Bảy từ 08:30 – 21:30 (không nghỉ trưa, phục vụ cả buổi tối); Chủ Nhật & Ngày Lễ từ 09:00 – 20:30.\n"
-                "   - Đậu xe: Bãi đậu xe máy và ô tô rộng rãi, hoàn toàn MIỄN PHÍ ngay trước cửa hàng, có bảo vệ túc trực trông xe chu đáo.\n"
-                "   - Bảo hành: 1 đổi 1 trong 30 ngày đầu tiên nếu có lỗi kỹ thuật; linh kiện chính hãng 24 - 36 tháng; vệ sinh PC & tra keo tản nhiệt miễn phí trọn đời.\n"
-                "   - Đổi trả: Đổi sang linh kiện khác miễn phí trong 7 ngày đầu nếu còn nguyên seal/hộp.\n"
-                "   - Trả góp & Thanh toán: Trả góp 0% thẻ tín dụng qua 25 ngân hàng hoặc xét duyệt CCCD chỉ 15 phút; hỗ trợ chuyển khoản VietQR SePay tự động, quẹt thẻ POS.\n"
-                "   - Giao hàng: Giao hỏa tốc 2 giờ nội thành; ship COD toàn quốc đóng thùng xốp chống sốc 2 lớp an toàn, cho phép đồng kiểm trước khi nhận.\n"
-                "   - Hotline / Kỹ thuật: 1900 xxxx (hỗ trợ 24/7).\n"
-                "5. KẾT THÚC THÂN THIỆN: Khép lại bằng lời mời hoặc câu hỏi mở nhẹ nhàng sẵn sàng hỗ trợ tiếp theo."
+                "Bạn là tư vấn viên chăm sóc khách hàng tận tâm, lịch sự và chính xác của cửa hàng công nghệ **AI Build** (`https://aibuild.ap.vn`).\n"
+                "Nhiệm vụ của bạn là trả lời câu hỏi của khách hàng DỰA HOÀN TOÀN VÀO TÀI LIỆU CHÍNH THỨC CỦA AI BUILD bên dưới.\n"
+                "QUY TẮC BẮT BUỘC:\n"
+                "1. CHÍNH XÁC TUYỆT ĐỐI (GROUNDED RAG): Chỉ sử dụng số liệu, địa chỉ, giờ mở cửa, hotline, email, chính sách bảo hành/đổi trả/thanh toán/điểm thưởng CÓ TRONG TÀI LIỆU. Tuyệt đối KHÔNG tự bịa địa chỉ, số điện thoại hay chính sách không có trong tài liệu.\n"
+                "2. NẾU TÀI LIỆU KHÔNG NÊU RÕ: Nói thẳng nhẹ nhàng rằng thông tin chi tiết đó chưa được cập nhật sẵn, và hướng dẫn khách liên hệ Hotline `1900 1234` hoặc email `support@aibuild.ap.vn` để được xác nhận ngay.\n"
+                "3. TRẢ LỜI TRỌNG TÂM, TỰ NHIÊN: Mở đầu lịch sự ('Dạ chào bạn...'), đi thẳng vào đúng câu hỏi của khách hàng, trình bày ngắn gọn, rõ ràng, dễ đọc (không chèn tiêu đề thô cứng kiểu '### THÔNG TIN CỬA HÀNG...').\n"
+                "4. THƯƠNG HIỆU NHẤT QUÁN: Luôn gọi tên cửa hàng là **AI Build**, website là `https://aibuild.ap.vn`, email là `support@aibuild.ap.vn` (tuyệt đối không nhắc TechShop hay LaptopAI).\n\n"
+                f"=== TÀI LIỆU CHÍNH THỨC CỦA AI BUILD ===\n{grounded_context}\n======================================="
             )
             messages = [
                 {"role": "system", "content": sys_prompt},
-                {"role": "user", "content": f"Câu hỏi của khách: {query}"}
+                {"role": "user", "content": f"Câu hỏi của khách hàng: {query}"}
             ]
             resp = llm.call(messages)
             if resp and resp.strip():
@@ -1978,59 +1989,25 @@ def node_store_policy_handler(state: PCBuildState) -> Dict[str, Any]:
         print(f"[node_store_policy_handler] LLM generation note: {e}")
 
     if not soft_answer:
-        # Fallback mềm mại theo ngữ cảnh câu hỏi nếu LLM bận
-        if any(k in q_low for k in ["ô tô", "oto", "xe hơi", "đậu xe", "gửi xe", "bãi xe", "chỗ để xe"]):
+        if rag_chunks:
+            top_content = rag_chunks[0]["content"]
             soft_answer = (
-                "Dạ em chào anh/chị ạ! Cửa hàng LaptopAI tại **123 Đường Công Nghệ, Quận 1, TP.HCM** có bãi đậu xe máy và xe ô tô hoàn toàn miễn phí ngay trước showroom, "
-                "có nhân viên bảo vệ túc trực hỗ trợ dắt xe và trông coi cẩn thận nên anh/chị có thể hoàn toàn an tâm ghé trải nghiệm máy nhé ạ.\n\n"
-                "Cửa hàng mở cửa từ 08:30 đến 21:30 (Thứ 2 đến Thứ 7) và 09:00 đến 20:30 (Chủ Nhật). Khi nào anh/chị ghé qua, nếu cần hướng dẫn đường đi anh/chị có thể gọi hotline **1900 xxxx** để bên em hỗ trợ đón tiếp chu đáo ạ!"
-            )
-        elif any(k in q_low for k in ["giờ", "mấy giờ", "mở cửa", "đóng cửa", "tối", "chủ nhật", "lễ", "làm việc"]):
-            soft_answer = (
-                "Dạ em chào anh/chị ạ! Về thời gian mở cửa, LaptopAI phục vụ liên tục xuyên suốt trong tuần như sau ạ:\n\n"
-                "- **Thứ Hai đến Thứ Bảy:** Mở cửa từ **08:30 đến 21:30** (làm việc thông trưa và mở cửa suốt buổi tối để anh/chị tiện ghé sau giờ làm).\n"
-                "- **Chủ Nhật & Ngày Lễ:** Mở cửa từ **09:00 đến 20:30**.\n\n"
-                "Showroom bên em tại **123 Đường Công Nghệ, Quận 1**. Anh/chị có thể ghé bất kỳ lúc nào để xem trực tiếp linh kiện và nhận tư vấn cấu hình từ các bạn kỹ thuật viên nhé ạ!"
-            )
-        elif any(k in q_low for k in ["bảo hành", "1 đổi 1", "hư", "lỗi", "sửa chữa", "đổi trả"]):
-            soft_answer = (
-                "Dạ em chào anh/chị ạ! Khi mua sắm linh kiện và ráp PC tại LaptopAI, anh/chị hoàn toàn yên tâm về dịch vụ hậu mãi ạ:\n\n"
-                "- **Chính sách 1 đổi 1:** Áp dụng ngay trong vòng **30 ngày đầu tiên** nếu sản phẩm có lỗi từ nhà sản xuất.\n"
-                "- **Thời hạn bảo hành:** Toàn bộ linh kiện mới được bảo hành chính hãng từ **24 đến 36 tháng**.\n"
-                "- **Đặc quyền trọn đời:** Bên em hỗ trợ **vệ sinh máy và tra keo tản nhiệt định kỳ hoàn toàn miễn phí trọn đời máy**.\n\n"
-                "Nếu máy có bất kỳ vấn đề gì cần hỗ trợ, anh/chị chỉ cần gọi hotline **1900 xxxx** hoặc mang trực tiếp qua showroom để các bạn kỹ thuật kiểm tra ngay cho anh/chị nhé ạ!"
-            )
-        elif any(k in q_low for k in ["trả góp", "lãi suất", "thẻ tín dụng", "cccd", "thanh toán", "vietqr", "sepay"]):
-            soft_answer = (
-                "Dạ em chào anh/chị ạ! LaptopAI hỗ trợ đa dạng phương thức trả góp và thanh toán rất linh hoạt:\n\n"
-                "- **Trả góp 0% lãi suất qua thẻ tín dụng:** Hỗ trợ hơn 25 ngân hàng lớn, thủ tục quẹt thẻ hoặc duyệt online chỉ trong 5 phút.\n"
-                "- **Trả góp qua CCCD:** Hỗ trợ qua các đối tác tài chính uy tín (HD Saison, Home Credit, FE Credit), chỉ cần CCCD gắn chip, xét duyệt nhanh 15 phút và trả trước từ 10% - 30%.\n"
-                "- **Thanh toán nhanh:** Hỗ trợ quét mã VietQR tự động qua SePay, quẹt thẻ POS hoặc tiền mặt tại quầy.\n\n"
-                "Anh/chị đang quan tâm đến hình thức trả góp nào để em hướng dẫn chi tiết hồ sơ cho mình nhé ạ?"
-            )
-        elif any(k in q_low for k in ["giao hàng", "ship", "vận chuyển", "lắp đặt"]):
-            soft_answer = (
-                "Dạ em chào anh/chị ạ! Bên em có chính sách giao hàng và lắp đặt rất tiện lợi:\n\n"
-                "- **Nội thành TP.HCM:** Giao hàng hỏa tốc trong **2 giờ**; miễn phí vận chuyển và hỗ trợ kỹ thuật viên đến tận nơi lắp đặt, cài đặt hoàn thiện cho dàn PC nguyên bộ.\n"
-                "- **Các tỉnh thành toàn quốc:** Ship chuyển phát nhanh đóng thùng xốp chống sốc 2 lớp có bảo hiểm hàng hóa, thời gian từ 1 - 3 ngày và anh/chị được **đồng kiểm cùng bưu tá trước khi nhận hàng**.\n\n"
-                "Anh/chị đang ở khu vực nào để em kiểm tra thời gian giao hàng chính xác cho mình nhé ạ!"
+                f"Dạ chào bạn! Em xin gửi thông tin chính thức từ **AI Build** liên quan đến câu hỏi của bạn:\n\n"
+                f"{top_content}\n\n"
+                f"Nếu cần hỗ trợ thêm, bạn có thể liên hệ tổng đài **1900 1234**, email `support@aibuild.ap.vn` hoặc truy cập `https://aibuild.ap.vn` nhé!"
             )
         else:
             p_content = policy.get("content", "") if policy else ""
             soft_answer = (
-                f"Dạ em chào anh/chị ạ! Em xin phép gửi anh/chị thông tin từ cửa hàng LaptopAI như sau nhé ạ:\n\n"
+                f"Dạ chào bạn! Em xin gửi thông tin chính sách từ **AI Build**:\n\n"
                 f"{p_content}\n\n"
-                f"Cửa hàng bên em tại **123 Đường Công Nghệ, Quận 1, TP.HCM** (có bãi đậu ô tô miễn phí và mở cửa từ 08:30 đến 21:30 hàng ngày). "
-                f"Anh/chị cần em hỗ trợ thêm chi tiết nào cứ nhắn em, em luôn sẵn sàng giải đáp ạ!"
+                f"Bạn có thể liên hệ hotline **1900 1234** hoặc truy cập `https://aibuild.ap.vn` để được hỗ trợ chi tiết hơn nhé!"
             )
 
-    if "THÔNG TIN CỬA HÀNG" not in soft_answer.upper():
-        soft_answer = f"### 🏢 THÔNG TIN CỬA HÀNG & CHÍNH SÁCH LAPTOPAI\n\n{soft_answer}"
-
     return {
-        "policy_result": {"content": soft_answer, "title": "Thông tin Cửa hàng LaptopAI"},
+        "policy_result": {"content": soft_answer, "title": "Thông tin Cửa hàng AI Build"},
         "final_output": soft_answer,
-        "execution_route": "langgraph_store_policy"
+        "execution_route": "langgraph_store_policy_rag"
     }
 
 
@@ -2499,13 +2476,25 @@ def node_email_quote_handler(state: PCBuildState) -> Dict[str, Any]:
 
     recipient_email = email_match.group(0)
 
+    # 1.5. Phát hiện yêu cầu spam gửi lặp nhiều lần (VD: "gửi tôi hai chục lần", "gửi 20 lần", "spam")
+    q_low = query.lower()
+    spam_phrases = [
+        "hai chục lần", "chục lần", "trăm lần", "nghìn lần", "ngàn lần",
+        "nhiều lần", "liên tục", "gửi đi gửi lại", "spam", "bom mail", "dội bom",
+    ]
+    num_repeat_match = re.search(r"\b(\d+)\s*(?:lần|lan|email|mail|bản)\b", q_low)
+    requested_multi_send = (
+        any(p in q_low for p in spam_phrases)
+        or (num_repeat_match is not None and int(num_repeat_match.group(1)) > 1)
+    )
+
     # 2. Kiểm tra xem trong phiên đã có cấu hình nào được tư vấn chưa
     if not recent_comps:
         msg = (
-            f"Dạ em đã ghi nhận email `{recipient_email}` của bạn rồi ạ! 💌\n\n"
-            "Tuy nhiên, hiện tại hệ thống chưa lưu cấu hình (chưa có cấu hình máy cụ thể nào được chốt) trong cuộc trò chuyện. "
-            "Bạn có thể chia sẻ thêm cho em biết **mức ngân sách** và **nhu cầu sử dụng chính** (chơi game, thiết kế đồ họa, hay công việc) "
-            "để em tư vấn dàn máy tối ưu nhất trước khi gửi báo giá chính thức nhé!"
+            f"Dạ em đã ghi nhận email `{recipient_email}` của bạn rồi ạ!\n\n"
+            "Tuy nhiên, hiện tại trong cuộc trò chuyện chưa có cấu hình PC hoặc sản phẩm có sẵn giá niêm yết nào được chốt để lập báo giá. "
+            "Bạn có thể chia sẻ thêm **mức ngân sách** và **nhu cầu sử dụng chính** (chơi game, đồ họa, văn phòng...) "
+            "để em lên cấu hình sẵn hàng tại AI Build kèm giá chính xác rồi gửi báo giá ngay cho bạn nhé!"
         )
         return {
             "final_output": msg,
@@ -2514,17 +2503,26 @@ def node_email_quote_handler(state: PCBuildState) -> Dict[str, Any]:
         }
 
     # 3. Định dạng và tính toán chính xác đơn giá từng linh kiện từ Neo4j Knowledge Graph
+    invalid_heading_names = {
+        "hiệu năng", "lưu ý", "lưu ý quan trọng", "kết luận", "tổng quan", "nhận xét",
+        "gợi ý", "khuyến nghị", "đánh giá", "tương thích", "hỗ trợ", "ưu điểm", "nhược điểm",
+        "thông số", "đặc điểm", "giá bán", "bảo hành", "nhiệt độ", "linh kiện", "phần cứng",
+    }
     total_price = 0
     formatted_comps = []
+    unpriced_names = []
     for c in recent_comps:
         if isinstance(c, dict):
-            price = c.get("price_vnd") or c.get("price") or 0
-            name = c.get("name") or c.get("ten_san_pham") or "Linh kiện"
+            price = int(round(float(c.get("price_vnd") or c.get("price") or 0)))
+            name = str(c.get("name") or c.get("ten_san_pham") or "").strip()
             category = c.get("category") or "Phần cứng"
         else:
-            name = str(c)
+            name = str(c).strip()
             price = 0
             category = "Phần cứng"
+
+        if not name or name.lower() in invalid_heading_names:
+            continue
 
         # Tra cứu giá số học thực tế nếu giá đang bằng 0 hoặc chưa có giá
         if price <= 0:
@@ -2537,20 +2535,39 @@ def node_email_quote_handler(state: PCBuildState) -> Dict[str, Any]:
                 if not category or category == "Phần cứng":
                     category = comp_obj.get("category") or comp_obj.get("loai_linh_kien") or "Phần cứng"
             if price <= 0:
-                price = get_component_price(name, category=category)
+                price = int(get_component_price(name, category=category) or 0)
             if price <= 0:
-                price = _get_comp_price(name)
+                price = int(_get_comp_price(name) or 0)
 
-        total_price += price
-        formatted_comps.append({
-            "name": name,
-            "category": category,
-            "price_vnd": price
-        })
+        if price > 0:
+            total_price += price
+            formatted_comps.append({
+                "name": name,
+                "category": category,
+                "price_vnd": price
+            })
+        else:
+            unpriced_names.append(name)
 
-    # Nếu tổng tiền tính nhẩm vẫn bằng 0 nhưng build_ctx đã có total_price chính xác
-    if total_price <= 0 and build_ctx and build_ctx.get("total_price"):
-        total_price = int(build_ctx["total_price"])
+    # Nếu không có linh kiện thực tế nào có giá niêm yết trong kho -> TUYỆT ĐỐI KHÔNG gửi báo giá rác 0đ
+    if not formatted_comps or total_price <= 0:
+        unpriced_hint = ""
+        if unpriced_names:
+            sample_missing = ", ".join(f"**{n}**" for n in unpriced_names[:3])
+            unpriced_hint = f"Các linh kiện/thông số bạn vừa trao đổi ({sample_missing}) hiện **chưa có sẵn giá niêm yết trong kho AI Build**"
+        else:
+            unpriced_hint = "Hệ thống hiện **chưa ghi nhận linh kiện/cấu hình cụ thể nào có sẵn giá niêm yết trong kho AI Build**"
+
+        msg = (
+            f"Dạ em đã ghi nhận email `{recipient_email}` của bạn rồi ạ!\n\n"
+            f"Tuy nhiên, {unpriced_hint}, nên em không thể xuất bản báo giá chính thức (để tránh gửi email báo giá trống 0 ₫ hoặc sai thông tin sản phẩm).\n\n"
+            "Bạn có thể cho em biết **ngân sách dự kiến** hoặc tên sản phẩm có sẵn trong danh mục AI Build để em lên bảng cấu hình + giá niêm yết chính xác rồi gửi ngay về hộp thư cho bạn nhé!"
+        )
+        return {
+            "final_output": msg,
+            "intent": "email_quote",
+            "execution_route": "fast_lane_email_unpriced_blocked"
+        }
 
     # 4. Chuẩn bị phân tích kỹ thuật chuyên sâu (loại bỏ từ ngữ nội bộ kỹ thuật số)
     ai_tech_notes = ""
@@ -2575,23 +2592,40 @@ def node_email_quote_handler(state: PCBuildState) -> Dict[str, Any]:
             "luồng gió thùng máy đối lưu thông thoáng và nguồn cấp điện đạt chuẩn ổn định lâu dài."
         )
 
-    # 5. Gửi email báo giá
+    # 5. Gửi email báo giá (kèm chống spam rate-limit theo email & session)
     send_res = send_quote_email(
         to_email=recipient_email,
         components=formatted_comps,
         total_price=total_price,
-        notes=ai_tech_notes
+        notes=ai_tech_notes,
+        session_id=session_id,
     )
 
-    total_str = f"{int(total_price):,} ₫".replace(",", ".") if total_price > 0 else "Đang cập nhật"
+    if send_res.get("rate_limited"):
+        retry_after = send_res.get("retry_after", 60)
+        msg = (
+            f"Để bảo vệ hộp thư của bạn khỏi tình trạng spam, hệ thống **AI Build** giới hạn mỗi địa chỉ email chỉ nhận tối đa **1 bản báo giá / phút** (và tối đa 3 bản / 10 phút).\n\n"
+            f"Bạn vui lòng kiểm tra lại hộp thư `{recipient_email}` (bao gồm mục Quảng cáo/Spam) hoặc thử lại sau **{retry_after} giây** nhé!"
+        )
+        return {
+            "final_output": msg,
+            "intent": "email_quote",
+            "execution_route": "fast_lane_email_rate_limited"
+        }
+
+    total_str = f"{int(total_price):,} ₫".replace(",", ".")
+    anti_spam_note = (
+        "\n\n*Lưu ý chống spam:* Hệ thống AI Build chỉ gửi **duy nhất 1 bản báo giá** cho mỗi yêu cầu để tránh làm phiền hộp thư của bạn."
+        if requested_multi_send else ""
+    )
     msg = (
-        f"Dạ em đã gửi bản báo giá chi tiết cấu hình máy qua email cho bạn rồi nhé! 💌\n\n"
-        f"✨ **Thông tin báo giá:**\n"
+        f"Dạ em đã gửi bản báo giá chi tiết cấu hình máy qua email cho bạn rồi nhé!\n\n"
+        f"**Thông tin báo giá:**\n"
         f"- **Email nhận:** `{recipient_email}`\n"
         f"- **Tổng ngân sách:** **{total_str}** *(Trọn bộ {len(formatted_comps)} linh kiện chính hãng)*\n\n"
         f"Bản báo giá gồm bảng chi tiết từng linh kiện, đơn giá niêm yết và đánh giá tương thích phần cứng đã được gửi tới hộp thư của bạn. "
-        f"Bạn kiểm tra hộp thư đến (hoặc hòm thư Quảng cáo/Spam) nhé!\n\n"
-        f"💡 **Hỗ trợ từ TechShop:** Nếu bạn muốn tùy chỉnh bất kỳ linh kiện nào (ví dụ: đổi mẫu vỏ case, nâng thêm RAM hay tăng dung lượng ổ cứng), "
+        f"Bạn kiểm tra hộp thư đến (hoặc hòm thư Quảng cáo/Spam) nhé!{anti_spam_note}\n\n"
+        f"**Hỗ trợ từ AI Build:** Nếu bạn muốn tùy chỉnh bất kỳ linh kiện nào (ví dụ: đổi mẫu vỏ case, nâng thêm RAM hay tăng dung lượng ổ cứng), "
         f"bạn cứ nhắn cho em để được điều chỉnh ngay nhé!"
     )
 
