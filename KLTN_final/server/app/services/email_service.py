@@ -44,6 +44,12 @@ def is_deliverable_email(email: Optional[str]) -> bool:
     return True
 
 
+BRAND_NAME = "AI Build"
+BRAND_LEGAL_NAME = "CÔNG TY TNHH CÔNG NGHỆ AI BUILD VIỆT NAM"
+SITE_URL = "https://aibuild.ap.vn"
+SUPPORT_EMAIL = "support@aibuild.ap.vn"
+
+
 def format_currency_vnd(amount: int | float) -> str:
     """Định dạng số tiền sang chuẩn VND."""
     try:
@@ -61,7 +67,7 @@ def generate_order_confirmation_html(
     now_str = datetime.now().strftime("%d/%m/%Y %H:%M")
     order_id = getattr(order, "id", "N/A")
     phone = getattr(order, "phone", "") or "Chưa cung cấp"
-    shipping_address = getattr(order, "shipping_address", "") or "Nhận tại showroom TechShop"
+    shipping_address = getattr(order, "shipping_address", "") or f"Nhận tại showroom {BRAND_NAME}"
     payment_method_raw = getattr(order, "payment_method", "cod").lower()
     payment_method_title = "Thanh toán khi nhận hàng (COD)" if payment_method_raw == "cod" else "Chuyển khoản ngân hàng / VNPay / MoMo"
     total_price = getattr(order, "total_price", 0)
@@ -79,7 +85,7 @@ def generate_order_confirmation_html(
     # Danh sách sản phẩm dạng thẻ hiện đại
     items_html = ""
     for idx, item in enumerate(items, 1):
-        name = getattr(item, "product_name", "Linh kiện phần cứng TechShop")
+        name = getattr(item, "product_name", f"Linh kiện phần cứng {BRAND_NAME}")
         qty = getattr(item, "qty", 1)
         price = getattr(item, "unit_price", 0)
         line_total = price * qty
@@ -155,13 +161,13 @@ def generate_order_confirmation_html(
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Xác nhận đơn hàng #{order_id} - {settings.store_name}</title>
+    <title>Xác nhận đơn hàng #{order_id} - {BRAND_NAME}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; color: #1e293b;">
     
     <!-- Preheader ẩn cho trình đọc mail -->
     <div style="display:none;font-size:1px;color:#f8fafc;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;">
-        Đơn hàng #{order_id} của bạn tại TechShop đã được xác nhận thành công. Tổng thanh toán: {format_currency_vnd(total_price)}.
+        Đơn hàng #{order_id} của bạn tại {BRAND_NAME} đã được xác nhận thành công. Tổng thanh toán: {format_currency_vnd(total_price)}.
     </div>
 
     <!-- Container Chính -->
@@ -205,7 +211,7 @@ def generate_order_confirmation_html(
                                 Cảm ơn bạn đã đặt hàng!
                             </h1>
                             <p style="margin: 10px auto 0 auto; max-width: 460px; font-size: 15px; color: #475569; line-height: 1.6;">
-                                Xin chào <strong>{user_name}</strong>, đơn hàng <strong style="color: #0284c7;">#{order_id}</strong> đã được hệ thống TechShop tiếp nhận và đang được kỹ thuật viên chuẩn bị đóng gói cẩn thận.
+                                Xin chào <strong>{user_name}</strong>, đơn hàng <strong style="color: #0284c7;">#{order_id}</strong> đã được hệ thống {BRAND_NAME} tiếp nhận và đang được kỹ thuật viên chuẩn bị đóng gói cẩn thận.
                             </p>
 
                             <!-- Progress Stepper -->
@@ -346,7 +352,7 @@ def generate_order_confirmation_html(
                     <!-- 6. Call To Action Button -->
                     <tr>
                         <td style="padding: 0 32px 32px 32px; text-align: center;">
-                            <a href="http://localhost:5173/orders" style="display: inline-block; background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color: #ffffff; text-decoration: none; padding: 15px 36px; border-radius: 10px; font-weight: 700; font-size: 15px; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35); letter-spacing: 0.3px;">
+                            <a href="{SITE_URL}/orders" style="display: inline-block; background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color: #ffffff; text-decoration: none; padding: 15px 36px; border-radius: 10px; font-weight: 700; font-size: 15px; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35); letter-spacing: 0.3px;">
                                 🔍 Xem Chi Tiết & Theo Dõi Đơn Hàng
                             </a>
                             <div style="margin-top: 14px; font-size: 13px; color: #64748b;">
@@ -385,13 +391,13 @@ def generate_order_confirmation_html(
                     <tr>
                         <td style="background-color: #ffffff; padding: 28px 32px; text-align: center; font-size: 12px; color: #94a3b8; line-height: 1.6;">
                             <div style="font-weight: 700; color: #64748b; margin-bottom: 6px;">
-                                CÔNG TY TNHH PHẦN CỨNG & CÔNG NGHỆ TECHSHOP VIỆT NAM
+                                {BRAND_LEGAL_NAME}
                             </div>
                             <div>
-                                Showroom: Khu Công Nghệ Cao, TP. Thủ Đức, TP. Hồ Chí Minh | Hotline: 1900 6868
+                                Website: <a href="{SITE_URL}" style="color: #2563eb; text-decoration: none;">aibuild.ap.vn</a> | Hotline: 1900 6868
                             </div>
-                            <div style="margin-top: 8px; color: #cbd5e1;">
-                                Email này được gửi tự động từ hệ thống quản lý đơn hàng TechShop. Quý khách không cần trả lời email này.
+                            <div style="margin-top: 8px; color: #94a3b8;">
+                                Email này được gửi tự động từ hệ thống quản lý đơn hàng {BRAND_NAME}. Quý khách không cần trả lời email này.
                             </div>
                         </td>
                     </tr>
@@ -412,7 +418,7 @@ def generate_promotional_html(
     content: str,
     coupon_code: Optional[str] = None,
     discount_text: Optional[str] = None,
-    cta_url: str = "http://localhost:5173/products"
+    cta_url: str = f"{SITE_URL}/products"
 ) -> str:
     """Tạo mẫu email thông báo khuyến mãi / chiến dịch marketing chuẩn sàn thương mại điện tử chuyên nghiệp."""
     now_str = datetime.now().strftime("%d/%m/%Y")
@@ -445,13 +451,13 @@ def generate_promotional_html(
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{campaign_title} - {settings.store_name}</title>
+    <title>{campaign_title} - {BRAND_NAME}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; color: #1e293b;">
     
     <!-- Preheader ẩn cho trình đọc mail -->
     <div style="display:none;font-size:1px;color:#f1f5f9;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;">
-        {headline} - Ưu đãi đặc quyền dành riêng cho khách hàng TechShop.
+        {headline} - Ưu đãi đặc quyền dành riêng cho khách hàng {BRAND_NAME}.
     </div>
 
     <!-- Container Chính -->
@@ -495,7 +501,7 @@ def generate_promotional_html(
                                 {headline}
                             </h1>
                             <p style="margin: 12px auto 0 auto; max-width: 480px; font-size: 14px; color: #cbd5e1; line-height: 1.6;">
-                                Nâng cấp dàn PC, đồ họa và gaming gear mơ ước với mức giá tốt nhất năm tại TechShop Việt Nam.
+                                Nâng cấp dàn PC, đồ họa và gaming gear mơ ước với mức giá tốt nhất năm tại {BRAND_NAME} Việt Nam.
                             </p>
                         </td>
                     </tr>
@@ -566,18 +572,18 @@ def generate_promotional_html(
                     <tr>
                         <td style="background-color: #ffffff; padding: 28px 32px; text-align: center; font-size: 12px; color: #94a3b8; line-height: 1.6;">
                             <div style="font-weight: 700; color: #64748b; margin-bottom: 6px;">
-                                CÔNG TY TNHH PHẦN CỨNG & CÔNG NGHỆ TECHSHOP VIỆT NAM
+                                {BRAND_LEGAL_NAME}
                             </div>
                             <div>
-                                Bạn nhận được email này vì đã đăng ký tài khoản hoặc đăng ký nhận tin tại {settings.store_name}.
+                                Bạn nhận được email này vì đã đăng ký tài khoản hoặc đăng ký nhận tin tại {BRAND_NAME}.
                             </div>
                             <div style="margin-top: 8px;">
-                                <a href="http://localhost:5173" style="color: #64748b; text-decoration: underline; margin: 0 8px;">Trang Chủ</a> •
-                                <a href="http://localhost:5173/products" style="color: #64748b; text-decoration: underline; margin: 0 8px;">Sản Phẩm</a> •
-                                <a href="mailto:support@techshop.vn" style="color: #64748b; text-decoration: underline; margin: 0 8px;">Hỗ Trợ</a>
+                                <a href="{SITE_URL}" style="color: #64748b; text-decoration: underline; margin: 0 8px;">Trang Chủ</a> •
+                                <a href="{SITE_URL}/products" style="color: #64748b; text-decoration: underline; margin: 0 8px;">Sản Phẩm</a> •
+                                <a href="mailto:{SUPPORT_EMAIL}" style="color: #64748b; text-decoration: underline; margin: 0 8px;">Hỗ Trợ</a>
                             </div>
-                            <div style="margin-top: 12px; color: #cbd5e1; font-size: 11px;">
-                                TechShop Việt Nam © 2026. Mọi quyền được bảo lưu.
+                            <div style="margin-top: 12px; color: #94a3b8; font-size: 11px;">
+                                {BRAND_NAME} Việt Nam © 2026. Mọi quyền được bảo lưu.
                             </div>
                         </td>
                     </tr>
@@ -636,7 +642,7 @@ def send_raw_email(
         try:
             msg = MIMEMultipart("alternative")
             msg["Subject"] = subject
-            msg["From"] = f"{settings.store_name} <{smtp_user}>"
+            msg["From"] = f"{BRAND_NAME} <{smtp_user}>"
             msg["To"] = to_email
 
             part = MIMEText(html_content, "html", "utf-8")
@@ -678,7 +684,7 @@ def send_order_confirmation(
 
     display_name = user_name or "Quý khách"
     order_id = getattr(order, "id", "N/A")
-    subject = f"[{settings.store_name}] Xác nhận đơn hàng #{order_id} thành công!"
+    subject = f"[{BRAND_NAME}] Xác nhận đơn hàng #{order_id} thành công!"
     
     html = generate_order_confirmation_html(
         order=order,
@@ -701,7 +707,7 @@ def send_promotional_broadcast(
     content: str = "",
     coupon_code: Optional[str] = None,
     discount_text: Optional[str] = None,
-    cta_url: str = "http://localhost:5173/products",
+    cta_url: str = f"{SITE_URL}/products",
     recipients: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Hàm background task gửi email chiến dịch khuyến mãi / mã giảm giá hàng loạt tối ưu hóa cao độ."""
@@ -746,8 +752,8 @@ def send_promotional_broadcast(
                 server.starttls()
                 server.login(smtp_user, smtp_password)
                 msg = MIMEMultipart("alternative")
-                msg["Subject"] = f"[{settings.store_name}] {campaign_title}"
-                msg["From"] = f"{settings.store_name} <{smtp_user}>"
+                msg["Subject"] = f"[{BRAND_NAME}] {campaign_title}"
+                msg["From"] = f"{BRAND_NAME} <{smtp_user}>"
                 msg["To"] = f"Khách Hàng Thân Thiết <{smtp_user}>"
                 msg.attach(MIMEText(html, "html", "utf-8"))
                 server.sendmail(smtp_user, deliverable_emails, msg.as_string())
@@ -854,18 +860,16 @@ def generate_vat_invoice_html(
     formatted_time = f"{order_dt.hour:02d}:{order_dt.minute:02d}"
 
     phone = getattr(order, 'phone', '') or 'Chưa cung cấp'
-    shipping_address = getattr(order, 'shipping_address', '') or 'Nhận tại Showroom LAPTOPAI'
+    shipping_address = getattr(order, 'shipping_address', '') or f'Nhận tại Showroom {BRAND_NAME}'
     payment_method_raw = str(getattr(order, 'payment_method', 'cod')).lower()
     payment_method_map = {
-        'cod': 'Thanh toán tiền mặt khi nhận hàng (COD)',
-        'bank': 'Chuyển khoản Ngân hàng (SePay VietQR Napas247)',
-        'momo': 'Ví điện tử MoMo',
-        'vnpay': 'Cổng thanh toán VNPay',
+        'cod': 'Thanh toán khi nhận hàng (COD)',
+        'bank': 'Chuyển khoản Ngân hàng (SePay VietQR)',
     }
     payment_method_title = payment_method_map.get(payment_method_raw, 'Chuyển khoản / Tiền mặt')
     payment_status = str(getattr(order, 'payment_status', 'unpaid')).lower()
     is_paid = payment_status == 'paid'
-    payment_badge_text = 'ĐÃ THANH TOÁN (PAID)' if is_paid else 'CHỜ THANH TOÁN / THU TIỀN KHI GIAO'
+    payment_badge_text = 'ĐÃ THANH TOÁN' if is_paid else 'CHỜ THANH TOÁN'
     payment_badge_color = '#059669' if is_paid else '#d97706'
     payment_badge_bg = '#ecfdf5' if is_paid else '#fef3c7'
 
@@ -874,7 +878,7 @@ def generate_vat_invoice_html(
     discount_amount = int(round(float(getattr(order, 'discount_amount', 0) or 0)))
     points_used = int(getattr(order, 'points_used', 0) or 0)
     points_earned = int(getattr(order, 'points_earned', 0) or 0)
-    points_discount_vnd = points_used * 100
+    points_discount_vnd = points_used * 1000
 
     items = getattr(order, 'items', []) or []
     subtotal_calculated = sum(
@@ -887,112 +891,57 @@ def generate_vat_invoice_html(
         qty = int(getattr(item, 'qty', 1) or 1)
         price = int(round(float(getattr(item, 'unit_price', 0) or 0)))
         line_total = price * qty
+        row_bg = '#ffffff' if idx % 2 == 1 else '#f8fafc'
 
         items_rows_html += f'''
-        <tr>
-            <td style="padding: 10px 8px; border: 1px solid #cbd5e1; text-align: center; font-size: 13px; color: #475569;">{idx}</td>
-            <td style="padding: 10px 12px; border: 1px solid #cbd5e1; vertical-align: middle;">
-                <div style="font-weight: 700; color: #0f172a; font-size: 13px; line-height: 1.4;">{name}</div>
-                <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Mã linh kiện: <span style="font-family: monospace; color: #0284c7;">#P{getattr(item, 'product_id', idx):05d}</span> | Bảo hành chính hãng 36 tháng</div>
+        <tr style="background-color: {row_bg};">
+            <td style="padding: 13px 10px; border-bottom: 1px solid #e2e8f0; text-align: center; font-size: 13px; color: #64748b;">{idx}</td>
+            <td style="padding: 13px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: middle;">
+                <div style="font-weight: 600; color: #0f172a; font-size: 13.5px; line-height: 1.4;">{name}</div>
+                <div style="font-size: 11px; color: #64748b; margin-top: 3px;">SKU: <span style="font-family: monospace; color: #2563eb;">#P{getattr(item, 'product_id', idx):05d}</span> &middot; Bảo hành chính hãng</div>
             </td>
-            <td style="padding: 10px 8px; border: 1px solid #cbd5e1; text-align: center; font-size: 13px; color: #475569;">Chiếc/Bộ</td>
-            <td style="padding: 10px 8px; border: 1px solid #cbd5e1; text-align: center; font-size: 13px; font-weight: 700; color: #0f172a;">{qty}</td>
-            <td style="padding: 10px 10px; border: 1px solid #cbd5e1; text-align: right; font-size: 13px; color: #334155; font-family: monospace;">{format_currency_vnd(price)}</td>
-            <td style="padding: 10px 10px; border: 1px solid #cbd5e1; text-align: right; font-size: 13px; font-weight: 700; color: #0f172a; font-family: monospace;">{format_currency_vnd(line_total)}</td>
+            <td style="padding: 13px 10px; border-bottom: 1px solid #e2e8f0; text-align: center; font-size: 13px; font-weight: 600; color: #0f172a;">{qty}</td>
+            <td style="padding: 13px 10px; border-bottom: 1px solid #e2e8f0; text-align: right; font-size: 13px; color: #475569; font-variant-numeric: tabular-nums;">{format_currency_vnd(price)}</td>
+            <td style="padding: 13px 12px; border-bottom: 1px solid #e2e8f0; text-align: right; font-size: 13.5px; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums;">{format_currency_vnd(line_total)}</td>
         </tr>'''
 
     words_text = number_to_vietnamese_words(total_price)
-    warranty_url = f"https://laptopai.vn/warranty?orderId={order_id}"
+    warranty_url = f"{SITE_URL}/warranty?orderId={order_id}"
+    orders_url = f"{SITE_URL}/orders"
 
-    discount_tr = f'<tr><td style="color: #e11d48;">Chiết khấu Voucher ({coupon_code}):</td><td align="right" style="color: #e11d48; font-weight: 700; font-family: monospace;">-{format_currency_vnd(discount_amount)}</td></tr>' if discount_amount > 0 else ''
-    points_tr = f'<tr><td style="color: #4f46e5;">Điểm thưởng đã dùng ({points_used} điểm):</td><td align="right" style="color: #4f46e5; font-weight: 700; font-family: monospace;">-{format_currency_vnd(points_discount_vnd)}</td></tr>' if points_used > 0 else ''
+    discount_tr = f'<tr><td style="padding: 5px 0; color: #e11d48;">Mã giảm giá ({coupon_code})</td><td align="right" style="padding: 5px 0; color: #e11d48; font-weight: 600; font-variant-numeric: tabular-nums;">-{format_currency_vnd(discount_amount)}</td></tr>' if discount_amount > 0 else ''
+    points_tr = f'<tr><td style="padding: 5px 0; color: #4f46e5;">Điểm thưởng ({points_used} điểm)</td><td align="right" style="padding: 5px 0; color: #4f46e5; font-weight: 600; font-variant-numeric: tabular-nums;">-{format_currency_vnd(points_discount_vnd)}</td></tr>' if points_used > 0 else ''
 
     html = f'''<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hóa đơn điện tử #{invoice_number} - LAPTOPAI</title>
+    <title>Hóa đơn điện tử #{invoice_number} - {BRAND_NAME}</title>
 </head>
 <body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #0f172a;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f1f5f9; padding: 24px 10px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f1f5f9; padding: 32px 12px;">
         <tr>
             <td align="center">
-                <table role="presentation" width="700" cellspacing="0" cellpadding="0" border="0" style="max-width: 700px; width: 100%; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.08); border: 1px solid #e2e8f0;">
+                <table role="presentation" width="680" cellspacing="0" cellpadding="0" border="0" style="max-width: 680px; width: 100%; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08); border: 1px solid #e2e8f0;">
+                    <!-- Top Header Banner -->
                     <tr>
-                        <td style="background: linear-gradient(90deg, #1e3a8a 0%, #2563eb 50%, #38bdf8 100%); height: 6px;"></td>
-                    </tr>
-                    <tr>
-                        <td style="padding: 28px 32px 18px 32px; border-bottom: 2px solid #e2e8f0;">
+                        <td style="background-color: #0f172a; padding: 28px 36px;">
                             <table width="100%" cellspacing="0" cellpadding="0" border="0">
                                 <tr>
-                                    <td valign="top" style="width: 65%;">
-                                        <div style="font-size: 22px; font-weight: 900; color: #1e3a8a; letter-spacing: 0.5px;">
-                                            LAPTOP<span style="color: #0284c7;">AI</span>
-                                            <span style="font-size: 11px; font-weight: 700; color: #64748b; margin-left: 6px; letter-spacing: 1px; text-transform: uppercase;">Enterprise</span>
+                                    <td valign="middle">
+                                        <div style="font-size: 22px; font-weight: 900; color: #ffffff; letter-spacing: 0.6px;">
+                                            AI <span style="color: #38bdf8;">BUILD</span>
                                         </div>
-                                        <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin-top: 4px; text-transform: uppercase;">
-                                            CÔNG TY CỔ PHẦN CÔNG NGHỆ LAPTOPAI VIỆT NAM
-                                        </div>
-                                        <div style="font-size: 12px; color: #475569; margin-top: 4px; line-height: 1.5;">
-                                            <strong>Trụ sở:</strong> 123 Lê Lợi, P. Bến Thành, Quận 1, TP. Hồ Chí Minh<br/>
-                                            <strong>Hotline:</strong> 1900 1234 — <strong>Kỹ thuật & BH:</strong> (028) 7777 1234<br/>
-                                            <strong>Website:</strong> www.laptopai.vn — <strong>Email:</strong> cskh@laptopai.vn<br/>
-                                            <strong>Mã số thuế (MST):</strong> <span style="font-weight: 700; color: #0284c7;">0316889999</span>
+                                        <div style="font-size: 11px; color: #94a3b8; margin-top: 3px; letter-spacing: 0.4px;">
+                                            SMART PC STORE &amp; AI HARDWARE ADVISOR
                                         </div>
                                     </td>
-                                    <td valign="top" style="width: 35%; text-align: right;">
-                                        <table cellspacing="0" cellpadding="2" border="0" style="margin-left: auto; font-size: 12px; text-align: left; background: #f8fafc; padding: 8px 12px; border-radius: 8px; border: 1px solid #cbd5e1;">
-                                            <tr>
-                                                <td style="color: #64748b;">Mẫu số:</td>
-                                                <td style="font-weight: 700; font-family: monospace;">01GTKT0/001</td>
-                                            </tr>
-                                            <tr>
-                                                <td style="color: #64748b;">Ký hiệu:</td>
-                                                <td style="font-weight: 700; font-family: monospace; color: #1e3a8a;">LA/26E</td>
-                                            </tr>
-                                            <tr>
-                                                <td style="color: #64748b;">Số HĐ:</td>
-                                                <td style="font-weight: 900; font-family: monospace; color: #dc2626;">{invoice_number}</td>
-                                            </tr>
-                                            <tr>
-                                                <td style="color: #64748b;">Mã đơn:</td>
-                                                <td style="font-weight: 700; font-family: monospace;">#{order_id}</td>
-                                            </tr>
-                                        </table>
-                                    </td>
-                                </tr>
-                            </table>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td style="padding: 22px 32px 14px 32px; text-align: center;">
-                            <h1 style="margin: 0; font-size: 20px; font-weight: 900; color: #1e3a8a; text-transform: uppercase; letter-spacing: 0.5px;">
-                                HÓA ĐƠN BÁN HÀNG KIÊM PHIẾU XUẤT KHO
-                            </h1>
-                            <div style="font-size: 12px; color: #64748b; font-style: italic; margin-top: 4px;">
-                                (Bản thể hiện của hóa đơn điện tử khởi tạo từ hệ thống bán lẻ LAPTOPAI)
-                            </div>
-                            <div style="font-size: 13px; font-weight: 600; color: #334155; margin-top: 6px;">
-                                {formatted_date}
-                            </div>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td style="padding: 0 32px 16px 32px;">
-                            <table width="100%" cellspacing="0" cellpadding="8" border="0" style="background-color: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 13px;">
-                                <tr>
-                                    <td width="55%" valign="top" style="line-height: 1.6;">
-                                        <div><strong>Họ tên người mua hàng:</strong> <span style="font-weight: 700; color: #0f172a;">{user_name}</span></div>
-                                        <div><strong>Số điện thoại liên hệ:</strong> <span style="font-family: monospace; font-weight: 600;">{phone}</span></div>
-                                        <div><strong>Địa chỉ nhận hàng:</strong> {shipping_address}</div>
-                                        <div><strong>Email nhận hóa đơn:</strong> <span style="color: #0284c7;">{recipient_email}</span></div>
-                                    </td>
-                                    <td width="45%" valign="top" style="line-height: 1.6; border-left: 1px dashed #cbd5e1; padding-left: 16px;">
-                                        <div><strong>Hình thức thanh toán:</strong> {payment_method_title}</div>
-                                        <div><strong>Thời gian tạo đơn:</strong> {formatted_time} - {order_dt.strftime('%d/%m/%Y')}</div>
+                                    <td align="right" valign="middle">
+                                        <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8;">Hóa đơn điện tử</div>
+                                        <div style="font-size: 16px; font-weight: 800; color: #ffffff; font-family: monospace; margin-top: 2px;">{invoice_number}</div>
                                         <div style="margin-top: 6px;">
-                                            <span style="display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 800; background: {payment_badge_bg}; color: {payment_badge_color}; border: 1px solid {payment_badge_color};">
+                                            <span style="display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 800; background-color: {payment_badge_bg}; color: {payment_badge_color};">
                                                 {payment_badge_text}
                                             </span>
                                         </div>
@@ -1001,17 +950,42 @@ def generate_vat_invoice_html(
                             </table>
                         </td>
                     </tr>
+
+                    <!-- Seller & Buyer Metadata Grid -->
                     <tr>
-                        <td style="padding: 0 32px 16px 32px;">
-                            <table width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse; width: 100%;">
+                        <td style="padding: 28px 36px 20px 36px;">
+                            <table width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0;">
+                                <tr>
+                                    <td width="50%" valign="top" style="padding: 18px 20px; border-right: 1px solid #e2e8f0; font-size: 12.5px; line-height: 1.65; color: #475569;">
+                                        <div style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #64748b; margin-bottom: 6px;">Đơn vị bán hàng</div>
+                                        <div style="font-weight: 700; color: #0f172a; font-size: 13px;">{BRAND_LEGAL_NAME}</div>
+                                        <div>MST: <strong style="color: #0f172a;">0316889999</strong></div>
+                                        <div>Website: <a href="{SITE_URL}" style="color: #2563eb; text-decoration: none; font-weight: 600;">aibuild.ap.vn</a></div>
+                                        <div>Email: {SUPPORT_EMAIL} &middot; Hotline: 1900 1234</div>
+                                    </td>
+                                    <td width="50%" valign="top" style="padding: 18px 20px; font-size: 12.5px; line-height: 1.65; color: #475569;">
+                                        <div style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #64748b; margin-bottom: 6px;">Khách hàng &amp; Đơn hàng #{order_id}</div>
+                                        <div style="font-weight: 700; color: #0f172a; font-size: 13px;">{user_name}</div>
+                                        <div>SĐT: <strong style="color: #0f172a;">{phone}</strong> &middot; {recipient_email}</div>
+                                        <div>Địa chỉ: {shipping_address}</div>
+                                        <div>Thanh toán: <strong style="color: #0f172a;">{payment_method_title}</strong> ({formatted_time}, {order_dt.strftime('%d/%m/%Y')})</div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    <!-- Itemized Table -->
+                    <tr>
+                        <td style="padding: 0 36px 20px 36px;">
+                            <table width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse: collapse; width: 100%; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden;">
                                 <thead>
-                                    <tr style="background-color: #1e3a8a; color: #ffffff; font-size: 12px; text-transform: uppercase;">
-                                        <th style="padding: 10px 8px; border: 1px solid #1e3a8a; width: 6%; text-align: center;">STT</th>
-                                        <th style="padding: 10px 12px; border: 1px solid #1e3a8a; width: 44%; text-align: left;">Tên Hàng Hóa, Linh Kiện & Dịch Vụ</th>
-                                        <th style="padding: 10px 8px; border: 1px solid #1e3a8a; width: 10%; text-align: center;">ĐVT</th>
-                                        <th style="padding: 10px 8px; border: 1px solid #1e3a8a; width: 8%; text-align: center;">SL</th>
-                                        <th style="padding: 10px 10px; border: 1px solid #1e3a8a; width: 16%; text-align: right;">Đơn Giá (đã gồm VAT)</th>
-                                        <th style="padding: 10px 10px; border: 1px solid #1e3a8a; width: 16%; text-align: right;">Thành Tiền (VNĐ)</th>
+                                    <tr style="background-color: #f1f5f9; color: #475569; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">
+                                        <th style="padding: 11px 10px; border-bottom: 1px solid #cbd5e1; width: 7%; text-align: center;">STT</th>
+                                        <th style="padding: 11px 12px; border-bottom: 1px solid #cbd5e1; width: 49%; text-align: left;">Sản phẩm / Linh kiện</th>
+                                        <th style="padding: 11px 10px; border-bottom: 1px solid #cbd5e1; width: 8%; text-align: center;">SL</th>
+                                        <th style="padding: 11px 10px; border-bottom: 1px solid #cbd5e1; width: 18%; text-align: right;">Đơn giá</th>
+                                        <th style="padding: 11px 12px; border-bottom: 1px solid #cbd5e1; width: 18%; text-align: right;">Thành tiền</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -1020,89 +994,70 @@ def generate_vat_invoice_html(
                             </table>
                         </td>
                     </tr>
+
+                    <!-- Totals & Summary -->
                     <tr>
-                        <td style="padding: 0 32px 16px 32px;">
-                            <table width="100%" cellspacing="0" cellpadding="4" border="0" style="font-size: 13px;">
+                        <td style="padding: 0 36px 20px 36px;">
+                            <table width="100%" cellspacing="0" cellpadding="0" border="0">
                                 <tr>
-                                    <td width="55%" valign="top">
-                                        <div style="padding: 10px 12px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; font-size: 12px; color: #166534; line-height: 1.5;">
-                                            <strong>Chính sách Bảo hành & Đổi trả:</strong><br/>
-                                            • Cam kết 100% linh kiện chính hãng, bảo hành 1 đổi 1 trong 30 ngày đầu.<br/>
-                                            • Tra cứu bảo hành điện tử chính hãng tại: <a href="{warranty_url}" style="color: #0284c7; font-weight: 700;">laptopai.vn/warranty</a>.
+                                    <td width="50%" valign="top" style="padding-right: 16px;">
+                                        <div style="background-color: #f8fafc; border-radius: 10px; border: 1px solid #e2e8f0; padding: 14px 16px; font-size: 12px; color: #475569; line-height: 1.6;">
+                                            <div style="font-weight: 700; color: #0f172a; margin-bottom: 4px;">Cam kết dịch vụ {BRAND_NAME}</div>
+                                            &bull; 100% sản phẩm chính hãng, nguyên seal.<br/>
+                                            &bull; Bảo hành 1 đổi 1 trong 30 ngày đầu.<br/>
+                                            &bull; Hỗ trợ kỹ thuật trọn đời tại <a href="{warranty_url}" style="color: #2563eb; font-weight: 600; text-decoration: none;">aibuild.ap.vn/warranty</a>.
                                         </div>
                                     </td>
-                                    <td width="45%" valign="top">
-                                        <table width="100%" cellspacing="0" cellpadding="4" border="0" style="font-size: 13px;">
+                                    <td width="50%" valign="top">
+                                        <table width="100%" cellspacing="0" cellpadding="0" border="0" style="font-size: 13px; color: #475569;">
                                             <tr>
-                                                <td style="color: #475569;">Cộng tiền hàng (Tạm tính):</td>
-                                                <td align="right" style="font-weight: 600; font-family: monospace;">{format_currency_vnd(subtotal_calculated)}</td>
+                                                <td style="padding: 5px 0;">Tạm tính</td>
+                                                <td align="right" style="padding: 5px 0; font-weight: 600; color: #0f172a; font-variant-numeric: tabular-nums;">{format_currency_vnd(subtotal_calculated)}</td>
                                             </tr>
                                             <tr>
-                                                <td style="color: #475569;">Thuế VAT (10%):</td>
-                                                <td align="right" style="font-size: 11px; color: #64748b;">Đã gồm trong giá niêm yết</td>
+                                                <td style="padding: 5px 0;">Thuế VAT (10%)</td>
+                                                <td align="right" style="padding: 5px 0; font-size: 12px; color: #64748b;">Đã bao gồm</td>
                                             </tr>
                                             <tr>
-                                                <td style="color: #475569;">Phí vận chuyển:</td>
-                                                <td align="right" style="color: #059669; font-weight: 700;">Miễn phí (0 đ)</td>
+                                                <td style="padding: 5px 0;">Vận chuyển</td>
+                                                <td align="right" style="padding: 5px 0; color: #059669; font-weight: 600;">Miễn phí</td>
                                             </tr>
                                             {discount_tr}
                                             {points_tr}
-                                            <tr style="border-top: 2px solid #cbd5e1;">
-                                                <td style="font-weight: 900; color: #0f172a; font-size: 14px; padding-top: 6px;">TỔNG CỘNG THANH TOÁN:</td>
-                                                <td align="right" style="font-weight: 900; color: #1e3a8a; font-size: 16px; font-family: monospace; padding-top: 6px;">{format_currency_vnd(total_price)}</td>
+                                            <tr>
+                                                <td colspan="2" style="padding-top: 10px; border-top: 2px solid #0f172a;"></td>
+                                            </tr>
+                                            <tr>
+                                                <td style="font-weight: 800; color: #0f172a; font-size: 14px;">TỔNG THANH TOÁN</td>
+                                                <td align="right" style="font-weight: 900; color: #2563eb; font-size: 18px; font-variant-numeric: tabular-nums;">{format_currency_vnd(total_price)}</td>
                                             </tr>
                                         </table>
                                     </td>
                                 </tr>
                             </table>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td style="padding: 0 32px 20px 32px;">
-                            <div style="background-color: #f1f5f9; padding: 10px 14px; border-radius: 6px; font-size: 13px; border-left: 4px solid #1e3a8a;">
-                                <strong>Số tiền viết bằng chữ:</strong> <span style="font-style: italic; font-weight: 700; color: #0f172a;">{words_text}</span>
+                            <div style="margin-top: 14px; background-color: #eff6ff; border-left: 3px solid #2563eb; border-radius: 6px; padding: 10px 14px; font-size: 12.5px; color: #1e3a8a;">
+                                <strong>Bằng chữ:</strong> <em>{words_text}</em>
                             </div>
                         </td>
                     </tr>
+
+                    <!-- Action Buttons -->
                     <tr>
-                        <td style="padding: 0 32px 24px 32px;">
-                            <table width="100%" cellspacing="0" cellpadding="0" border="0" style="text-align: center; font-size: 13px;">
-                                <tr>
-                                    <td width="33%" valign="top">
-                                        <div style="font-weight: 700; color: #0f172a;">Người Mua Hàng</div>
-                                        <div style="font-size: 11px; color: #64748b; font-style: italic;">(Ký, ghi rõ họ tên)</div>
-                                        <div style="height: 55px;"></div>
-                                        <div style="font-weight: 600; color: #334155;">{user_name}</div>
-                                    </td>
-                                    <td width="33%" valign="top">
-                                        <div style="font-weight: 700; color: #0f172a;">Thủ Kho Xuất Hàng</div>
-                                        <div style="font-size: 11px; color: #64748b; font-style: italic;">(Ký, ghi rõ họ tên)</div>
-                                        <div style="height: 55px;"></div>
-                                        <div style="font-weight: 600; color: #334155;">Nguyễn Văn Khoa</div>
-                                    </td>
-                                    <td width="34%" valign="top">
-                                        <div style="font-weight: 700; color: #0f172a;">Đại Diện LAPTOPAI</div>
-                                        <div style="font-size: 11px; color: #64748b; font-style: italic;">(Ký điện tử & Đóng mộc)</div>
-                                        <div style="margin: 6px auto; width: 140px; border: 2px solid #dc2626; border-radius: 8px; padding: 4px; background-color: #fff1f2; color: #dc2626; text-align: center;">
-                                            <div style="font-size: 9px; font-weight: 800; text-transform: uppercase;">CÔNG TY CP CÔNG NGHỆ LAPTOPAI</div>
-                                            <div style="font-size: 11px; font-weight: 900; margin: 2px 0;">★ ĐÃ XÁC NHẬN ★<br/>& XUẤT KHO</div>
-                                            <div style="font-size: 9px; font-family: monospace;">MST: 0316889999</div>
-                                        </div>
-                                        <div style="font-weight: 700; color: #1e3a8a; font-size: 12px;">Trần Bảo Ngọc (Kế toán trưởng)</div>
-                                    </td>
-                                </tr>
-                            </table>
+                        <td style="padding: 4px 36px 28px 36px; text-align: center;">
+                            <a href="{orders_url}" style="display: inline-block; background-color: #2563eb; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 13px; padding: 11px 24px; border-radius: 8px; margin: 0 6px;">
+                                Xem đơn hàng của tôi
+                            </a>
+                            <a href="{warranty_url}" style="display: inline-block; background-color: #f1f5f9; color: #0f172a; text-decoration: none; font-weight: 700; font-size: 13px; padding: 11px 24px; border-radius: 8px; border: 1px solid #cbd5e1; margin: 0 6px;">
+                                Dịch vụ hỗ trợ &amp; Bảo hành
+                            </a>
                         </td>
                     </tr>
+
+                    <!-- Footer -->
                     <tr>
-                        <td style="background-color: #0f172a; color: #94a3b8; padding: 18px 32px; font-size: 11px; text-align: center; border-top: 1px solid #1e293b;">
-                            <div style="color: #cbd5e1; font-weight: 600;">
-                                Hóa đơn điện tử này được khởi tạo tự động và lưu trữ an toàn theo Nghị định 123/2020/NĐ-CP của Chính phủ.
-                            </div>
-                            <div style="margin-top: 6px;">
-                                Tra cứu thông tin bảo hành phần cứng và xuất bản in tại: 
-                                <a href="{warranty_url}" style="color: #38bdf8; text-decoration: underline; font-weight: 600;">{warranty_url}</a>
-                            </div>
+                        <td style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 18px 36px; text-align: center; font-size: 11.5px; color: #64748b; line-height: 1.6;">
+                            <div style="font-weight: 700; color: #334155;">{BRAND_LEGAL_NAME}</div>
+                            <div>Hóa đơn điện tử khởi tạo tự động từ hệ thống <a href="{SITE_URL}" style="color: #2563eb; text-decoration: none; font-weight: 600;">{SITE_URL}</a> &middot; {formatted_date}</div>
                         </td>
                     </tr>
                 </table>
@@ -1133,7 +1088,7 @@ def send_vat_invoice_email(
         except Exception:
             pass
     invoice_number = f"HD-{year_str}-{int(order_id):06d}" if str(order_id).isdigit() else f"HD-{year_str}-000001"
-    subject = f"[{settings.store_name}] Hóa đơn điện tử VAT & Phiếu xuất kho #{invoice_number} (Đơn hàng #{order_id})"
+    subject = f"[{BRAND_NAME}] Hóa đơn điện tử #{invoice_number} (Đơn hàng #{order_id})"
 
     html = generate_vat_invoice_html(
         order=order,

@@ -19,7 +19,7 @@ def generate_pc_quote_html(
     components: List[Dict[str, Any]],
     total_price: int | float,
     notes: Optional[str] = None,
-    quote_title: str = "BẢNG BÁO GIÁ CẤU HÌNH PC - TECHSHOP ADVISOR"
+    quote_title: str = "BẢNG BÁO GIÁ CẤU HÌNH PC - AI BUILD ADVISOR"
 ) -> str:
     """Tạo mẫu email báo giá cấu hình PC chuẩn chuyên nghiệp, sang trọng."""
     now_str = datetime.now().strftime("%d/%m/%Y %H:%M")
@@ -71,7 +71,7 @@ def generate_pc_quote_html(
         notes_html = f"""
         <div style="margin-top: 24px; padding: 18px 20px; background-color: #f0f9ff; border: 1px solid #bae6fd; border-radius: 12px; font-size: 13px; color: #0f172a; line-height: 1.65;">
             <div style="font-weight: 700; color: #0284c7; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
-                💡 Phân tích & Gợi ý từ Kỹ thuật viên TechShop AI:
+                💡 Phân tích & Gợi ý từ Kỹ thuật viên AI Build:
             </div>
             <div style="color: #334155; font-size: 13px; line-height: 1.6;">
                 {notes}
@@ -91,7 +91,7 @@ def generate_pc_quote_html(
     
     <!-- Preheader ẩn cho trình đọc mail -->
     <div style="display:none;font-size:1px;color:#f8fafc;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;">
-        Báo giá cấu hình PC TechShop: Tổng dự kiến {total_str} ({len(components)} linh kiện).
+        Báo giá cấu hình PC AI Build: Tổng dự kiến {total_str} ({len(components)} linh kiện).
     </div>
 
     <!-- Container Chính -->
@@ -132,7 +132,7 @@ def generate_pc_quote_html(
                                 Bảng Báo Giá Cấu Hình Tối Ưu
                             </h1>
                             <p style="margin: 8px 0 0 0; font-size: 14px; color: #475569; line-height: 1.6;">
-                                Cảm ơn bạn đã lựa chọn tư vấn tại <strong>TechShop</strong>! Dưới đây là bảng tổng hợp cấu hình tối ưu chi phí và hiệu năng, đã được đội ngũ kỹ thuật viên AI thẩm định tương thích phần cứng toàn diện:
+                                Cảm ơn bạn đã lựa chọn tư vấn tại <strong>AI Build</strong>! Dưới đây là bảng tổng hợp cấu hình tối ưu chi phí và hiệu năng, đã được đội ngũ kỹ thuật viên AI thẩm định tương thích phần cứng toàn diện:
                             </p>
 
                             <!-- Meta Info Bar -->
@@ -183,11 +183,11 @@ def generate_pc_quote_html(
                     <!-- 5. Call To Action -->
                     <tr>
                         <td style="padding: 0 32px 32px 32px; text-align: center;">
-                            <a href="http://localhost:5173" style="display: inline-block; background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: #ffffff; text-decoration: none; padding: 15px 36px; border-radius: 10px; font-weight: 700; font-size: 15px; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);">
+                            <a href="https://aibuild.ap.vn/builder" style="display: inline-block; background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: #ffffff; text-decoration: none; padding: 15px 36px; border-radius: 10px; font-weight: 700; font-size: 15px; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);">
                                 🛒 Xem Chi Tiết & Đặt Mua Trọn Bộ
                             </a>
                             <div style="margin-top: 14px; font-size: 12px; color: #94a3b8;">
-                                * Miễn phí công lắp ráp, cài đặt hệ điều hành và kiểm tra stress test 24 giờ tại TechShop.
+                                * Miễn phí công lắp ráp, cài đặt hệ điều hành và kiểm tra stress test 24 giờ tại AI Build.
                             </div>
                         </td>
                     </tr>
@@ -210,10 +210,10 @@ def generate_pc_quote_html(
                     <tr>
                         <td style="background-color: #ffffff; padding: 24px 32px; text-align: center; font-size: 12px; color: #94a3b8; line-height: 1.6;">
                             <div style="font-weight: 700; color: #64748b; margin-bottom: 4px;">
-                                TECHSHOP INTELLIGENT ADVISOR & HARDWARE STORE
+                                AI BUILD — SMART PC STORE & AI ADVISOR
                             </div>
                             <div>
-                                Hotline tư vấn kỹ thuật: 1900 6868 | Website: techshop.vn
+                                Hotline tư vấn kỹ thuật: 1900 6868 | Website: <a href="https://aibuild.ap.vn" style="color: #38bdf8; text-decoration: none;">aibuild.ap.vn</a>
                             </div>
                         </td>
                     </tr>
@@ -286,8 +286,8 @@ def send_quote_email(
     if smtp_user and smtp_password:
         try:
             msg = MIMEMultipart("alternative")
-            msg["Subject"] = f"TechShop - Báo giá cấu hình PC cho {to_email}"
-            msg["From"] = f"TechShop Advisor <{smtp_user}>"
+            msg["Subject"] = f"[AI Build] Báo giá cấu hình PC cho {to_email}"
+            msg["From"] = f"AI Build Advisor <{smtp_user}>"
             msg["To"] = to_email
 
             part = MIMEText(html_content, "html", "utf-8")

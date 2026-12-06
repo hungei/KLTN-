@@ -184,13 +184,13 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
           <div className="invoice-header">
             <div className="invoice-company-info">
               <div className="invoice-brand">
-                <span className="brand-logo-text">LAPTOPAI</span>
-                <span className="brand-sub">ENTERPRISE SYSTEM</span>
+                <span className="brand-logo-text">AI BUILD</span>
+                <span className="brand-sub">SMART PC &amp; AI ADVISOR</span>
               </div>
-              <h2 className="company-name">CÔNG TY CỔ PHẦN CÔNG NGHỆ LAPTOPAI VIỆT NAM</h2>
+              <h2 className="company-name">CÔNG TY TNHH CÔNG NGHỆ AI BUILD VIỆT NAM</h2>
               <p className="company-text"><strong>Trụ sở chính:</strong> 123 Lê Lợi, Phường Bến Thành, Quận 1, TP. Hồ Chí Minh</p>
-              <p className="company-text"><strong>Hotline bán hàng:</strong> 1900 1234 — <strong>Kỹ thuật & BH:</strong> (028) 7777 1234</p>
-              <p className="company-text"><strong>Website:</strong> www.laptopai.vn — <strong>Email:</strong> cskh@laptopai.vn</p>
+              <p className="company-text"><strong>Hotline bán hàng:</strong> 1900 1234 — <strong>Kỹ thuật & Hỗ trợ:</strong> (028) 7777 1234</p>
+              <p className="company-text"><strong>Website:</strong> aibuild.ap.vn — <strong>Email:</strong> support@aibuild.ap.vn</p>
               <p className="company-text"><strong>Mã số thuế (MST):</strong> 0316889999</p>
             </div>
 
@@ -216,7 +216,7 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
               </div>
               <div className="meta-qr-box mt-2 flex items-center gap-2 pt-2 border-t border-slate-200">
                 <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=https://laptopai.vn/warranty?orderId=${order.id}`}
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=https://aibuild.ap.vn/warranty?orderId=${order.id}`}
                   alt="QR Hóa đơn"
                   className="w-12 h-12 border border-slate-300 p-0.5 rounded bg-white shrink-0"
                 />
@@ -252,7 +252,7 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
               </div>
               <div className="info-row">
                 <span className="info-label">Địa chỉ nhận hàng:</span>
-                <span className="info-value text-slate-800">{order.shippingAddress || 'Nhận tại cửa hàng LAPTOPAI'}</span>
+                <span className="info-value text-slate-800">{order.shippingAddress || 'Nhận tại showroom AI Build'}</span>
               </div>
               <div className="info-row">
                 <span className="info-label">Email nhận HĐ:</span>
@@ -336,7 +336,7 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
                   <li>Sản phẩm phân phối chính hãng 100%, bảo hành theo SĐT: <strong>{order.phone}</strong>.</li>
                   <li>Chính sách đặc quyền: <strong>1 ĐỔI 1 TRONG 30 NGÀY ĐẦU</strong> nếu lỗi phần cứng do NSX.</li>
                   <li>Miễn phí tra keo tản nhiệt và vệ sinh định kỳ trọn đời máy tại toàn bộ Showroom.</li>
-                  <li>Tra cứu tình trạng bảo hành trực tuyến tại website: <strong>laptopai.vn/warranty</strong>.</li>
+                  <li>Tra cứu tình trạng bảo hành trực tuyến tại website: <strong>aibuild.ap.vn/warranty</strong>.</li>
                 </ul>
               </div>
             </div>
@@ -402,7 +402,7 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
             </div>
 
             <div className="signature-col relative">
-              <div className="sig-title">Đại Diện LAPTOPAI</div>
+              <div className="sig-title">Đại Diện AI Build</div>
               <div className="sig-sub">(Ký, đóng dấu điện tử)</div>
               
               {/* Mô phỏng con dấu mộc đỏ điện tử của LAPTOPAI */}
@@ -410,7 +410,7 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
                 <div className="company-stamp">
                   <div className="stamp-circle-outer">
                     <div className="stamp-circle-inner">
-                      <div className="stamp-top-text">CÔNG TY CỔ PHẦN CÔNG NGHỆ LAPTOPAI</div>
+                      <div className="stamp-top-text">CÔNG TY TNHH CÔNG NGHỆ AI BUILD</div>
                       <div className="stamp-star">★</div>
                       <div className="stamp-center-text">ĐÃ XÁC NHẬN<br/>& XUẤT KHO</div>
                       <div className="stamp-bottom-text">MST: 0316889999</div>
@@ -426,7 +426,7 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
 
           {/* Chân trang in hóa đơn */}
           <div className="invoice-footer-note">
-            <p>Cảm ơn quý khách đã tin tưởng và đồng hành cùng Hệ thống Công nghệ LAPTOPAI!</p>
+            <p>Cảm ơn quý khách đã tin tưởng và đồng hành cùng Hệ thống Công nghệ AI Build!</p>
             <p className="text-[10px] text-slate-400 mt-0.5">Hóa đơn điện tử được khởi tạo và lưu trữ an toàn theo Nghị định 123/2020/NĐ-CP của Chính phủ.</p>
           </div>
         </div>
