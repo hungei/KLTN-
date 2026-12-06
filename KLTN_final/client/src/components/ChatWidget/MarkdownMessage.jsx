@@ -528,7 +528,13 @@ export async function searchProductSmart(product) {
 /**
  * Thẻ hiển thị sản phẩm được tư vấn trực tiếp (Product Recommendation Card)
  */
-export function ProductTableRow({ product, index }) {
+function closeChatPopup() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('close-chat-widget'))
+  }
+}
+
+export function ProductTableRow({ product, index, mobile = false }) {
   const { add } = useCart()
   const { addToast } = useToast()
   const [adding, setAdding] = useState(false)
@@ -583,6 +589,41 @@ export function ProductTableRow({ product, index }) {
     ? `/products/${encodeURIComponent(String(realProduct.id))}`
     : `/products?q=${safeEncodeURIComponent(product.sku && product.sku !== 'Chính hãng' ? product.sku : (product.name || '').replace(/\(.*?\)/g, '').trim())}`
 
+  if (mobile) {
+    return (
+      <div className="px-3 py-2.5 space-y-1.5 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors">
+        <div className="flex items-start gap-1.5 text-xs">
+          <span className="text-slate-400 font-semibold shrink-0">{index + 1}.</span>
+          <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-semibold uppercase shrink-0">
+            {typeLabel}
+          </span>
+          <Link
+            to={detailPath}
+            onClick={closeChatPopup}
+            className="font-medium text-blue-600 dark:text-cyan-400 hover:underline leading-snug break-words"
+            title="Nhấn để xem chi tiết sản phẩm"
+          >
+            {displayName}
+          </Link>
+        </div>
+        <div className="flex items-center justify-between gap-2 pl-4">
+          <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+            {displayPrice > 0 ? formatPrice(displayPrice) : 'Liên hệ'}
+          </span>
+          <button
+            onClick={handleAddToCart}
+            disabled={adding}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand hover:text-white text-slate-800 dark:text-slate-100 text-[11px] font-medium border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer disabled:opacity-50"
+            title="Thêm vào giỏ hàng"
+          >
+            {adding ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShoppingCart className="h-3 w-3" />}
+            <span>Thêm giỏ</span>
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <tr className="hover:bg-slate-50/90 dark:hover:bg-slate-800/60 transition-colors">
       <td className="px-2.5 py-2 text-center text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">
@@ -594,6 +635,7 @@ export function ProductTableRow({ product, index }) {
       <td className="px-2.5 py-2">
         <Link
           to={detailPath}
+          onClick={closeChatPopup}
           className="font-medium text-blue-600 dark:text-cyan-400 hover:underline decoration-blue-400/70 underline-offset-2 transition-colors"
           title="Nhấn để xem chi tiết sản phẩm"
         >
@@ -896,6 +938,7 @@ export default function MarkdownMessage({ content, isBot = true }) {
       navigate(`/builder?source=ai_advisor&t=${Date.now()}`)
     } catch (e) {
       console.warn('Cannot save AI build to localStorage:', e)
+      closeChatPopup()
       navigate('/builder')
     } finally {
       setOpening3D(false)
@@ -1063,6 +1106,7 @@ export default function MarkdownMessage({ content, isBot = true }) {
                   return (
                     <Link
                       to={path}
+                      onClick={closeChatPopup}
                       className={
                         isActionLink
                           ? "inline-flex items-center gap-1 px-2.5 py-0.5 my-0.5 rounded-lg bg-brand/10 hover:bg-brand/20 text-brand font-semibold text-xs border border-brand/30 transition-all shadow-2xs hover:shadow-xs no-underline cursor-pointer"
@@ -1127,7 +1171,21 @@ export default function MarkdownMessage({ content, isBot = true }) {
                 </div>
               </div>
             )}
-            <div className="overflow-x-auto">
+            {/* Mobile view: hiển thị gọn 2 dòng mỗi món, không cần kéo ngang */}
+            <div className="sm:hidden divide-y divide-slate-100 dark:divide-slate-800">
+              {products.map((prod, idx) => (
+                <ProductTableRow key={`m_${prod.id || prod.name}_${idx}`} product={prod} index={idx} mobile />
+              ))}
+              {isPcBuild && totalProductsPrice > 0 && (
+                <div className="flex items-center justify-between px-3 py-2.5 bg-slate-50 dark:bg-slate-800/80 text-xs font-bold text-slate-900 dark:text-white">
+                  <span>TỔNG CỘNG ({products.length} linh kiện)</span>
+                  <span className="text-blue-600 dark:text-cyan-400">{formatPrice(totalProductsPrice)}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Desktop view: bảng 5 cột gọn đẹp */}
+            <div className="hidden sm:block overflow-x-auto">
               <table className="min-w-full text-xs text-left divide-y divide-slate-200 dark:divide-slate-700/80">
                 <thead className="bg-slate-100/90 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold">
                   <tr>

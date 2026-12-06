@@ -302,8 +302,13 @@ export default function ChatWidget() {
   /* ── Listen to external trigger ── */
   useEffect(() => {
     const handleOpenChat = () => setOpen(true)
+    const handleCloseChat = () => setOpen(false)
     window.addEventListener('open-chat-widget', handleOpenChat)
-    return () => window.removeEventListener('open-chat-widget', handleOpenChat)
+    window.addEventListener('close-chat-widget', handleCloseChat)
+    return () => {
+      window.removeEventListener('open-chat-widget', handleOpenChat)
+      window.removeEventListener('close-chat-widget', handleCloseChat)
+    }
   }, [setOpen])
 
   // Tự động dừng thu âm và đọc thoại khi đóng hoặc unmount
