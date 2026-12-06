@@ -103,11 +103,11 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
             "metadata": current_meta,
         }
 
-    # Fast-track -0.5: Hỏi đùa / hỏi định nghĩa từ lóng (VD: "10 triệu và 10 củ khác gì nhau") -> general_qa
+    # Fast-track -0.5: Hỏi đùa / hỏi định nghĩa từ lóng (VD: "10 triệu và 10 củ khác gì nhau") -> conversational_rag
     raw_lower = raw_query.lower().strip()
     if _is_slang_definition_or_joke(raw_lower):
-        print(f"\n🎯 [ROUTER TRIAGE] Hỏi định nghĩa/đùa tiếng lóng: '{raw_query[:70]}' -> Nhóm: [GENERAL_QA]")
-        return {"intent": "general_qa", "user_query": raw_query}
+        print(f"\n🎯 [ROUTER TRIAGE] Hỏi định nghĩa/đùa tiếng lóng: '{raw_query[:70]}' -> Nhóm: [CONVERSATIONAL_RAG]")
+        return {"intent": "conversational_rag", "user_query": raw_query}
 
     # Tầng tiền xử lý & chuẩn hóa tiếng lóng tiếng Việt trước khi phân loại intent
     query = normalize_vietnamese_slang(raw_query)
@@ -122,18 +122,18 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
 
     q_lower = query.lower().strip()
 
-    # Fast-track -0.2: Khách hỏi hàng miễn phí (0đ) -> store_policy (trả lời trung thực + giới thiệu dịch vụ miễn phí)
+    # Fast-track -0.2: Khách hỏi hàng miễn phí (0đ) -> conversational_rag
     if any(p in raw_lower for p in ["miễn phí không", "cần miễn phí", "có cái nào miễn phí", "linh kiện miễn phí", "sản phẩm miễn phí", "giá 0 đồng", "0đ không"]):
-        print(f"\n🎯 [ROUTER TRIAGE] Hỏi hàng miễn phí: '{raw_query[:70]}' -> Nhóm: [STORE_POLICY]")
-        return {"intent": "store_policy", "user_query": raw_query}
+        print(f"\n🎯 [ROUTER TRIAGE] Hỏi hàng miễn phí: '{raw_query[:70]}' -> Nhóm: [CONVERSATIONAL_RAG]")
+        return {"intent": "conversational_rag", "user_query": raw_query}
 
-    # Fast-track -0.1: Hỏi thống kê số lượng, tìm theo mã SKU, hoặc sản phẩm mới nhất của hãng -> component_inquiry
+    # Fast-track -0.1: Hỏi thống kê số lượng, tìm theo mã SKU, hoặc sản phẩm mới nhất của hãng -> conversational_rag (Tool-Use Neo4j + Policy)
     is_catalog_count = any(p in raw_lower for p in ["mấy mặt hàng", "bao nhiêu mặt hàng", "có mấy sản phẩm", "có bao nhiêu sản phẩm", "có mấy mã", "có bao nhiêu mã", "có bao nhiêu card", "có bao nhiêu cpu", "có bao nhiêu ram", "có mấy con", "có bao nhiêu con", "số lượng mặt hàng", "tổng số sản phẩm"])
     is_sku_lookup = bool(re.search(r"(?:#p\d{3,}|(?:mã|sku)\s*[:#]?\s*[a-z0-9\-_]{3,})", raw_lower))
     is_brand_latest = any(p in raw_lower for p in ["mới nhất", "đời mới nhất", "thế hệ mới nhất", "ra mắt mới nhất"]) and any(b in q_lower for b in ["nvidia", "amd", "intel", "asus", "msi", "gigabyte", "corsair", "samsung", "kingston", "rtx", "ryzen", "core", "gpu", "cpu"])
     if is_catalog_count or is_sku_lookup or is_brand_latest:
-        print(f"\n🎯 [ROUTER TRIAGE] Thống kê/SKU/Mới nhất theo hãng: '{query[:70]}' -> Nhóm: [COMPONENT_INQUIRY]")
-        return {"intent": "component_inquiry", "user_query": query}
+        print(f"\n🎯 [ROUTER TRIAGE] Thống kê/SKU/Mới nhất theo hãng: '{query[:70]}' -> Nhóm: [CONVERSATIONAL_RAG]")
+        return {"intent": "conversational_rag", "user_query": query}
 
     # Fast-track 0: Chốt chặn Scope, Clarification Guardrails & Nối mạch bổ sung thông tin (< 5ms)
     rule_intent = classify_user_intent(query)
@@ -191,12 +191,12 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [EMAIL_QUOTE]")
         return {"intent": "email_quote"}
 
-    # Fast-track cho câu hỏi chính sách/thông tin cửa hàng AI Build để luôn đi qua Store Policy RAG,
-    # tránh bị LLM Semantic Router phân loại nhầm sang general_qa rồi tự bịa địa chỉ/giờ mở cửa.
+    # Fast-track cho câu hỏi chính sách/thông tin cửa hàng AI Build -> đi vào Conversational RAG Agent
+    # (cho phép gọi song song cả tool chính sách + tool kho Neo4j nếu câu hỏi gộp 2 ý!).
     if rule_intent == "store_policy":
-        agent_memory.flush_on_intent_shift(session_id, "store_policy")
-        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [STORE_POLICY] (Fast-track RAG < 5ms)")
-        return {"intent": "store_policy"}
+        agent_memory.flush_on_intent_shift(session_id, "conversational_rag")
+        print(f"\n🎯 [ROUTER TRIAGE] Câu hỏi: '{query[:70]}' -> Nhóm: [CONVERSATIONAL_RAG] (Policy + Tool-Use)")
+        return {"intent": "conversational_rag", "user_query": query}
 
     # Fast-track cho lời chào thuần túy rất ngắn (<= 5 từ, không chứa đại từ/linh kiện)
     if rule_intent == "greeting" and len(q_lower.split()) <= 5:

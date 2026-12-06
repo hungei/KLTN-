@@ -54,6 +54,7 @@ from src.agents.nodes.fast_lane_nodes import (
     generate_single_pick_decision,
     node_hybrid_finalize,
 )
+from src.agents.nodes.conversational_rag_agent import node_conversational_rag_handler
 from src.agents.nodes.router import (
     should_refine_loop,
     node_triage_router,
@@ -409,6 +410,7 @@ def build_hybrid_orchestrator(use_cache: bool = True):
         workflow.add_node("crewai_deep_consultation_handler", node_crewai_deep_consultation_handler)
         workflow.add_node("out_of_scope_handler", node_out_of_scope_handler)
         workflow.add_node("security_handler", node_security_guardrail)
+        workflow.add_node("conversational_rag_handler", node_conversational_rag_handler)
         workflow.add_node("clarification_handler", node_clarification_handler)
         workflow.add_node("email_quote_handler", node_email_quote_handler)
         workflow.add_node("hybrid_finalize", node_hybrid_finalize)
@@ -432,6 +434,7 @@ def build_hybrid_orchestrator(use_cache: bool = True):
                 "deep_consultation": "crewai_deep_consultation_handler",
                 "out_of_scope": "out_of_scope_handler",
                 "security_block": "security_handler",
+                "conversational_rag": "conversational_rag_handler",
                 "clarification_needed": "clarification_handler",
                 "email_quote": "email_quote_handler",
             }
@@ -450,6 +453,7 @@ def build_hybrid_orchestrator(use_cache: bool = True):
         workflow.add_edge("crewai_deep_consultation_handler", "hybrid_finalize")
         workflow.add_edge("out_of_scope_handler", "hybrid_finalize")
         workflow.add_edge("security_handler", "hybrid_finalize")
+        workflow.add_edge("conversational_rag_handler", "hybrid_finalize")
         workflow.add_edge("clarification_handler", "hybrid_finalize")
         workflow.add_edge("email_quote_handler", "hybrid_finalize")
         workflow.add_edge("hybrid_finalize", END)
@@ -618,6 +622,8 @@ def run_hybrid_orchestrator(
             s1 = {**s0, **node_out_of_scope_handler(s0)}
         elif intent == "clarification_needed":
             s1 = {**s0, **node_clarification_handler(s0)}
+        elif intent == "conversational_rag":
+            s1 = {**s0, **node_conversational_rag_handler(s0)}
         elif intent == "email_quote":
             s1 = {**s0, **node_email_quote_handler(s0)}
         else:

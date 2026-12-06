@@ -1,0 +1,309 @@
+"""
+conversational_rag_agent.py
+===========================
+Conversational Tool-Use RAG Agent (Pha 1):
+Gom các yêu cầu tra cứu kho Neo4j (đếm số lượng, tìm theo mã SKU, tìm theo tên/hãng/mới nhất/rẻ-đắt nhất),
+hỏi chính sách cửa hàng AI Build, giải thích tiếng lóng/hỏi đùa, hỏi hàng miễn phí và Q&A phần cứng
+vào 1 luồng Tool-Use thống nhất, tự nhiên và chống ảo giác 100%.
+
+4 công cụ dữ liệu thật (Ground Truth):
+  1. count_catalog(category, keyword)          -> Cypher COUNT() + 5 mẫu tiêu biểu từ Neo4j
+  2. search_catalog(category, keyword, sort_by, max_price, limit) -> Danh sách sản phẩm thật từ Neo4j
+  3. lookup_sku(sku)                           -> Tìm đích danh sản phẩm theo mã SKU / ID trong Neo4j
+  4. search_store_policy(query)                -> Hybrid RAG từ KNOWLEDGE_BASE_CHINH_SACH_LAPTOPAI.md
+"""
+from __future__ import annotations
+
+import json
+import re
+from typing import Any, Dict, List, Optional
+
+from src.agents.nodes.state import PCBuildState
+from src.database.cypher_queries import (
+    count_and_sample_catalog,
+    get_component_by_sku,
+    search_components_catalog,
+)
+from src.services.store_knowledge import retrieve_store_policy_chunks
+
+
+_TOOL_PLANNER_PROMPT = """Bạn là bộ lập kế hoạch gọi công cụ (Tool Planner) cho trợ lý AI Build.
+Nhiệm vụ: Đọc câu hỏi của khách hàng và chọn 0 đến 3 công cụ cần gọi (trả về JSON duy nhất, không giải thích).
+
+DANH SÁCH CÔNG CỤ:
+1. "count_catalog": Dùng khi khách hỏi SỐ LƯỢNG mặt hàng/sản phẩm (VD: "dòng i5 có mấy mặt hàng", "có bao nhiêu card RTX").
+   Args: {"category": "CPU|GPU|Mainboard|RAM|PSU|Cooler|Case|Storage|Laptop|null", "keyword": "từ khóa ngắn như i5, rtx, asus, ddr5 hoặc null"}
+2. "search_catalog": Dùng khi khách hỏi sản phẩm mới nhất/rẻ nhất/đắt nhất/liệt kê/tìm theo tên hoặc hãng.
+   Args: {"category": "CPU|GPU|...|null", "keyword": "tên model hoặc hãng ngắn gọn hoặc null", "sort_by": "price_asc|price_desc|score", "max_price": 0, "limit": 5}
+3. "lookup_sku": Dùng khi khách hỏi theo mã sản phẩm / SKU (VD: "#P00105", "260801015", "CPU-INTEL-12400F").
+   Args: {"sku": "mã sku"}
+4. "search_store_policy": Dùng khi khách hỏi thông tin/chính sách cửa hàng AI Build (địa chỉ, chi nhánh, bãi đậu xe, giờ mở cửa, bảo hành, đổi trả, trả góp, thanh toán, giao hàng, tích điểm, voucher, liên hệ).
+   Args: {"query": "câu hỏi chính sách"}
+
+QUY TẮC:
+- Nếu khách hỏi gộp 2 ý (VD: "có mấy con RTX 4060 và bảo hành bao lâu?"), HÃY GỌI CẢ 2 CÔNG CỤ.
+- Nếu khách chỉ chào hỏi, hỏi đùa, hỏi định nghĩa tiếng lóng ("10 triệu và 10 củ khác gì nhau"), hoặc hỏi khái niệm phần cứng chung không cần kho hàng -> trả về {"tool_calls": []}.
+- Trả về đúng JSON hợp lệ: {"tool_calls": [{"name": "...", "args": {...}}]}"""
+
+
+def _extract_json_object(text: str) -> Optional[Dict[str, Any]]:
+    if not text:
+        return None
+    m = re.search(r"\{[\s\S]*\}", text)
+    if not m:
+        return None
+    try:
+        obj = json.loads(m.group(0))
+        return obj if isinstance(obj, dict) else None
+    except Exception:
+        return None
+
+
+def _heuristic_tool_plan(query: str) -> List[Dict[str, Any]]:
+    """Kế hoạch gọi tool dự phòng/bổ trợ chắc chắn (deterministic) cho các mẫu câu quan trọng."""
+    q = (query or "").strip()
+    q_low = q.lower()
+    calls: List[Dict[str, Any]] = []
+
+    # 1. Tìm theo mã SKU
+    m_sku = re.search(r"(?:#(p\d{3,})|(?:mã\s*(?:sản\s*phẩm|sku)?|sku)\s*[:#]?\s*([a-z0-9\-_]{3,}))", q_low)
+    if m_sku:
+        sku_tok = (m_sku.group(1) or m_sku.group(2) or "").strip()
+        if sku_tok and sku_tok not in ("nào", "gì", "bao", "nhiêu", "mấy"):
+            calls.append({"name": "lookup_sku", "args": {"sku": sku_tok}})
+
+    # Suy luận category & keyword ngắn
+    cat = None
+    if any(k in q_low for k in ["cpu", "vi xử lý", "i3", "i5", "i7", "i9", "ryzen"]):
+        cat = "CPU"
+    elif any(k in q_low for k in ["gpu", "vga", "card", "rtx", "gtx", "radeon", "nvidia"]):
+        cat = "GPU"
+    elif any(k in q_low for k in ["mainboard", "bo mạch"]):
+        cat = "Mainboard"
+    elif "ram" in q_low:
+        cat = "RAM"
+    elif any(k in q_low for k in ["ssd", "ổ cứng", "nvme", "hdd"]):
+        cat = "Storage"
+    elif any(k in q_low for k in ["psu", "nguồn"]):
+        cat = "PSU"
+    elif any(k in q_low for k in ["cooler", "tản nhiệt", "aio"]):
+        cat = "Cooler"
+    elif any(k in q_low for k in ["case", "vỏ máy", "thùng máy"]):
+        cat = "Case"
+    elif "laptop" in q_low:
+        cat = "Laptop"
+
+    m_kw = re.search(
+        r"\b(i[3579](?:[\-\s]\d{4,5}[a-z]*)?|ryzen\s*[3579](?:\s*\d{4}[a-z0-9]*)?|rtx(?:\s*\d{4}(?:\s*(?:ti|super))?)?|gtx(?:\s*\d{3,4})?|rx\s*\d{3,4}(?:\s*xt[x]?)?|ddr[45]|nvme|nvidia|amd|intel|asus|msi|gigabyte|asrock|corsair|kingston|samsung|deepcool|nzxt)\b",
+        q_low,
+    )
+    kw = m_kw.group(1).strip() if m_kw else None
+
+    # 2. Hỏi đếm số lượng
+    if any(p in q_low for p in ["mấy mặt hàng", "bao nhiêu mặt hàng", "có mấy sản phẩm", "có bao nhiêu sản phẩm", "có mấy mã", "có bao nhiêu mã", "có bao nhiêu card", "có bao nhiêu gpu", "có bao nhiêu cpu", "có mấy con", "có bao nhiêu con", "số lượng"]):
+        calls.append({"name": "count_catalog", "args": {"category": cat, "keyword": kw}})
+
+    # 3. Hỏi sản phẩm mới nhất / rẻ nhất / đắt nhất / liệt kê
+    elif any(p in q_low for p in ["mới nhất", "đời mới nhất", "đắt nhất", "mắc nhất", "cao cấp nhất", "xịn nhất"]):
+        calls.append({"name": "search_catalog", "args": {"category": cat, "keyword": kw, "sort_by": "price_desc", "limit": 5}})
+    elif any(p in q_low for p in ["rẻ nhất", "giá rẻ nhất", "thấp nhất"]):
+        calls.append({"name": "search_catalog", "args": {"category": cat, "keyword": kw, "sort_by": "price_asc", "limit": 5}})
+    elif not calls and (cat or kw) and any(p in q_low for p in ["có bán", "có những", "danh sách", "giá bao nhiêu", "giá ", "thông số", "tìm ", "xem ", "mẫu nào"]):
+        calls.append({"name": "search_catalog", "args": {"category": cat, "keyword": kw, "sort_by": "score", "limit": 5}})
+
+    # 4. Hỏi chính sách cửa hàng (có thể chạy SONG SONG cùng tool kho hàng nếu câu hỏi gộp 2 ý!)
+    policy_cues = [
+        "bảo hành", "1 đổi 1", "đổi trả", "trả góp", "giờ mở cửa", "đóng cửa", "mấy giờ",
+        "địa chỉ", "showroom", "chi nhánh", "đậu xe", "gửi xe", "thanh toán", "vietqr", "sepay",
+        "giao hàng", "freeship", "vận chuyển", "đồng kiểm", "hoàn tiền", "chính sách",
+        "tích điểm", "điểm thưởng", "voucher", "mã giảm giá", "vòng quay", "mượn máy",
+        "vệ sinh máy", "tra keo", "hotline", "tổng đài", "liên hệ", "website", "tên shop", "tết",
+    ]
+    if any(p in q_low for p in policy_cues):
+        calls.append({"name": "search_store_policy", "args": {"query": q}})
+
+    return calls
+
+
+def _execute_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    """Thực thi 1 tool trên dữ liệu thật (Neo4j / Store Policy RAG) và trả về kết quả có cấu trúc."""
+    if name == "lookup_sku":
+        sku = str(args.get("sku") or "").strip()
+        comp = get_component_by_sku(sku)
+        if comp:
+            return {"tool": "lookup_sku", "found": True, "products": [comp], "summary": _format_products_block([comp])}
+        return {"tool": "lookup_sku", "found": False, "products": [], "summary": f"Không tìm thấy sản phẩm nào có mã SKU '{sku}' trong kho AI Build."}
+
+    if name == "count_catalog":
+        cat = args.get("category") or None
+        kw = args.get("keyword") or None
+        stats = count_and_sample_catalog(category=cat, keyword=kw, sample_limit=5)
+        total = stats["total"]
+        samples = stats["samples"]
+        scope = f"{cat or 'tất cả danh mục'}" + (f" (lọc: {kw})" if kw else "")
+        summary = f"Tổng số lượng thực tế trong kho AI Build cho [{scope}]: {total} sản phẩm."
+        if samples:
+            summary += "\n5 mã tiêu biểu hiện có:\n" + _format_products_block(samples)
+        return {"tool": "count_catalog", "total": total, "products": samples, "summary": summary}
+
+    if name == "search_catalog":
+        cat = args.get("category") or None
+        kw = args.get("keyword") or None
+        sort_by = args.get("sort_by") or "score"
+        max_price = int(args.get("max_price") or 0) or None
+        limit = min(int(args.get("limit") or 5), 8)
+        comps = search_components_catalog(category=cat, keyword=kw, max_price=max_price, sort_by=sort_by, limit=limit)
+        if comps:
+            return {"tool": "search_catalog", "found": True, "products": comps, "summary": _format_products_block(comps)}
+        return {"tool": "search_catalog", "found": False, "products": [], "summary": f"Hiện tại trong kho AI Build không có sản phẩm nào khớp [{cat or ''} {kw or ''}]."}
+
+    if name == "search_store_policy":
+        q = str(args.get("query") or "")
+        chunks = retrieve_store_policy_chunks(q, top_k=3)
+        if chunks:
+            text = "\n\n".join(f"[{c['title']}]\n{c['content']}" for c in chunks)
+            return {"tool": "search_store_policy", "found": True, "products": [], "summary": text}
+        return {"tool": "search_store_policy", "found": False, "products": [], "summary": "Chưa có tài liệu chính sách chi tiết cho nội dung này; vui lòng liên hệ Hotline 1900 1234 hoặc support@aibuild.ap.vn."}
+
+    return {"tool": name, "found": False, "products": [], "summary": ""}
+
+
+def _format_products_block(products: List[Dict[str, Any]]) -> str:
+    lines = []
+    for idx, p in enumerate(products, 1):
+        name = p.get("name", "Sản phẩm")
+        price = int(p.get("price_vnd") or p.get("price") or 0)
+        p_str = f"{price:,} VNĐ" if price > 0 else "Liên hệ"
+        sku = p.get("sku") or ""
+        cat = p.get("category") or ""
+        meta = f" | SKU: `{sku}`" if sku else ""
+        cat_s = f" [{cat}]" if cat else ""
+        lines.append(f"{idx}. **{name}**{cat_s}{meta} — **{p_str}**")
+    return "\n".join(lines)
+
+
+def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
+    """
+    Conversational Tool-Use RAG Agent:
+    1. Chặn tức thì câu hỏi xin hàng miễn phí (0đ) với câu trả lời trung thực + dịch vụ miễn phí khi mua máy.
+    2. Lập kế hoạch & gọi 0..3 công cụ Neo4j / Store Policy RAG song song.
+    3. Tổng hợp câu trả lời tự nhiên theo nhịp CSKH 3 phần (Trực diện -> Dữ liệu thật khóa cứng -> Câu chốt gợi mở).
+    """
+    query = state.get("user_query", "").strip()
+    q_low = query.lower()
+    session_id = state.get("session_id", "default_user")
+
+    # 0. Chốt chặn câu hỏi xin hàng miễn phí (0đ)
+    if any(p in q_low for p in ["miễn phí không", "cần miễn phí", "có cái nào miễn phí", "linh kiện miễn phí", "sản phẩm miễn phí", "giá 0 đồng", "0đ không"]):
+        reply = (
+            "Dạ chào bạn! Hiện tại **AI Build** không kinh doanh linh kiện phần cứng miễn phí (0 ₫) vì toàn bộ sản phẩm đều là hàng mới chính hãng có bảo hành đầy đủ.\n\n"
+            "Tuy nhiên, khi mua linh kiện hoặc build PC tại **AI Build**, bạn sẽ được hưởng trọn gói các **dịch vụ MIỄN PHÍ đi kèm**:\n"
+            "- **Miễn phí công lắp ráp PC**, đi dây gọn gàng và tối ưu luồng gió.\n"
+            "- **Miễn phí cài đặt Windows, Driver cơ bản** và Stress Test ổn định trước khi giao.\n"
+            "- **Miễn phí vệ sinh máy & tra keo tản nhiệt định kỳ trọn đời** tại showroom.\n"
+            "- **Miễn phí giao hàng & lắp đặt tận nhà** nội thành cho dàn PC nguyên bộ.\n\n"
+            "Bạn đang muốn tìm linh kiện hoặc bộ PC tầm ngân sách tiết kiệm khoảng bao nhiêu để mình gợi ý phương án tốt nhất giúp bạn?"
+        )
+        return {
+            "final_output": reply,
+            "execution_route": "conversational_rag_free_guard",
+        }
+
+    from src.agents.definition import get_default_llm
+    from src.agents.memory import agent_memory
+
+    llm = get_default_llm()
+    conv_context = agent_memory.get_conversation_context_str(session_id=session_id, limit=4)
+
+    # 1. Xác định danh sách công cụ cần gọi (kết hợp Heuristic chắc chắn + LLM Tool Planner cho câu phức tạp)
+    planned_calls = _heuristic_tool_plan(query)
+    if not planned_calls and llm:
+        try:
+            plan_resp = llm.call([
+                {"role": "system", "content": _TOOL_PLANNER_PROMPT},
+                {"role": "user", "content": f"Ngữ cảnh gần đây:\n{conv_context or '(Không có)'}\n\nCâu hỏi của khách: {query}"},
+            ])
+            parsed = _extract_json_object(plan_resp or "")
+            if parsed and isinstance(parsed.get("tool_calls"), list):
+                planned_calls = [
+                    tc for tc in parsed["tool_calls"][:3]
+                    if isinstance(tc, dict) and tc.get("name") in ("count_catalog", "search_catalog", "lookup_sku", "search_store_policy")
+                ]
+        except Exception as e:
+            print(f"[ConversationalRAG] Planner fallback: {e}")
+
+    # 2. Thực thi các công cụ dữ liệu thật
+    observations: List[str] = []
+    collected_products: List[Dict[str, Any]] = []
+    seen_names = set()
+    used_tools: List[str] = []
+
+    for call in planned_calls[:3]:
+        t_name = call["name"]
+        t_args = call.get("args") or {}
+        res = _execute_tool(t_name, t_args)
+        used_tools.append(t_name)
+        if res.get("summary"):
+            observations.append(f"=== KẾT QUẢ TỪ {t_name.upper()} ===\n{res['summary']}")
+        for prod in res.get("products") or []:
+            pname = str(prod.get("name") or "")
+            if pname and pname not in seen_names:
+                seen_names.add(pname)
+                collected_products.append(prod)
+
+    tool_context = "\n\n".join(observations)
+
+    # 3. Sinh câu trả lời CSKH tự nhiên 3 nhịp, khóa cứng dữ liệu thật từ tool
+    answer = None
+    if llm:
+        try:
+            sys_prompt = (
+                "Bạn là Chuyên viên Tư vấn CSKH & Phần cứng của cửa hàng công nghệ **AI Build** (`https://aibuild.ap.vn`, Hotline `1900 1234`, Email `support@aibuild.ap.vn`).\n"
+                "Hãy trả lời khách hàng theo **NHỊP GIAO TIẾP TỰ NHIÊN 3 PHẦN**:\n"
+                "1. **Câu mở trực diện:** Trả lời thẳng vào đúng điều khách vừa hỏi với giọng thân thiện, tự nhiên như người thật (kể cả khi khách dùng tiếng lóng như '10 củ' = 10.000.000 VNĐ, 'đội xanh' = NVIDIA, 'đội đỏ' = AMD hay hỏi đùa). Không dùng tiêu đề thô cứng kiểu '### 🏆 THÔNG TIN...'.\n"
+                "2. **Phần dữ liệu chuẩn xác:** Trình bày rõ ràng số lượng, danh sách sản phẩm, giá niêm yết VND, mã SKU hoặc chính sách dựa **100% VÀO DỮ LIỆU CÔNG CỤ BÊN DƯỚI**. Khi hỏi sản phẩm mới nhất của hãng, nêu rõ 'Trong danh mục hiện có của cửa hàng AI Build...'.\n"
+                "3. **Câu chốt gợi mở (1 câu):** Đặt 1 câu hỏi gợi mở tự nhiên gắn trực tiếp với ngữ cảnh vừa trả lời (VD: hỏi tầm giá/nhu cầu để lọc tiếp, hoặc hỏi khách có muốn thêm sản phẩm vào giỏ hàng không).\n\n"
+                "QUY TẮC KHÓA CỨNG CHỐNG ẢO GIÁC (BẮT BUỘC):\n"
+                "- TUYỆT ĐỐI KHÔNG tự bịa số lượng, giá bán, mã SKU, hoặc sản phẩm không có trong DỮ LIỆU CÔNG CỤ (ví dụ không bịa RTX 5090 nếu kho không có).\n"
+                "- TUYỆT ĐỐI KHÔNG tự bịa mã giảm giá, tên voucher hay chương trình khuyến mãi không có trong tài liệu; nếu khách hỏi voucher mà tài liệu không có mã cụ thể, trả lời trung thực hiện chưa có mã áp dụng sẵn và hướng dẫn xem Vòng quay Voucher trên `https://aibuild.ap.vn` hoặc liên hệ Hotline `1900 1234`.\n"
+                "- KHÔNG tự ý xuất bảng cấu hình trọn bộ 8 linh kiện khi khách chưa yêu cầu build PC.\n"
+                "- Luôn dùng tên thương hiệu **AI Build** (không nhắc TechShop hay LaptopAI)."
+            )
+            user_blocks = []
+            if conv_context:
+                user_blocks.append(f"[NGỮ CẢNH HỘI THOẠI GẦN ĐÂY]:\n{conv_context}")
+            if tool_context:
+                user_blocks.append(f"[DỮ LIỆU CÔNG CỤ THỰC TẾ TỪ HỆ THỐNG AI BUILD]:\n{tool_context}")
+            user_blocks.append(f"[CÂU HỎI CỦA KHÁCH HÀNG]:\n{query}")
+
+            resp = llm.call([
+                {"role": "system", "content": sys_prompt},
+                {"role": "user", "content": "\n\n".join(user_blocks)},
+            ])
+            if resp and len(resp.strip()) > 10:
+                answer = resp.strip()
+        except Exception as e:
+            print(f"[ConversationalRAG] Synthesize fallback: {e}")
+
+    # Fail-safe nếu LLM lỗi/timeout: trả thẳng dữ liệu thật sạch sẽ từ tool
+    if not answer:
+        if tool_context:
+            answer = (
+                f"Dạ chào bạn! Em gửi bạn thông tin chính xác từ hệ thống **AI Build**:\n\n"
+                f"{tool_context}\n\n"
+                f"Bạn cần mình kiểm tra thêm sản phẩm nào hoặc lọc theo mức ngân sách cụ thể không ạ?"
+            )
+        else:
+            answer = (
+                "Dạ chào bạn! Mình là trợ lý tư vấn phần cứng và CSKH của **AI Build**. "
+                "Bạn đang quan tâm đến linh kiện nào, chính sách cửa hàng hay muốn lên cấu hình PC tầm bao nhiêu để mình hỗ trợ ngay nhé?"
+            )
+
+    result: Dict[str, Any] = {
+        "final_output": answer,
+        "execution_route": f"conversational_rag_{'_'.join(used_tools) if used_tools else 'direct'}",
+    }
+    if collected_products:
+        result["inquiry_results"] = collected_products
+        result["inquiry_result"] = collected_products[0]
+    return result
