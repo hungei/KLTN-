@@ -17,6 +17,9 @@ function isAddToCartConfirmation(rawText) {
   if (!t || t.length > 60) return false
   const exactYes = [
     'có', 'co', 'có ạ', 'có nhé', 'có nha', 'có đi', 'có luôn', 'có chứ',
+    'có thêm vào giỏ', 'có thêm vào giỏ đi', 'có thêm vào giỏ hàng', 'thêm vào giỏ đi',
+    'thêm vào giỏ', 'thêm vào giỏ hàng', 'thêm vào giỏ giúp tôi', 'thêm vào giỏ giúp mình',
+    'thêm giúp tôi', 'thêm giúp mình', 'thêm ngay đi', 'bỏ vào giỏ đi', 'cho vào giỏ đi',
     'ok', 'oke', 'okay', 'okie', 'ok luôn', 'ok bạn', 'oke bạn', 'ok nhé',
     'ừ', 'uh', 'uhm', 'vâng', 'dạ', 'dạ có', 'đồng ý', 'được', 'được nhé',
     'yes', 'yep', 'yeah', 'sure', 'chốt', 'chốt đi', 'chốt luôn',

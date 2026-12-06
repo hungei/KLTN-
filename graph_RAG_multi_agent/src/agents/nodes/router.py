@@ -267,7 +267,11 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
                 first_rc = recent_comps[0]
                 anchor_from_recent = first_rc.get("name") if isinstance(first_rc, dict) else str(first_rc)
             if anchor_from_recent and any(
-                rp in q_lower for rp in ["dựa vào nó", "dựa trên nó", "theo nó", "dùng nó", "với nó", "kèm nó", "con đó", "con này", "cái đó", "cái này", "card đó", "card này", "chip đó", "chip này"]
+                rp in q_lower for rp in [
+                    "dựa vào nó", "dựa trên nó", "theo nó", "dùng nó", "với nó", "kèm nó",
+                    "vừa tìm", "vừa tìm kiếm", "vừa hỏi", "vừa xem", "vừa tra", "ở trên",
+                    "con đó", "con này", "cái đó", "cái này", "card đó", "card này", "chip đó", "chip này",
+                ]
             ) and anchor_from_recent.lower() not in rewritten_q.lower():
                 rewritten_q = f"{rewritten_q.strip()} (sử dụng linh kiện: {anchor_from_recent})"
                 extracted["components"] = [anchor_from_recent]
@@ -366,6 +370,7 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
                 "tốt hơn", "ngon hơn", "mạnh hơn", "đáng mua hơn", "tốt nhất",
                 "thắng", "vừa gợi ý", "vừa khuyên", "vừa chọn", "đã chọn", "được gợi ý",
                 "dựa vào nó", "dựa trên nó", "với nó", "kèm nó", "theo nó", "dùng nó",
+                "vừa tìm", "vừa tìm kiếm", "vừa hỏi", "vừa xem", "vừa tra", "ở trên",
                 "con đó", "con này", "cái đó", "cái này", "card đó", "card này",
                 "chip đó", "chip này", "linh kiện đó", "linh kiện này",
             ]

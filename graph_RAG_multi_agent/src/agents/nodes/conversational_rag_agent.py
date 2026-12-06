@@ -316,4 +316,12 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
     if collected_products:
         result["inquiry_results"] = collected_products
         result["inquiry_result"] = collected_products[0]
+        # Lưu ngay sản phẩm vừa tìm vào bộ nhớ phiên để câu sau ("dựa vào card vừa tìm kiếm hãy build PC...") khóa cứng 100%
+        try:
+            agent_memory.update_build_context(
+                session_id,
+                {"recent_components": [p.get("name") for p in collected_products[:5] if p.get("name")]},
+            )
+        except Exception:
+            pass
     return result

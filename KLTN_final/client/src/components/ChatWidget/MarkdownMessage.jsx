@@ -319,6 +319,27 @@ export function extractProductsFromMarkdown(text) {
       addProd(name, name, sku, priceNum, 'Linh kiện')
     }
 
+    // 10. Quét định dạng bullet tự nhiên từ Conversational RAG Agent:
+    // VD: "- **Tên sản phẩm:** **VGA ...**" + "- **Giá niêm yết:** **8,290,000 VNĐ**"
+    const kvNameMatch = safeText.match(/-\s*\*\*Tên\s*sản\s*phẩm:?\*\*\s*\*{0,2}([^*\n]+?)\*{0,2}(?:\n|$)/i)
+    if (kvNameMatch) {
+      const pName = kvNameMatch[1].trim()
+      const kvPriceMatch = safeText.match(/Giá(?:\s*niêm\s*yết|\s*bán)?[^\d\n]*([\d]{1,3}(?:[.,]\d{3})+)\s*(?:VND|VNĐ|đ|₫)/i)
+      const kvSkuMatch = safeText.match(/SKU:?\s*\*{0,2}`?([A-Za-z0-9\-_]{4,})`?\*{0,2}/i)
+      const pPrice = kvPriceMatch ? (parseInt(kvPriceMatch[1].replace(/[.,]/g, ''), 10) || 0) : 0
+      const pSku = kvSkuMatch ? kvSkuMatch[1].trim() : ''
+      addProd(pName, pName, pSku, pPrice, 'Linh kiện')
+    }
+
+    // 11. Quét danh sách số thứ tự 1 dòng dạng: "1. **Tên sản phẩm** ... — **8,290,000 VNĐ**"
+    const numberedOneLineRegex = /(?:^|\n)\s*\d+\.\s*\*\*([^*\n]+?)\*\*[^\n]*?(?:—|-|\|)\s*\*{0,2}([\d]{1,3}(?:[.,]\d{3})+)\s*(?:VND|VNĐ|đ|₫)\*{0,2}/gi
+    let num1Match
+    while ((num1Match = numberedOneLineRegex.exec(safeText)) !== null) {
+      const pName = num1Match[1].trim()
+      const pPrice = parseInt(num1Match[2].replace(/[.,]/g, ''), 10) || 0
+      addProd(pName, pName, '', pPrice, 'Linh kiện')
+    }
+
     // 9. Quét liên kết trực tiếp sản phẩm [Xem chi tiết & Đặt mua Tên sản phẩm](/products/id)
     const directLinkRegex = /\[(?:👉\s*|🛒\s*)?(?:Xem chi tiết|Đặt mua|Mua ngay)[^\]]*\s+([^*\]]+)\]\(\/products\/([^)]+)\)/gi
     let dirMatch
