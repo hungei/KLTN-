@@ -306,4 +306,20 @@ def enrich_advisor_response(
     # 4. Chuẩn hóa dấu ngăn cách hàng nghìn cho mọi giá VND trên toàn bộ các nhánh
     enriched = _normalize_vnd_prices(enriched)
 
+    # 5. Gợi mở thêm vào giỏ hàng khi AI vừa tư vấn sản phẩm có giá thực tế
+    product_intents = {
+        "deep_consultation",
+        "component_inquiry",
+        "laptop_consultation",
+        "desktop_consultation",
+        "upgrade_consultation",
+        "component_comparison",
+    }
+    if (
+        intent in product_intents
+        and re.search(r"\b\d{1,3}(?:[.,]\d{3})+\s*(?:VND|VNĐ|vnd|vnđ|đ|₫)\b", enriched)
+        and "giỏ hàng" not in enriched.lower()
+    ):
+        enriched += "\n\nBạn có muốn tôi thêm vào giỏ hàng giúp bạn không?"
+
     return enriched

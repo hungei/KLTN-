@@ -17,14 +17,14 @@ import aiBuildLogo from '../../assets/images/ai_build_logo.jpg'
 
 const NAV_LINKS = [
   { to: '/products', label: 'Sản phẩm',  icon: LayoutGrid },
-  { to: '/builder',  label: 'PC Builder', icon: Cpu        },
+  { to: '/builder',  label: 'PC 3D', icon: Cpu        },
   { to: '/compare',  label: 'So sánh', icon: ArrowLeftRight },
   { to: '/warranty', label: 'Bảo hành', icon: ShieldCheck },
   { to: '/news',     label: 'Tin tức',  icon: Newspaper   },
 ]
 
 export default function Header() {
-  const { user, logout } = useAuth()
+  const { user, loading: authLoading, logout } = useAuth()
   const { count } = useCart()
   const { notifications, unreadCount, markAllAsRead, markOneAsRead, refreshNotifications } = useNotification()
   const { setTheme, resolvedTheme } = useTheme()
@@ -563,6 +563,8 @@ export default function Header() {
                     )}
                   </AnimatePresence>
                 </div>
+              ) : authLoading ? (
+                <div className="hidden sm:inline-flex h-10 w-28 rounded-xl bg-slate-200/70 dark:bg-slate-800 animate-pulse" />
               ) : (
                 <Link to="/login" className="hidden sm:inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-blue-600 hover:bg-blue-700 px-4 text-sm font-semibold text-white shadow-sm transition-colors">
                   <User aria-hidden="true" className="h-[18px] w-[18px]" /> Đăng nhập
