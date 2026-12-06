@@ -42,7 +42,7 @@ _ROUTER_SYSTEM_PROMPT = """Bạn là bộ định tuyến ngữ nghĩa (Semantic
 Nhiệm vụ: Đọc NGỮ CẢNH HỘI THOẠI và CÂU HỎI MỚI của khách hàng, sau đó trả về DUY NHẤT 1 JSON hợp lệ (không giải thích thêm, không markdown ngoài JSON).
 
 DANH SÁCH 14 INTENT HỢP LỆ (CHỌN ĐÚNG 1):
-1. "deep_consultation": Muốn build/ráp trọn bộ PC mới theo ngân sách hoặc nhu cầu (lưu ý tiếng Việt: "làm cái thùng máy", "lên cây PC", "ráp bộ máy" nghĩa là BUILD TRỌN BỘ PC, KHÔNG phải mua vỏ Case lẻ!), hoặc sửa/tối ưu/điều chỉnh lại dàn PC vừa tư vấn.
+1. "deep_consultation": Muốn build/ráp trọn bộ PC mới theo ngân sách hoặc nhu cầu (lưu ý tiếng Việt: "làm cái thùng máy", "lên cây PC", "ráp bộ máy" nghĩa là BUILD TRỌN BỘ PC, KHÔNG phải mua vỏ Case lẻ!), HOẶC chốt phương án / sửa / cập nhật / xuất lại bảng cấu hình PC vừa tư vấn (VD: "chốt con này đưa lại danh sách linh kiện mới đi", "chốt phương án 1 lên lại bảng linh kiện", "đổi card này và gửi lại cấu hình mới").
 2. "clarification_needed": Muốn build/ráp trọn bộ PC (kể cả "làm thùng máy với linh kiện tốt hơn ở trên") nhưng CHƯA có ngân sách hay mục đích sử dụng cụ thể.
 3. "basic_compatibility": Hỏi kiểm tra tương thích giữa linh kiện (VD: "con này lắp nguồn 500W ổn không?", "i5-13400F gắn main H610 được không?", "RAM DDR5 có cắm main B760M DDR4 không?").
 4. "troubleshoot": Báo lỗi, triệu chứng hỏng hóc, máy kêu to, màn hình bị sọc/đen/xanh, sập nguồn, giật lag, không lên hình, lỗi phần cứng/phần mềm.

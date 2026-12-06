@@ -813,6 +813,7 @@ def format_catalog_markdown(
     total_found = len(comps)
     display_comps = comps[:6]
 
+    display_cat = "linh kiện" if (not category or category.strip().lower() in ("product", "hardware", "linh kiện")) else category.upper()
     if keyword and not is_listing:
         output = (
             f"Dạ chào bạn, TechShop hiện có **{total_found}** mẫu **{keyword.upper()}** phù hợp. "
@@ -820,7 +821,7 @@ def format_catalog_markdown(
         )
     else:
         output = (
-            f"Dạ chào bạn, TechShop hiện có **{total_found}** sản phẩm **{category.upper()}**{filter_str}. "
+            f"Dạ chào bạn, TechShop hiện có **{total_found}** sản phẩm **{display_cat}**{filter_str}. "
             f"Dưới đây là **{len(display_comps)} mẫu tiêu biểu**:\n\n"
         )
 

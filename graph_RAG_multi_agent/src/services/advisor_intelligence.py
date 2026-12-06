@@ -195,7 +195,8 @@ def generate_smart_followups(intent: str, budget_vnd: int = 0, answer_text: str 
     if intent in ("greeting", "out_of_scope", "clarification_needed", "email_quote"):
         return ""
     # Tránh lặp nếu câu trả lời đã có khối gợi ý tiếp theo
-    if "bạn có thể hỏi tiếp" in answer_text.lower() or "gợi ý bước tiếp theo" in answer_text.lower():
+    ans_low = answer_text.lower()
+    if any(k in ans_low for k in ["bạn có thể hỏi tiếp", "gợi ý bước tiếp theo", "đang hiển thị", "bạn muốn mình tư vấn chọn"]):
         return ""
 
     if intent == "deep_consultation":
@@ -215,6 +216,43 @@ def generate_smart_followups(intent: str, budget_vnd: int = 0, answer_text: str 
 # ---------------------------------------------------------------------------
 # 5. Hàm tổng hợp làm giàu phản hồi (Master Response Enricher)
 # ---------------------------------------------------------------------------
+
+def _normalize_vnd_prices(text: str) -> str:
+    """Chuẩn hóa mọi giá tiền VND thiếu dấu ngăn cách hàng nghìn (VD: '29 990 000 VND' hoặc '29990000 VND' -> '29,990,000 VND')."""
+    if not text:
+        return text
+
+    # 1. Số bị tách bằng khoảng trắng hoặc thin-space (\u00a0, \u202f, \u2009) đi kèm VND/VNĐ/đ/₫
+    def _fmt_spaced(m: re.Match) -> str:
+        digits = re.sub(r"[\u00a0\u202f\u2009 ]+", "", m.group(1))
+        unit = m.group(2)
+        try:
+            return f"{int(digits):,} {unit}"
+        except Exception:
+            return m.group(0)
+
+    text = re.sub(
+        r"\b(\d{1,3}(?:[\u00a0\u202f\u2009 ]\d{3})+)\s*(VND|VNĐ|vnd|vnđ|đ|₫)\b",
+        _fmt_spaced,
+        text,
+    )
+
+    # 2. Số liền mạch >= 6 chữ số (VD: '7190000 VND' -> '7,190,000 VND')
+    def _fmt_bare(m: re.Match) -> str:
+        digits = m.group(1)
+        unit = m.group(2)
+        try:
+            return f"{int(digits):,} {unit}"
+        except Exception:
+            return m.group(0)
+
+    text = re.sub(
+        r"\b(\d{6,10})\s*(VND|VNĐ|vnd|vnđ|đ|₫)\b",
+        _fmt_bare,
+        text,
+    )
+    return text
+
 
 def enrich_advisor_response(
     user_query: str,
@@ -264,5 +302,8 @@ def enrich_advisor_response(
     followups = generate_smart_followups(intent, budget_vnd=budget_vnd or 0, answer_text=enriched)
     if followups:
         enriched += followups
+
+    # 4. Chuẩn hóa dấu ngăn cách hàng nghìn cho mọi giá VND trên toàn bộ các nhánh
+    enriched = _normalize_vnd_prices(enriched)
 
     return enriched

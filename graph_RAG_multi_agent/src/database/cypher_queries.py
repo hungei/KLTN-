@@ -202,6 +202,12 @@ def search_components_catalog(
     else:
         where_clauses = ["(n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:PSU OR n:Cooler OR n:Case OR n:Storage OR n:Audio OR n:Keyboard OR n:Laptop OR n:Product)"]
 
+    # Lọc bỏ dữ liệu rác / sản phẩm test trong kho để không bao giờ hiển thị cho khách hàng
+    where_clauses.append("n.name IS NOT NULL AND size(trim(n.name)) >= 4")
+    where_clauses.append("coalesce(n.price_vnd, 0) >= 50000")
+    where_clauses.append("NOT (toLower(n.name) CONTAINS 'test' OR toLower(trim(n.name)) IN ['hung', 'hungne', 'demo', 'abc'])")
+    where_clauses.append("NOT (trim(n.name) =~ '^[0-9]+$')")
+
     if min_price is not None and min_price > 0:
         where_clauses.append("n.price_vnd >= $min_price")
         params["min_price"] = min_price

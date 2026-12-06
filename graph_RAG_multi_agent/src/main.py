@@ -286,6 +286,8 @@ async def chat_with_multi_agent(payload: ChatRequest):
                     "thay bằng", "cắt giảm", "giữ nguyên", "cấu hình trên", "bộ trên", "dàn trên",
                     "nâng ổ", "nâng ram", "thay main", "đổi main", "thay card", "đổi card",
                     "thay cpu", "đổi cpu", "fix lại", "build lại",
+                    "chốt con này", "chốt phương án", "đưa lại danh sách", "danh sách linh kiện mới",
+                    "lên lại cấu hình", "lên lại danh sách", "cập nhật cấu hình", "cập nhật lại",
                 ]
             )
             if is_build_followup or agent_memory.get_pending_clarification(active_session):

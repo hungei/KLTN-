@@ -173,6 +173,21 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         if rule_intent == "basic_compatibility" and sem_intent == "component_inquiry":
             sem_intent = "basic_compatibility"
 
+        # Chốt chặn chốt phương án / xuất lại danh sách linh kiện mới của dàn PC đang bàn:
+        # tránh nhầm cụm "danh sách linh kiện" sang component_inquiry (liệt kê toàn bộ kho Product)!
+        confirm_rebuild_kws = [
+            "chốt con này", "chốt phương án", "chốt phương án", "đưa lại danh sách linh kiện",
+            "danh sách linh kiện mới", "lên lại danh sách linh kiện", "gửi lại danh sách linh kiện",
+            "xuất lại danh sách linh kiện", "lên lại bảng linh kiện", "cập nhật lại cấu hình",
+            "cập nhật cấu hình mới", "lên lại cấu hình mới", "đổi sang con này", "lấy con này build",
+        ]
+        if any(ck in q_lower for ck in confirm_rebuild_kws) and (build_ctx or active_candidates or comp_winner):
+            sem_intent = "deep_consultation"
+            target_pick = comp_winner or (active_candidates[0] if active_candidates else None)
+            if target_pick and target_pick.lower() not in rewritten_q.lower():
+                rewritten_q = f"{rewritten_q.strip()} (sử dụng linh kiện: {target_pick})"
+                extracted["components"] = [target_pick]
+
         # Chốt chặn cứng (Deterministic Winner Lock): Khi khách yêu cầu build PC theo "con tốt hơn / linh kiện vừa gợi ý",
         # đảm bảo rewritten_q CHỈ chứa linh kiện thắng cuộc (comp_winner), tuyệt đối không dính linh kiện thua cuộc!
         if sem_intent == "deep_consultation" and comp_winner:
@@ -253,7 +268,9 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         "thay main", "đổi main", "sửa main", "lệch socket", "amd gắn intel",
         "intel gắn amd", "0 đồng", "không đưa ra được giá", "tổng cộng 0", "chưa tương thích",
         "sửa lại bảng", "sửa lại giá",
-        "giữ nguyên cấu hình", "nâng ổ ssd", "nâng ram", "báo lại tổng tiền", "cắt giảm giúp", "cắt giảm xuống"
+        "giữ nguyên cấu hình", "nâng ổ ssd", "nâng ram", "báo lại tổng tiền", "cắt giảm giúp", "cắt giảm xuống",
+        "chốt con này", "chốt phương án", "đưa lại danh sách linh kiện", "danh sách linh kiện mới",
+        "lên lại danh sách linh kiện", "lên lại bảng linh kiện", "cập nhật lại cấu hình"
     ]
     if rule_intent == "deep_consultation" or any(kw in q_lower for kw in rebuild_repair_keywords):
         agent_memory.clear_pending_clarification(session_id)
