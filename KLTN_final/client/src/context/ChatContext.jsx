@@ -10,27 +10,13 @@ import { stopSpeaking } from '../utils/voiceAssistant.js'
 import { useAuth } from './AuthContext.jsx'
 import { useCart } from './CartContext.jsx'
 import { useToast } from './ToastContext.jsx'
-import { extractProductsFromMarkdown, searchProductSmart } from '../components/ChatWidget/MarkdownMessage.jsx'
+import { searchProductSmart } from '../components/ChatWidget/MarkdownMessage.jsx'
 
-function isAddToCartConfirmation(rawText) {
-  const t = (rawText || '').trim().toLowerCase().replace(/[!?.~,]+$/g, '').trim()
-  if (!t || t.length > 60) return false
-  const exactYes = [
-    'có', 'co', 'có ạ', 'có nhé', 'có nha', 'có đi', 'có luôn', 'có chứ',
-    'có thêm vào giỏ', 'có thêm vào giỏ đi', 'có thêm vào giỏ hàng', 'thêm vào giỏ đi',
-    'thêm vào giỏ', 'thêm vào giỏ hàng', 'thêm vào giỏ giúp tôi', 'thêm vào giỏ giúp mình',
-    'thêm giúp tôi', 'thêm giúp mình', 'thêm ngay đi', 'bỏ vào giỏ đi', 'cho vào giỏ đi',
-    'ok', 'oke', 'okay', 'okie', 'ok luôn', 'ok bạn', 'oke bạn', 'ok nhé',
-    'ừ', 'uh', 'uhm', 'vâng', 'dạ', 'dạ có', 'đồng ý', 'được', 'được nhé',
-    'yes', 'yep', 'yeah', 'sure', 'chốt', 'chốt đi', 'chốt luôn',
-  ]
-  if (exactYes.includes(t)) return true
-  const cartPhrases = [
-    'thêm vào giỏ', 'them vao gio', 'thêm giỏ', 'cho vào giỏ', 'bỏ vào giỏ',
-    'thêm giúp mình', 'thêm giúp tôi', 'thêm giúp em', 'thêm đi', 'thêm hết',
-    'thêm tất cả', 'mua hết', 'đặt hết', 'add vào giỏ', 'add giỏ',
-  ]
-  return cartPhrases.some((p) => t.includes(p))
+const CART_ACTION_REGEX = /\[\[CART_ACTION:([\s\S]*?)\]\]/
+
+function stripCartActionMarker(text) {
+  if (!text) return ''
+  return text.replace(/\[\[CART_ACTION:[\s\S]*?(?:\]\]|$)/g, '').trimEnd()
 }
 
 const ChatContext = createContext(null)
@@ -293,52 +279,6 @@ export function ChatProvider({ children }) {
       text = 'Xem và thẩm định giúp tôi hình ảnh này'
     }
 
-    // Kiểm tra nếu khách đồng ý thêm các sản phẩm AI vừa tư vấn vào giỏ hàng
-    if (!imageBase64 && isAddToCartConfirmation(text)) {
-      const lastBotMsg = [...messages].reverse().find((m) => m.role === 'bot' && m.text)
-      const pendingProducts = lastBotMsg ? extractProductsFromMarkdown(lastBotMsg.text) : []
-      if (pendingProducts.length > 0) {
-        setLoading(true)
-        setMessages((prev) => [...prev, { role: 'user', text }])
-        let addedCount = 0
-        try {
-          for (const prod of pendingProducts) {
-            const target = await searchProductSmart(prod)
-            const rawN = (prod.rawName || prod.name || '').toLowerCase()
-            const mQty = rawN.match(/^(?:(\d+)\s*[xX*]|\((\d+)\s*[xX*]\))/)
-            const qty = prod.quantity || (mQty ? (parseInt(mQty[1] || mQty[2], 10) || 1) : 1)
-            if (target && target.id) {
-              addToCart(target, qty)
-            } else {
-              addToCart({
-                id: prod.sku && prod.sku !== 'Chính hãng' ? prod.sku : prod.id,
-                name: prod.name,
-                sku: prod.sku,
-                price: prod.price || 0,
-                category: prod.category || 'linhkien',
-                imageUrls: [],
-              }, qty)
-            }
-            addedCount += qty
-          }
-          addToast?.(`Đã thêm ${addedCount} sản phẩm vào giỏ hàng!`, 'success')
-          const confirmText =
-            `Dạ mình đã thêm **${addedCount} sản phẩm** vào giỏ hàng giúp bạn rồi nhé! ` +
-            `Bạn có thể nhấn [Xem giỏ hàng](/cart) hoặc [Thanh toán ngay](/checkout) bất cứ lúc nào ạ.`
-          setMessages((prev) => [...prev, { role: 'bot', text: confirmText }])
-        } catch (err) {
-          console.warn('Conversational add-to-cart error:', err)
-          setMessages((prev) => [
-            ...prev,
-            { role: 'bot', text: 'Dạ có chút trục trặc khi thêm giỏ hàng tự động, bạn vui lòng bấm nút **Thêm tất cả** ngay trên bảng giúp mình nhé!' },
-          ])
-        } finally {
-          setLoading(false)
-        }
-        return
-      }
-    }
-
     // Đảm bảo có session_id
     let curSessionId = activeSessionId
     if (!curSessionId) {
@@ -372,17 +312,51 @@ export function ChatProvider({ children }) {
           const safeText = typeof accumulatedText.toWellFormed === 'function'
             ? accumulatedText.toWellFormed()
             : accumulatedText.replace(/[\uD800-\uDFFF]/g, '')
+          const visibleText = stripCartActionMarker(safeText)
 
           setMessages((prev) => {
             const next = [...prev]
             if (next.length > 0 && next[next.length - 1].role === 'bot') {
-              next[next.length - 1] = { role: 'bot', text: safeText }
+              next[next.length - 1] = { role: 'bot', text: visibleText }
             }
             return next
           })
         },
         { signal: controller.signal, sessionId: curSessionId, image: imageBase64 }
       )
+
+      // Thực thi Structured Action [[CART_ACTION:...]] do Backend AI trả về (tổng quát cho mọi cách nói tự nhiên)
+      const actionMatch = accumulatedText.match(CART_ACTION_REGEX)
+      if (actionMatch && actionMatch[1]) {
+        try {
+          const itemsToAdd = JSON.parse(actionMatch[1])
+          if (Array.isArray(itemsToAdd) && itemsToAdd.length > 0) {
+            let addedCount = 0
+            for (const prod of itemsToAdd) {
+              const target = await searchProductSmart(prod)
+              const qty = Math.max(1, Number(prod.quantity || 1))
+              if (target && target.id) {
+                addToCart(target, qty)
+              } else {
+                addToCart({
+                  id: prod.sku || `prod_${Date.now()}_${addedCount}`,
+                  name: prod.name,
+                  sku: prod.sku || '',
+                  price: Number(prod.price || 0),
+                  category: prod.category || 'linhkien',
+                  imageUrls: [],
+                }, qty)
+              }
+              addedCount += qty
+            }
+            if (addedCount > 0) {
+              addToast?.(`Đã thêm ${addedCount} sản phẩm vào giỏ hàng!`, 'success')
+            }
+          }
+        } catch (cartErr) {
+          console.warn('Structured CART_ACTION execution error:', cartErr)
+        }
+      }
     } catch (error) {
       if (controller.signal.aborted) {
         // Chủ động dừng, giữ nguyên những gì đã sinh ra

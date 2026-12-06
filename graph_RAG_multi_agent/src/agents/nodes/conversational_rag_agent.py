@@ -316,12 +316,144 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
     if collected_products:
         result["inquiry_results"] = collected_products
         result["inquiry_result"] = collected_products[0]
-        # Lưu ngay sản phẩm vừa tìm vào bộ nhớ phiên để câu sau ("dựa vào card vừa tìm kiếm hãy build PC...") khóa cứng 100%
+        # Lưu đầy đủ thông tin sản phẩm vừa tư vấn vào bộ nhớ phiên cho mọi lượt kế tiếp (build PC / thêm giỏ hàng)
         try:
+            cart_items = [
+                {
+                    "name": p.get("name", ""),
+                    "sku": p.get("sku") or "",
+                    "price": int(p.get("price_vnd") or p.get("price") or 0),
+                    "category": p.get("category") or "linhkien",
+                    "quantity": 1,
+                }
+                for p in collected_products[:8]
+                if p.get("name")
+            ]
             agent_memory.update_build_context(
                 session_id,
-                {"recent_components": [p.get("name") for p in collected_products[:5] if p.get("name")]},
+                {
+                    "recent_components": [c["name"] for c in cart_items],
+                    "last_cart_items": cart_items,
+                },
             )
         except Exception:
             pass
     return result
+
+
+_FOLLOWUP_CLASSIFIER_PROMPT = """Bạn là bộ phân tích ngữ cảnh hội thoại tự nhiên cho trợ lý bán hàng AI Build.
+Cho biết tin nhắn gần nhất của trợ lý AI, danh sách sản phẩm vừa được đề cập, và câu trả lời mới của khách hàng.
+Hãy xác định ý định thực sự của khách hàng (hiểu mọi cách diễn đạt tiếng Việt tự nhiên, tiếng lóng, câu ngắn/dài) và trả về DUY NHẤT 1 JSON:
+
+1. Nếu khách ĐỒNG Ý hoặc YÊU CẦU THÊM sản phẩm vừa tư vấn vào giỏ hàng (VD: "có", "ok", "múc luôn đi", "cho vô giỏ giúp mình", "lấy con đó bỏ giỏ", "thêm hết vào giỏ nhé", "chốt đơn con 1"):
+   {"action": "add_to_cart", "selected_names": ["tên sản phẩm khách muốn thêm (hoặc [] nếu thêm tất cả sản phẩm vừa tư vấn)"]}
+
+2. Nếu khách muốn BUILD / RÁP PC dựa trên 1 linh kiện đã nhắc ở lượt trước mà không ghi lại tên model (VD: "lấy em nó làm nền ráp bộ 30 củ", "xây dàn quanh món ban nãy", "dựa vào card vừa tìm kiếm hãy build PC 30 triệu"):
+   {"action": "reuse_for_build", "component_name": "tên chính xác 1 linh kiện phù hợp nhất từ danh sách vừa đề cập"}
+
+3. Mọi trường hợp khác (câu hỏi mới, từ chối, hỏi thêm thông số/chính sách, so sánh...):
+   {"action": "none"}
+
+QUY TẮC: Chỉ trả về JSON hợp lệ, không giải thích."""
+
+
+def classify_contextual_followup_with_llm(
+    query: str,
+    last_bot_msg: str,
+    recent_items: List[str],
+) -> Dict[str, Any]:
+    """Hiểu ngữ cảnh đa lượt tổng quát bằng LLM (không dùng danh sách cụm từ cứng)."""
+    if not query or not recent_items:
+        return {"action": "none"}
+    try:
+        from src.agents.definition import get_default_llm
+        llm = get_default_llm()
+        if not llm:
+            return {"action": "none"}
+        items_str = "\n".join(f"- {name}" for name in recent_items[:8])
+        bot_tail = (last_bot_msg or "")[-500:]
+        resp = llm.call([
+            {"role": "system", "content": _FOLLOWUP_CLASSIFIER_PROMPT},
+            {
+                "role": "user",
+                "content": (
+                    f"[SẢN PHẨM VỪA ĐỀ CẬP]:\n{items_str}\n\n"
+                    f"[CUỐI TIN NHẮN TRƯỚC CỦA AI]:\n{bot_tail}\n\n"
+                    f"[CÂU MỚI CỦA KHÁCH]:\n{query}"
+                ),
+            },
+        ])
+        parsed = _extract_json_object(resp or "")
+        if parsed and parsed.get("action") in ("add_to_cart", "reuse_for_build", "none"):
+            return parsed
+    except Exception as e:
+        print(f"[ContextualFollowup] LLM error: {e}")
+    return {"action": "none"}
+
+
+def node_add_to_cart_handler(state: PCBuildState) -> Dict[str, Any]:
+    """
+    Xử lý yêu cầu thêm sản phẩm vừa tư vấn vào giỏ hàng bằng Structured Action [[CART_ACTION:...]]
+    để Frontend thực thi chính xác mà không cần regex đoán Markdown hay danh sách từ khóa cứng.
+    """
+    from src.agents.memory import agent_memory
+    from src.database.cypher_queries import get_component_by_name
+
+    session_id = state.get("session_id", "default_user")
+    meta = state.get("metadata") or {}
+    selected_names = [str(x).strip() for x in (meta.get("cart_selected_names") or []) if str(x).strip()]
+
+    ctx = agent_memory.get_build_context(session_id) or {}
+    stored_items = list(ctx.get("last_cart_items") or [])
+
+    # Nếu chưa có last_cart_items có cấu trúc (VD: vừa build PC 8 món hoặc vừa tìm qua component_inquiry), dựng từ recent_components
+    if not stored_items:
+        recents = agent_memory.get_recent_components(session_id)
+        for rc in (recents or [])[:8]:
+            if isinstance(rc, dict) and rc.get("name"):
+                stored_items.append({
+                    "name": rc["name"],
+                    "sku": rc.get("sku") or "",
+                    "price": int(rc.get("price_vnd") or rc.get("price") or 0),
+                    "category": rc.get("category") or "linhkien",
+                    "quantity": int(rc.get("quantity") or 1),
+                })
+            elif isinstance(rc, str) and rc.strip():
+                comp = get_component_by_name(rc.strip())
+                stored_items.append({
+                    "name": comp["name"] if comp else rc.strip(),
+                    "sku": (comp.get("sku") or "") if comp else "",
+                    "price": int((comp.get("price_vnd") or comp.get("price") or 0)) if comp else 0,
+                    "category": (comp.get("category") or "linhkien") if comp else "linhkien",
+                    "quantity": 1,
+                })
+
+    if selected_names and stored_items:
+        sel_low = [s.lower() for s in selected_names]
+        filtered = [it for it in stored_items if any(sl in it["name"].lower() or it["name"].lower() in sl for sl in sel_low)]
+        if filtered:
+            stored_items = filtered
+
+    if not stored_items:
+        return {
+            "final_output": "Dạ hiện tại mình chưa thấy sản phẩm cụ thể nào vừa được chốt để thêm vào giỏ hàng. Bạn cho mình biết tên sản phẩm bạn muốn mua nhé!",
+            "intent": "add_to_cart",
+            "execution_route": "add_to_cart_empty",
+        }
+
+    total_qty = sum(int(it.get("quantity") or 1) for it in stored_items)
+    names_preview = ", ".join(f"**{it['name']}**" for it in stored_items[:3])
+    if len(stored_items) > 3:
+        names_preview += f" và {len(stored_items) - 3} linh kiện khác"
+
+    action_payload = json.dumps(stored_items, ensure_ascii=False)
+    reply = (
+        f"Dạ mình đã thêm **{total_qty} sản phẩm** ({names_preview}) vào giỏ hàng giúp bạn rồi nhé! "
+        f"Bạn có thể nhấn [Xem giỏ hàng](/cart) hoặc [Thanh toán ngay](/checkout) bất cứ lúc nào ạ.\n"
+        f"[[CART_ACTION:{action_payload}]]"
+    )
+    return {
+        "final_output": reply,
+        "intent": "add_to_cart",
+        "execution_route": "structured_add_to_cart",
+    }
