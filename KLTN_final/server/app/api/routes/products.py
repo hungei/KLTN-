@@ -2,7 +2,7 @@ import math
 import re
 from collections import defaultdict
 from typing import Any
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.services.hardware import build_compatibility_report, list_categories, list_technical_attributes, serialize_product
@@ -26,19 +26,32 @@ async def get_live_stock_map():
     return {str(p.id): max(0, int(p.stock or 0)) for p in store.products.values()}
 
 
+_CART_RESERVE_HITS: dict[str, list[float]] = {}
+
+
 @router.post("/cart-reserve")
-async def reserve_or_release_cart_stock(payload: CartReserveRequest):
+async def reserve_or_release_cart_stock(payload: CartReserveRequest, request: Request):
     """
     Đồng bộ trừ/hoàn số lượng tồn kho sản phẩm theo thời gian thực ngay khi khách bỏ vào giỏ hàng hoặc chỉnh sửa giỏ hàng:
-    - delta < 0: Trừ tồn kho sản phẩm tương ứng với số lượng bỏ vào giỏ. Khi về 0 sản phẩm tự động chuyển sang Hết hàng.
-    - delta > 0: Hoàn lại tồn kho khi khách giảm số lượng hoặc xóa sản phẩm khỏi giỏ hàng.
-    - Tự động commit xuống PostgreSQL (DBeaver) và MongoDB (MongoDB Compass).
+    - Giới hạn tốc độ theo IP (tối đa 30 yêu cầu/phút) và biên độ |delta| <= 10 để chống tấn công cạn kho (Inventory DoS).
     """
+    import time
+    client_ip = request.client.host if request.client else "unknown"
+    now_ts = time.time()
+    recent = [t for t in _CART_RESERVE_HITS.get(client_ip, []) if now_ts - t < 60]
+    if len(recent) >= 30:
+        raise HTTPException(status_code=429, detail="Thao tác giỏ hàng quá nhanh, vui lòng thử lại sau ít giây.")
+    recent.append(now_ts)
+    _CART_RESERVE_HITS[client_ip] = recent
+
+    delta = int(payload.delta or 0)
+    if abs(delta) > 10:
+        raise HTTPException(status_code=400, detail="Số lượng cập nhật mỗi lần không hợp lệ (tối đa 10 sản phẩm/lần)")
+
     product = store.get_product(payload.productId)
     if not product:
         raise HTTPException(status_code=404, detail="Không tìm thấy sản phẩm")
 
-    delta = int(payload.delta or 0)
     if delta < 0:
         need = abs(delta)
         current_stock = max(0, int(product.stock or 0))

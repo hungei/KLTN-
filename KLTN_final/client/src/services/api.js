@@ -33,6 +33,7 @@ api.interceptors.response.use(
   (error) => {
     if (error?.response?.status === 401) {
       localStorage.removeItem('token')
+      localStorage.removeItem('techshop_user_cache')
       localStorage.removeItem('techshop_chat_messages')
       localStorage.removeItem('techshop_chat_session_id')
       window.dispatchEvent(new CustomEvent('auth:logout'))

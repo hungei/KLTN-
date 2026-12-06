@@ -1,4 +1,6 @@
+import threading
 import time
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
@@ -13,6 +15,32 @@ from app.services.data_store import store, verify_password
 router = APIRouter()
 security = HTTPBearer()
 security_optional = HTTPBearer(auto_error=False)
+
+# Server-side JWT revocation & token_version tracking (in-memory, thread-safe)
+_TOKEN_LOCK = threading.Lock()
+_REVOKED_TOKENS: Dict[str, float] = {}   # jti -> exp_timestamp
+_USER_TOKEN_VERSION: Dict[int, int] = {} # user_id -> version (tăng khi đổi mật khẩu)
+
+
+def _prune_revoked_tokens(now_ts: float) -> None:
+    expired = [jti for jti, exp_ts in _REVOKED_TOKENS.items() if exp_ts <= now_ts]
+    for jti in expired:
+        _REVOKED_TOKENS.pop(jti, None)
+
+
+def _is_token_valid_payload(payload: dict) -> bool:
+    jti = payload.get("jti")
+    user_id = int(payload.get("sub", 0))
+    tv = int(payload.get("tv", 0))
+    now_ts = time.time()
+    with _TOKEN_LOCK:
+        _prune_revoked_tokens(now_ts)
+        if jti and jti in _REVOKED_TOKENS:
+            return False
+        current_tv = _USER_TOKEN_VERSION.get(user_id, 0)
+        if tv < current_tv:
+            return False
+    return True
 
 
 class LoginRequest(BaseModel):
@@ -38,9 +66,13 @@ class ChangePasswordRequest(BaseModel):
 
 
 def create_token(user_id: int, role: str) -> str:
+    with _TOKEN_LOCK:
+        tv = _USER_TOKEN_VERSION.get(int(user_id), 0)
     payload = {
         "sub": str(user_id),
         "role": role,
+        "jti": str(uuid.uuid4()),
+        "tv": tv,
         "exp": datetime.now(timezone.utc) + timedelta(hours=12),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
@@ -51,6 +83,8 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         payload = jwt.decode(credentials.credentials, settings.jwt_secret, algorithms=["HS256"])
     except jwt.PyJWTError as exc:
         raise HTTPException(status_code=401, detail="Token không hợp lệ") from exc
+    if not _is_token_valid_payload(payload):
+        raise HTTPException(status_code=401, detail="Phiên đăng nhập đã hết hiệu lực, vui lòng đăng nhập lại")
     user = store.get_user(int(payload["sub"]))
     if not user:
         raise HTTPException(status_code=401, detail="Người dùng không tồn tại")
@@ -62,6 +96,8 @@ def get_optional_current_user(credentials: Optional[HTTPAuthorizationCredentials
         return None
     try:
         payload = jwt.decode(credentials.credentials, settings.jwt_secret, algorithms=["HS256"])
+        if not _is_token_valid_payload(payload):
+            return None
         return store.get_user(int(payload["sub"]))
     except Exception:
         return None
@@ -186,6 +222,22 @@ async def update_me(payload: UpdateProfileRequest, current_user=Depends(get_curr
     return serialize_user(user)
 
 
+@router.post("/logout")
+async def logout(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_optional)):
+    """Thu hồi JWT token hiện tại phía server ngay lập tức khi người dùng đăng xuất."""
+    if credentials and credentials.credentials:
+        try:
+            payload = jwt.decode(credentials.credentials, settings.jwt_secret, algorithms=["HS256"])
+            jti = payload.get("jti")
+            exp_ts = float(payload.get("exp") or (time.time() + 43200))
+            if jti:
+                with _TOKEN_LOCK:
+                    _REVOKED_TOKENS[jti] = exp_ts
+        except Exception:
+            pass
+    return {"message": "Đăng xuất thành công"}
+
+
 @router.put("/change-password")
 async def change_password(payload: ChangePasswordRequest, current_user=Depends(get_current_user)):
     if not verify_password(payload.currentPassword, current_user.password):
@@ -193,7 +245,10 @@ async def change_password(payload: ChangePasswordRequest, current_user=Depends(g
     if len(payload.newPassword) < 6:
         raise HTTPException(status_code=400, detail="Mật khẩu mới phải có ít nhất 6 ký tự")
     store.change_user_password(current_user.id, payload.newPassword)
-    return {"message": "Đổi mật khẩu thành công"}
+    with _TOKEN_LOCK:
+        _USER_TOKEN_VERSION[current_user.id] = _USER_TOKEN_VERSION.get(current_user.id, 0) + 1
+    new_token = create_token(current_user.id, current_user.role)
+    return {"message": "Đổi mật khẩu thành công", "token": new_token}
 
 @router.put("/me/password")
 async def change_me_password(payload: ChangePasswordRequest, current_user=Depends(get_current_user)):
@@ -202,4 +257,7 @@ async def change_me_password(payload: ChangePasswordRequest, current_user=Depend
     if len(payload.newPassword) < 6:
         raise HTTPException(status_code=400, detail="Mật khẩu mới phải có ít nhất 6 ký tự")
     store.change_user_password(current_user.id, payload.newPassword)
-    return {"message": "Đổi mật khẩu thành công"}
+    with _TOKEN_LOCK:
+        _USER_TOKEN_VERSION[current_user.id] = _USER_TOKEN_VERSION.get(current_user.id, 0) + 1
+    new_token = create_token(current_user.id, current_user.role)
+    return {"message": "Đổi mật khẩu thành công", "token": new_token}

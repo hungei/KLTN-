@@ -25,3 +25,8 @@ export async function changePassword(payload) {
   const { data } = await requestJson('put', '/auth/change-password', { data: payload })
   return data
 }
+
+export async function logoutServer() {
+  const { data } = await requestJson('post', '/auth/logout')
+  return data
+}

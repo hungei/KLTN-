@@ -224,21 +224,40 @@ class SendInvoiceEmailRequest(BaseModel):
     email: Optional[str] = None
 
 
+_INVOICE_EMAIL_LAST_SENT: dict[str, float] = {}
+_INVOICE_EMAIL_COOLDOWN_SEC = 60
+
+
 @router.post("/{order_id}/send-invoice-email")
 async def send_invoice_email_endpoint(
     order_id: int,
     payload: Optional[SendInvoiceEmailRequest] = None,
     current_user=Depends(get_current_user),
 ):
+    import time
     order = store.get_order(order_id)
     if not order:
         raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng")
-    if getattr(current_user, "role", "") != "admin" and order.user_id != current_user.id:
+    is_admin = getattr(current_user, "role", "") == "admin"
+    if not is_admin and order.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Bạn không có quyền thao tác trên hóa đơn này")
 
+    # Chống spam gửi lại email hóa đơn liên tục
+    rl_key = f"{current_user.id}:{order_id}"
+    now_ts = time.time()
+    last_sent = _INVOICE_EMAIL_LAST_SENT.get(rl_key, 0.0)
+    if now_ts - last_sent < _INVOICE_EMAIL_COOLDOWN_SEC:
+        wait_sec = max(1, int(_INVOICE_EMAIL_COOLDOWN_SEC - (now_ts - last_sent)))
+        raise HTTPException(
+            status_code=429,
+            detail=f"Vui lòng chờ {wait_sec} giây trước khi gửi lại hóa đơn cho đơn hàng #{order_id} để tránh spam email.",
+        )
+
     user_obj = store.get_user(order.user_id)
-    target_email = (payload.email.strip() if payload and payload.email and payload.email.strip() else None)
-    if not target_email:
+    # Bảo mật: User thường chỉ được gửi hóa đơn về đúng email tài khoản chủ đơn (chỉ Admin mới được chỉ định email khác)
+    if is_admin and payload and payload.email and payload.email.strip():
+        target_email = payload.email.strip()
+    else:
         target_email = getattr(user_obj, "email", None) or getattr(current_user, "email", None)
 
     if not target_email or "@" not in target_email:
@@ -246,6 +265,7 @@ async def send_invoice_email_endpoint(
 
     user_name = getattr(user_obj, "full_name", None) or getattr(current_user, "full_name", None) or getattr(current_user, "username", None) or target_email
 
+    _INVOICE_EMAIL_LAST_SENT[rl_key] = now_ts
     res = send_vat_invoice_email(
         recipient_email=target_email,
         order=order,

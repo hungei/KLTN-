@@ -426,16 +426,16 @@ async def claim_spin_reward(
     payload: ClaimSpinRewardRequest,
     current_user=Depends(get_current_user),
 ):
-    added_points = 0
-    if payload.rewardType == "points" and payload.points > 0:
-        added_points = min(int(payload.points), 500)
-        current_user.points = int(getattr(current_user, "points", 0) or 0) + added_points
-    store.persist()
+    """
+    Chỉ đọc/đồng bộ trạng thái điểm và ví voucher hiện có của người dùng.
+    (Chặn hoàn toàn lỗ hổng client tự gửi số điểm để cộng vô hạn — điểm chỉ được cộng
+    trực tiếp trên server bên trong POST /api/coupons/spin sau khi xác thực lượt quay hợp lệ.)
+    """
     return {
         "success": True,
         "rewardType": payload.rewardType,
         "code": payload.code,
-        "addedPoints": added_points,
+        "addedPoints": 0,
         "userPoints": int(getattr(current_user, "points", 0) or 0),
         "myWallet": _get_user_wallet(current_user.id),
     }

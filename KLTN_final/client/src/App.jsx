@@ -56,7 +56,7 @@ import { CompareProvider } from './context/CompareContext.jsx'
 import { NotificationProvider } from './context/NotificationContext.jsx'
 import { ChatProvider } from './context/ChatContext.jsx'
 
-function AdminRoute({ children }) {
+function GuestRoute({ children }) {
   const { user, loading } = useAuth()
   if (loading) {
     return (
@@ -65,13 +65,30 @@ function AdminRoute({ children }) {
       </div>
     )
   }
-  if (!user) return <Navigate to="/login" replace />
+  if (user) {
+    return <Navigate to={user.role === 'admin' ? '/admin' : '/'} replace />
+  }
+  return children
+}
+
+function AdminRoute({ children }) {
+  const { user, loading } = useAuth()
+  const location = useLocation()
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0B0F19]">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
+      </div>
+    )
+  }
+  if (!user) return <Navigate to="/login" state={{ from: location }} replace />
   if (user.role !== 'admin') return <Navigate to="/" replace />
   return children
 }
 
 function PrivateRoute({ children }) {
   const { user, loading } = useAuth()
+  const location = useLocation()
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0B0F19]">
@@ -79,7 +96,7 @@ function PrivateRoute({ children }) {
       </div>
     )
   }
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) return <Navigate to="/login" state={{ from: location }} replace />
   return children
 }
 
@@ -110,8 +127,8 @@ function AppRoutes() {
   return (
     <Routes location={location} key={location.pathname}>
       <Route path="/" element={<AnimatedPage><Home /></AnimatedPage>} />
-      <Route path="/login" element={<AnimatedPage><Login /></AnimatedPage>} />
-      <Route path="/register" element={<AnimatedPage><Register /></AnimatedPage>} />
+      <Route path="/login" element={<GuestRoute><AnimatedPage><Login /></AnimatedPage></GuestRoute>} />
+      <Route path="/register" element={<GuestRoute><AnimatedPage><Register /></AnimatedPage></GuestRoute>} />
       <Route path="/products" element={<AnimatedPage><ProductList /></AnimatedPage>} />
       <Route path="/products/:id" element={<AnimatedPage><ProductDetail /></AnimatedPage>} />
       <Route path="/builder" element={

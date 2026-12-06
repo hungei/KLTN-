@@ -4,7 +4,8 @@ import re
 import urllib.request
 from pathlib import Path
 from typing import List, Optional
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from app.api.routes.auth import require_admin
 
 router = APIRouter()
 
@@ -241,7 +242,7 @@ async def list_news(
 
 
 @router.post("/sync")
-async def sync_from_gearvn():
+async def sync_from_gearvn(_admin=Depends(require_admin)):
     """Đồng bộ tự động các bài viết mới nhất với đầy đủ 100% nội dung chi tiết, bảng biểu và hình ảnh."""
     global _CACHE
     items = list(_load_seed())
