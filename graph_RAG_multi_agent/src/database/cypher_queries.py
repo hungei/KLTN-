@@ -248,6 +248,8 @@ def search_components_catalog(
                 "("
                 "toLower(replace(replace(n.name, '-', ' '), '_', ' ')) CONTAINS $clean_kw OR "
                 "all(x IN $tokens WHERE (size(x) <= 2 AND (' ' + toLower(replace(replace(replace(replace(n.name, '-', ' '), '_', ' '), '/', ' '), '.', ' ')) + ' ') CONTAINS (' ' + x + ' ')) OR (size(x) > 2 AND toLower(replace(replace(replace(replace(n.name, '-', ' '), '_', ' '), '/', ' '), '.', ' ')) CONTAINS x)) OR "
+                "toLower(coalesce(n.sku, '')) CONTAINS toLower($kw) OR "
+                "toString(coalesce(n.id, '')) = $kw OR "
                 "toLower(coalesce(n.model, '')) CONTAINS toLower($kw) OR "
                 "toLower(coalesce(n.series, '')) CONTAINS toLower($kw) OR "
                 "toLower(coalesce(n.chipset, '')) CONTAINS toLower($kw) OR "
@@ -299,6 +301,122 @@ def search_components_catalog(
             output = exact_non_ti
 
     return output
+
+
+def get_component_by_sku(sku_or_id: str) -> Optional[Dict[str, Any]]:
+    """Tìm đích danh 1 sản phẩm trong Neo4j theo mã SKU (VD: 'CPU-INTEL-12400F', '#P00105') hoặc ID số."""
+    raw = (sku_or_id or "").strip()
+    if not raw:
+        return None
+    clean_sku = raw.lstrip("#").strip()
+    num_id = None
+    m_p = re.match(r"^[pP]0*(\d+)$", clean_sku)
+    if m_p:
+        num_id = int(m_p.group(1))
+    elif clean_sku.isdigit():
+        num_id = int(clean_sku)
+
+    query = """
+    MATCH (n)
+    WHERE (n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:PSU OR n:Cooler OR n:Case OR n:Storage OR n:Audio OR n:Keyboard OR n:Laptop OR n:Product)
+      AND (
+          toLower(coalesce(n.sku, '')) = toLower($sku)
+          OR toLower(coalesce(n.sku, '')) CONTAINS toLower($sku)
+          OR ($num_id IS NOT NULL AND (n.id = $num_id OR toString(coalesce(n.id, '')) = toString($num_id)))
+      )
+      AND n.name IS NOT NULL AND coalesce(n.price_vnd, 0) >= 50000
+    OPTIONAL MATCH (n)-[:MADE_BY]->(b:Brand)
+    RETURN coalesce([l IN labels(n) WHERE l <> 'Product'][0], labels(n)[0]) AS category,
+           coalesce(b.name, n.brand) AS graph_brand,
+           n { .* } AS component
+    ORDER BY CASE WHEN toLower(coalesce(n.sku, '')) = toLower($sku) THEN 0 ELSE 1 END, n.price_vnd ASC
+    LIMIT 1
+    """
+    records = neo4j_db.execute_query(query, {"sku": clean_sku, "num_id": num_id})
+    if not records:
+        return None
+    comp = records[0]["component"]
+    comp["category"] = records[0]["category"]
+    if records[0].get("graph_brand") and not comp.get("brand"):
+        comp["brand"] = records[0]["graph_brand"]
+    return comp
+
+
+def count_and_sample_catalog(
+    category: Optional[str] = None,
+    keyword: Optional[str] = None,
+    sample_limit: int = 5,
+) -> Dict[str, Any]:
+    """
+    Thống kê số lượng sản phẩm chính xác trong Neo4j bằng Cypher COUNT()
+    kèm danh sách mẫu tiêu biểu (mặc định 5 mã), lọc sạch dữ liệu test/rác.
+    """
+    params: Dict[str, Any] = {"limit": sample_limit}
+
+    if category:
+        c_clean = category.strip().lower()
+        matched_cat = CATEGORY_ALIASES.get(c_clean, next((c for c in VALID_CATEGORIES if c.lower() == c_clean), None))
+        if matched_cat:
+            where_clauses = [f"(n:{matched_cat} OR toLower(coalesce(n.category, '')) = '{matched_cat.lower()}')"]
+        else:
+            where_clauses = ["(n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:PSU OR n:Cooler OR n:Case OR n:Storage OR n:Audio OR n:Keyboard OR n:Laptop OR n:Product)"]
+    else:
+        where_clauses = ["(n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:PSU OR n:Cooler OR n:Case OR n:Storage OR n:Audio OR n:Keyboard OR n:Laptop OR n:Product)"]
+
+    where_clauses.append("n.name IS NOT NULL AND size(trim(n.name)) >= 4")
+    where_clauses.append("coalesce(n.price_vnd, 0) >= 50000")
+    where_clauses.append("NOT (toLower(n.name) CONTAINS 'test' OR toLower(trim(n.name)) IN ['hung', 'hungne', 'demo', 'abc'])")
+    where_clauses.append("NOT (trim(n.name) =~ '^[0-9]+$')")
+
+    if keyword and keyword.strip():
+        kw_clean = keyword.strip().lower()
+        norm_kw = normalize_model_spacing(kw_clean)
+        tokens, _ = parse_search_tokens(norm_kw)
+        params["kw"] = kw_clean
+        params["clean_kw"] = norm_kw
+        params["tokens"] = tokens if tokens else [kw_clean]
+        where_clauses.append(
+            "("
+            "toLower(replace(replace(n.name, '-', ' '), '_', ' ')) CONTAINS $clean_kw OR "
+            "all(x IN $tokens WHERE (size(x) <= 2 AND (' ' + toLower(replace(replace(replace(replace(n.name, '-', ' '), '_', ' '), '/', ' '), '.', ' ')) + ' ') CONTAINS (' ' + x + ' ')) OR (size(x) > 2 AND toLower(replace(replace(replace(replace(n.name, '-', ' '), '_', ' '), '/', ' '), '.', ' ')) CONTAINS x)) OR "
+            "toLower(coalesce(n.sku, '')) CONTAINS toLower($kw) OR "
+            "toLower(coalesce(n.model, '')) CONTAINS toLower($kw) OR "
+            "toLower(coalesce(n.series, '')) CONTAINS toLower($kw) OR "
+            "EXISTS { (n)-[:MADE_BY|USES_CPU_BRAND]->(b:Brand) WHERE toLower(b.name) CONTAINS toLower($kw) } OR "
+            "EXISTS { (n)-[:USES_CHIPSET_FROM|HAS_GPU_CHIPSET]->(gm:GPUManufacturer) WHERE toLower(gm.name) CONTAINS toLower($kw) }"
+            ")"
+        )
+
+    where_stmt = "WHERE " + " AND ".join(where_clauses)
+
+    count_query = f"""
+    MATCH (n)
+    {where_stmt}
+    RETURN count(DISTINCT n) AS total
+    """
+    cnt_recs = neo4j_db.execute_query(count_query, params)
+    total = int(cnt_recs[0]["total"]) if cnt_recs else 0
+
+    sample_query = f"""
+    MATCH (n)
+    {where_stmt}
+    OPTIONAL MATCH (n)-[:MADE_BY]->(b:Brand)
+    RETURN coalesce([l IN labels(n) WHERE l <> 'Product'][0], labels(n)[0]) AS category,
+           coalesce(b.name, n.brand) AS graph_brand,
+           n {{ .* }} AS component
+    ORDER BY coalesce(n.expert_score, 0.0) DESC, n.price_vnd DESC
+    LIMIT $limit
+    """
+    samp_recs = neo4j_db.execute_query(sample_query, params)
+    samples = []
+    for r in samp_recs:
+        comp = r["component"]
+        comp["category"] = r["category"]
+        if r.get("graph_brand") and not comp.get("brand"):
+            comp["brand"] = r["graph_brand"]
+        samples.append(comp)
+
+    return {"total": total, "samples": samples}
 
 
 def get_compatible_mainboards(

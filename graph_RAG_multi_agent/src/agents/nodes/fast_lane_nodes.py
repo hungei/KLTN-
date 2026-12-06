@@ -894,29 +894,165 @@ def node_component_inquiry_handler(state: PCBuildState) -> Dict[str, Any]:
     query = state.get("user_query", "")
     q_lower = query.lower()
 
-    # 0. Kiểm tra trường hợp đặc biệt: Linh kiện chưa ra mắt / chưa có hàng (ví dụ RTX 5090 / RTX 5080)
-    if any(k in q_lower for k in ["5090", "5080", "rtx 50"]):
-        unreleased_card = {
-            "name": "NVIDIA GeForce RTX 5090 32GB (Sắp ra mắt)",
-            "category": "GPU",
-            "price_vnd": 0,
-            "expert_score": "9.9",
-            "stock_status": "Chưa chính thức mở bán tại VN",
-            "review_summary": "Dòng card đồ họa kiến trúc Blackwell thế hệ mới nhất của NVIDIA, hiện chưa chính thức lên kệ tại thị trường Việt Nam.",
-            "pros": "Băng thông bộ nhớ vượt trội, hiệu năng AI và Ray Tracing thế hệ Blackwell cực mạnh.",
-            "cons": "Chưa có hàng chính thức, giá mở bán dự kiến sẽ rất cao và yêu cầu nguồn công suất từ 1000W trở lên.",
-            "vram_gb": 32,
-            "recommended_psu_w": 1000
-        }
-        return {
-            "inquiry_results": [unreleased_card],
-            "inquiry_result": unreleased_card,
-            "execution_route": "langgraph_component_inquiry"
-        }
+    # 0.0. Tìm kiếm theo MÃ SẢN PHẨM / SKU (VD: "mã #P00105", "sku CPU-INTEL-12400F")
+    from src.database.cypher_queries import get_component_by_sku, count_and_sample_catalog
+    sku_match = re.search(r"(?:#(p\d{3,})|(?:mã\s*(?:sản\s*phẩm|sku)?|sku)\s*[:#]?\s*([a-z0-9\-_]{3,}))", q_lower)
+    if sku_match:
+        sku_token = (sku_match.group(1) or sku_match.group(2) or "").strip()
+        if sku_token and sku_token not in ("nào", "gì", "bao", "nhiêu", "mấy"):
+            sku_comp = get_component_by_sku(sku_token)
+            if sku_comp:
+                c_name = sku_comp.get("name", "Sản phẩm")
+                p_vnd = int(sku_comp.get("price_vnd") or sku_comp.get("price") or 0)
+                c_price = f"{p_vnd:,} VNĐ" if p_vnd else "Liên hệ"
+                c_cat = sku_comp.get("category", "Linh kiện")
+                c_sku = sku_comp.get("sku") or sku_token.upper()
+                output_md = (
+                    f"Dạ chào bạn, đây là thông tin sản phẩm khớp với mã **`{c_sku}`** trong kho **AI Build**:\n\n"
+                    f"- **Tên sản phẩm:** **{c_name}**\n"
+                    f"- **Danh mục:** `{c_cat}` | **Mã SKU:** `{c_sku}`\n"
+                    f"- **Giá niêm yết:** **{c_price}**\n"
+                )
+                if sku_comp.get("review_summary"):
+                    output_md += f"- **Đánh giá nhanh:** {sku_comp['review_summary']}\n"
+                output_md += "\nBạn có muốn mình thêm sản phẩm này vào giỏ hàng hoặc tư vấn linh kiện đi kèm tương thích không?"
+                return {
+                    "inquiry_results": [sku_comp],
+                    "inquiry_result": sku_comp,
+                    "final_output": output_md,
+                    "execution_route": "langgraph_component_sku_lookup",
+                }
+            else:
+                return {
+                    "inquiry_results": [],
+                    "final_output": (
+                        f"Dạ hiện tại hệ thống **AI Build** không tìm thấy sản phẩm nào có mã **`{sku_token.upper()}`** trong kho hàng.\n\n"
+                        "Bạn vui lòng kiểm tra lại ký tự mã SKU hoặc nhắn tên dòng sản phẩm (VD: *RTX 4060*, *Core i5-12400F*, *RAM DDR5*) để mình tra cứu chính xác giúp bạn nhé!"
+                    ),
+                    "execution_route": "langgraph_component_sku_not_found",
+                }
 
-    # 0.15 Kiểm tra truy vấn CỰC TRỊ GIÁ (RẺ NHẤT / ĐẮT NHẤT TOÀN SHOP HOẶC THEO DANH MỤC)
+    # 0.1. Trích xuất danh mục & từ khóa
     meta_entities = state.get("metadata", {}).get("extracted_entities", {})
     cat, budget, keyword = _extract_category_and_keywords(query, meta_entities)
+
+    # Suy luận category tự động nếu keyword đã chỉ rõ dòng sản phẩm (VD: "i5" -> CPU, "rtx" -> GPU)
+    if not cat:
+        if any(k in q_lower for k in ["i3", "i5", "i7", "i9", "ryzen", "intel core", "ultra 5", "ultra 7", "ultra 9"]):
+            cat = "CPU"
+        elif any(k in q_lower for k in ["rtx", "gtx", "radeon", "rx ", "nvidia"]):
+            cat = "GPU"
+
+    # 0.12. Truy vấn THỐNG KÊ SỐ LƯỢNG DANH MỤC (COUNT() trực tiếp trên Neo4j + 5 mã tiêu biểu)
+    count_cues = [
+        "mấy mặt hàng", "bao nhiêu mặt hàng", "có mấy sản phẩm", "có bao nhiêu sản phẩm",
+        "có mấy mã", "có bao nhiêu mã", "có bao nhiêu card", "có bao nhiêu gpu",
+        "có bao nhiêu cpu", "có bao nhiêu ram", "có mấy con", "có bao nhiêu con",
+        "số lượng mặt hàng", "tổng số sản phẩm", "có mấy loại", "có bao nhiêu loại",
+    ]
+    if any(c in q_lower for c in count_cues):
+        # Ưu tiên trích chính xác mã dòng/hãng (VD: "i5", "rtx", "ryzen 5", "ddr5", "asus") thay vì dính cụm câu hỏi
+        m_line = re.search(
+            r"\b(i[3579](?:[\-\s]\d{4,5}[a-z]*)?|ryzen\s*[3579](?:\s*\d{4}[a-z0-9]*)?|rtx(?:\s*\d{4}(?:\s*(?:ti|super))?)?|gtx(?:\s*\d{3,4}(?:\s*(?:ti|super))?)?|rx\s*\d{3,4}(?:\s*xt[x]?)?|ddr[45]|nvme|nvidia|amd|intel|asus|msi|gigabyte|asrock|corsair|kingston|samsung|deepcool|nzxt)\b",
+            q_lower,
+        )
+        count_kw = m_line.group(1).strip() if m_line else None
+        if not count_kw and keyword:
+            cleaned_kw = re.sub(
+                r"(?:có\s+mấy|có\s+bao\s+nhiêu|mấy|bao\s+nhiêu|mặt\s+hàng|sản\s+phẩm|mã|số\s+lượng|tổng\s+số|dòng|loại|cửa\s+hàng|shop|hiện\s+có|đang\s+bán|\?)",
+                " ",
+                keyword,
+                flags=re.IGNORECASE,
+            )
+            cleaned_kw = re.sub(r"\s+", " ", cleaned_kw).strip()
+            count_kw = cleaned_kw or None
+        stats = count_and_sample_catalog(category=cat, keyword=count_kw, sample_limit=5)
+        total_cnt = stats["total"]
+        samples = stats["samples"]
+        scope_parts = []
+        if cat:
+            scope_parts.append(f"danh mục **{cat}**")
+        if count_kw:
+            scope_parts.append(f"dòng **{count_kw.upper()}**")
+        scope_label = " ".join(scope_parts) if scope_parts else "toàn hệ thống"
+
+        if total_cnt > 0:
+            lines = [
+                f"Dạ chào bạn, hiện tại kho hàng **AI Build** đang có chính xác **{total_cnt} sản phẩm** thuộc {scope_label}.\n",
+                f"Dưới đây là **{len(samples)} mã tiêu biểu** hiện có sẵn trong kho:\n",
+            ]
+            for idx, s in enumerate(samples, 1):
+                p_vnd = int(s.get("price_vnd") or s.get("price") or 0)
+                p_str = f"{p_vnd:,} VNĐ" if p_vnd else "Liên hệ"
+                sku_str = f" (SKU: `{s['sku']}`)" if s.get("sku") else ""
+                lines.append(f"{idx}. **{s.get('name', 'Sản phẩm')}**{sku_str} — **{p_str}**")
+            lines.append("\nBạn muốn mình tư vấn chi tiết hơn mẫu nào hoặc lọc theo mức ngân sách cụ thể không?")
+            return {
+                "inquiry_results": samples,
+                "inquiry_result": samples[0] if samples else None,
+                "final_output": "\n".join(lines),
+                "execution_route": "langgraph_catalog_count",
+            }
+        else:
+            return {
+                "inquiry_results": [],
+                "final_output": (
+                    f"Dạ hiện tại trong kho hàng **AI Build** chưa có sản phẩm nào thuộc {scope_label} (số lượng: **0**).\n\n"
+                    "Bạn có muốn mình gợi ý các dòng linh kiện tương đương đang sẵn hàng tại cửa hàng không?"
+                ),
+                "execution_route": "langgraph_catalog_count_empty",
+            }
+
+    # 0.14. Truy vấn SẢN PHẨM MỚI NHẤT / ĐỜI MỚI NHẤT CỦA HÃNG (Tuyệt đối không bịa mã chưa có trong DB)
+    if any(k in q_lower for k in ["mới nhất", "đời mới nhất", "thế hệ mới nhất", "ra mắt mới nhất"]):
+        m_brand = re.search(r"\b(nvidia|amd|intel|asus|msi|gigabyte|asrock|corsair|kingston|samsung|deepcool|nzxt|rtx|ryzen|core)\b", q_lower)
+        brand_kw = m_brand.group(1).strip() if m_brand else None
+        if not brand_kw and keyword:
+            cleaned_b = re.sub(
+                r"(?:sản\s+phẩm|mới\s+nhất|đời\s+mới\s+nhất|thế\s+hệ\s+mới\s+nhất|ra\s+mắt|là\s+gì|của|hãng|\?)",
+                " ",
+                keyword,
+                flags=re.IGNORECASE,
+            )
+            brand_kw = re.sub(r"\s+", " ", cleaned_b).strip() or None
+        if brand_kw:
+            latest_comps = search_components_catalog(
+                category=cat,
+                keyword=brand_kw,
+                sort_by="price_desc",
+                limit=5,
+            )
+            if latest_comps:
+                lines = [
+                    f"Dạ chào bạn, trong danh mục hiện có của cửa hàng **AI Build**, các dòng sản phẩm **{brand_kw.upper()}** đời mới / phân khúc cao cấp nhất đang sẵn hàng gồm:\n"
+                ]
+                for idx, c in enumerate(latest_comps, 1):
+                    p_vnd = int(c.get("price_vnd") or c.get("price") or 0)
+                    p_str = f"{p_vnd:,} VNĐ" if p_vnd else "Liên hệ"
+                    sku_str = f" — SKU: `{c['sku']}`" if c.get("sku") else ""
+                    lines.append(f"{idx}. **{c.get('name', 'Sản phẩm')}**{sku_str} — **{p_str}**")
+                lines.append(
+                    "\n*(Lưu ý: Danh sách trên được trích xuất trực tiếp từ tồn kho thực tế hiện có tại AI Build; "
+                    "các dòng chưa mở bán hoặc chưa về kho sẽ không xuất hiện trong danh mục này.)*\n\n"
+                    "Bạn quan tâm mẫu nào để mình gửi thông số chi tiết hoặc thêm vào giỏ hàng giúp bạn?"
+                )
+                return {
+                    "inquiry_results": latest_comps,
+                    "inquiry_result": latest_comps[0],
+                    "final_output": "\n".join(lines),
+                    "execution_route": "langgraph_brand_latest_in_stock",
+                }
+            else:
+                return {
+                    "inquiry_results": [],
+                    "final_output": (
+                        f"Dạ hiện tại trong danh mục kho hàng **AI Build** chưa có sản phẩm nào thuộc **{brand_kw.upper()}** khớp yêu cầu.\n\n"
+                        "Bạn có thể cho mình biết thêm nhu cầu hoặc ngân sách để mình đề xuất các mã tương đương đang sẵn hàng nhé!"
+                    ),
+                    "execution_route": "langgraph_brand_latest_empty",
+                }
+
+    # 0.15 Kiểm tra truy vấn CỰC TRỊ GIÁ (RẺ NHẤT / ĐẮT NHẤT TOÀN SHOP HOẶC THEO DANH MỤC)
 
     cheapest_keywords = [
         "rẻ nhất", "re nhat", "giá rẻ nhất", "gia re nhat", "thấp nhất", "thap nhat",
@@ -957,7 +1093,7 @@ def node_component_inquiry_handler(state: PCBuildState) -> Dict[str, Any]:
             
             # Lọc các sản phẩm có mức giá bằng đúng giá tốt nhất (nếu có trường hợp tie)
             tied_comps = [c for c in valid_comps if (c.get("price_vnd") or c.get("price", 0)) == best_price]
-            cat_scope = f"trong danh mục **{cat.upper()}**" if cat else "tại toàn bộ hệ thống cửa hàng TechShop"
+            cat_scope = f"trong danh mục **{cat.upper()}**" if cat else "tại toàn bộ hệ thống cửa hàng AI Build"
 
             if not is_plural_request:
                 # ── TRƯỜNG HỢP HỎI 1 SẢN PHẨM RẺ NHẤT / ĐẮT NHẤT (MẶC ĐỊNH DUY NHẤT 1 SẢN PHẨM) ──
@@ -998,7 +1134,7 @@ def node_component_inquiry_handler(state: PCBuildState) -> Dict[str, Any]:
                     output_md += f"💡 Đây là sản phẩm đạt mức giá {superlative_label} tại shop hiện tại. Bạn có cần xem thêm chi tiết hoặc tư vấn sản phẩm cụ thể khác không ạ?"
                 else:
                     output_md = f"Dạ chào bạn, hiện tại {cat_scope} có **{len(display_comps)} sản phẩm** cùng đạt mức **{superlative_label}** là **{best_price:,} VND**:\n\n"
-                    output_md += f"### 🏆 SẢN PHẨM {superlative_title} TẠI TECHSHOP\n\n"
+                    output_md += f"### 🏆 SẢN PHẨM {superlative_title} TẠI AI BUILD\n\n"
                     for idx, c in enumerate(display_comps, 1):
                         c_name = c.get("name", "Sản phẩm")
                         c_sku = c.get("sku") or c.get("id") or ""
@@ -1016,7 +1152,7 @@ def node_component_inquiry_handler(state: PCBuildState) -> Dict[str, Any]:
                 # ── TRƯỜNG HỢP HỎI DANH SÁCH / TOP NHIỀU SẢN PHẨM ──
                 top_comps = valid_comps[:5]
                 output_md = f"Dạ chào bạn, dưới đây là top các sản phẩm có mức **{superlative_label}** hiện có trong {cat_scope}:\n\n"
-                output_md += f"### 🏆 TOP SẢN PHẨM {superlative_title} TẠI TECHSHOP\n\n"
+                output_md += f"### 🏆 TOP SẢN PHẨM {superlative_title} TẠI AI BUILD\n\n"
                 for idx, c in enumerate(top_comps, 1):
                     c_name = c.get("name", "Sản phẩm")
                     p_vnd = c.get("price_vnd") or c.get("price", 0)
@@ -1833,23 +1969,6 @@ def node_general_qa_handler(state: PCBuildState) -> Dict[str, Any]:
     from src.agents.memory import agent_memory
     conv_context = agent_memory.get_conversation_context_str(session_id=session_id, limit=4)
 
-    # 1.5 Kiểm tra câu hỏi ngoài phạm vi (Out-of-Scope)
-    out_of_scope_keywords = [
-        "du lịch", "đi chơi", "vé máy bay", "khách sạn", "resort", "nghỉ dưỡng",
-        "thời trang", "quần áo", "váy", "giày dép", "túi xách", "son môi", "mỹ phẩm",
-        "ẩm thực", "nấu ăn", "món ăn", "quán ăn", "nhà hàng", "công thức nấu",
-        "xe máy", "ô tô", "mua xe", "xe đạp", "xe hơi", "bằng lái",
-        "bất động sản", "nhà đất", "tình yêu", "hẹn hò", "tâm sự"
-    ]
-    tech_keywords = [
-        "pc", "máy tính", "laptop", "cpu", "gpu", "vga", "card", "ram", "ssd",
-        "hdd", "mainboard", "bo mạch", "psu", "nguồn", "cooler", "tản nhiệt",
-        "case", "vỏ máy", "linh kiện", "màn hình", "hardware", "phần cứng"
-    ]
-    has_tech_mention = any(tk in query.lower() for tk in tech_keywords)
-    if any(re.search(r"\b" + re.escape(ok) + r"\b", query.lower()) for ok in out_of_scope_keywords) and not has_tech_mention:
-        return node_out_of_scope_handler(state)
-
     # 2. Truy xuất kiến thức chuyên môn từ Neo4j Vector Index (Grounding RAG Context)
     rag_context = ""
     tech_and_hw_terms = [
@@ -1914,8 +2033,10 @@ def node_general_qa_handler(state: PCBuildState) -> Dict[str, Any]:
                 "4. **Biện luận cấu hình ('sao tư vấn i5 13400f mà không lấy con i5 14600k cho mạnh hơn?'):**\n"
                 "   - Phân tích chi phí cơ hội và sự cân đối hệ thống: Core i5-13400F ăn ít điện (TDP 65W), chỉ cần bo mạch chủ H610/B760 phổ thông và tản khí 300k-400k là chạy mát mẻ, tiết kiệm chi phí để dồn tiền vào Card đồ họa (GPU) giúp tăng FPS game cao nhất.\n"
                 "   - Trong khi Core i5-14600K là dòng mở khóa ép xung ăn điện lớn (>180W), bắt buộc phải đi kèm Mainboard Z790/B760 dàn VRM khủng, tản nhiệt nước AIO 240/360mm đắt tiền và nguồn công suất cao, làm đội chi phí lên từ 4 đến 6 triệu đồng mà không mang lại khác biệt lớn nếu GPU không được nâng cấp tương xứng.\n"
-                "5. **Minh chứng linh kiện thực tế:** Nếu có [THÔNG TIN ĐÁNH GIÁ CHUYÊN GIA TỪ KHO HÀNG CỬA HÀNG], hãy liên hệ ngay với các linh kiện cụ thể đang có trong kho để minh họa trực quan.\n"
-                "6. Lưu ý: KHÔNG tự ý xuất một bảng cấu hình trọn bộ 8 linh kiện trừ khi người dùng yêu cầu rõ ràng."
+                "5. **Câu hỏi đùa / giải thích tiếng lóng công nghệ (VD: '10 triệu và 10 củ khác gì nhau', 'đội xanh / đội đỏ là gì'):\n"
+                "   - Trả lời vui vẻ, thân thiện, trực diện: giải thích '10 củ' là cách gọi tiếng lóng phổ biến cho **10.000.000 VNĐ** (hoàn toàn giống 10 triệu), 'đội xanh' là **NVIDIA**, 'đội đỏ' là **AMD**, rồi nhẹ nhàng mời khách chia sẻ nhu cầu nếu muốn tư vấn build PC.\n"
+                "6. **Minh chứng linh kiện thực tế & Chống ảo giác:** Nếu có [THÔNG TIN ĐÁNH GIÁ CHUYÊN GIA TỪ KHO HÀNG CỬA HÀNG], hãy liên hệ các linh kiện thực tế đang có trong kho. TUYỆT ĐỐI KHÔNG tự bịa mã giảm giá/voucher hoặc khẳng định shop đang bán các mã chưa có trong kho.\n"
+                "7. **Nguyên tắc chung:** Giữ văn phong tự nhiên, lịch sự, trả lời trực diện câu hỏi của khách trước, KHÔNG tự ý xuất bảng cấu hình trọn bộ 8 linh kiện khi khách chưa yêu cầu build máy."
             )
             messages = [{"role": "system", "content": system_prompt}]
 
@@ -1956,6 +2077,25 @@ def node_store_policy_handler(state: PCBuildState) -> Dict[str, Any]:
     from src.services.store_knowledge import retrieve_store_policy_chunks
 
     query = state.get("user_query", "")
+    q_low = query.lower()
+
+    # 0. Chốt chặn câu hỏi xin linh kiện miễn phí (0đ): trả lời trung thực + giới thiệu dịch vụ miễn phí khi mua máy
+    if any(p in q_low for p in ["miễn phí không", "cần miễn phí", "có cái nào miễn phí", "linh kiện miễn phí", "sản phẩm miễn phí", "giá 0 đồng", "0đ không"]):
+        free_service_reply = (
+            "Dạ chào bạn! Hiện tại **AI Build** không kinh doanh linh kiện phần cứng miễn phí (0 ₫) vì toàn bộ sản phẩm tại cửa hàng đều là hàng mới chính hãng có bảo hành đầy đủ.\n\n"
+            "Tuy nhiên, khi mua linh kiện hoặc build PC tại **AI Build**, bạn sẽ được hưởng rất nhiều **dịch vụ MIỄN PHÍ đi kèm**:\n"
+            "- **Miễn phí công lắp ráp PC** chuyên nghiệp, đi dây gọn gàng và tối ưu luồng gió.\n"
+            "- **Miễn phí cài đặt Windows, Driver cơ bản** và kiểm tra ổn định máy (Stress Test) trước khi bàn giao.\n"
+            "- **Miễn phí vệ sinh máy & tra keo tản nhiệt định kỳ trọn đời** tại showroom AI Build.\n"
+            "- **Miễn phí giao hàng & lắp đặt tận nhà** khu vực nội thành cho dàn PC nguyên bộ.\n\n"
+            "Nếu bạn muốn tìm các dòng linh kiện hoặc bộ PC phân khúc tiết kiệm nhất, cứ nhắn mức ngân sách để mình tư vấn ngay cho bạn nhé!"
+        )
+        return {
+            "policy_result": {"content": free_service_reply, "title": "Dịch vụ Miễn phí tại AI Build"},
+            "final_output": free_service_reply,
+            "execution_route": "langgraph_store_free_service_guard",
+        }
+
     rag_chunks = retrieve_store_policy_chunks(query, top_k=4)
     policy = search_store_policy(query)
 
@@ -1974,8 +2114,9 @@ def node_store_policy_handler(state: PCBuildState) -> Dict[str, Any]:
                 "QUY TẮC BẮT BUỘC:\n"
                 "1. CHÍNH XÁC TUYỆT ĐỐI (GROUNDED RAG): Chỉ sử dụng số liệu, địa chỉ, giờ mở cửa, hotline, email, chính sách bảo hành/đổi trả/thanh toán/điểm thưởng CÓ TRONG TÀI LIỆU. Tuyệt đối KHÔNG tự bịa địa chỉ, số điện thoại hay chính sách không có trong tài liệu.\n"
                 "2. NẾU TÀI LIỆU KHÔNG NÊU RÕ: Nói thẳng nhẹ nhàng rằng thông tin chi tiết đó chưa được cập nhật sẵn, và hướng dẫn khách liên hệ Hotline `1900 1234` hoặc email `support@aibuild.ap.vn` để được xác nhận ngay.\n"
-                "3. TRẢ LỜI TRỌNG TÂM, TỰ NHIÊN: Mở đầu lịch sự ('Dạ chào bạn...'), đi thẳng vào đúng câu hỏi của khách hàng, trình bày ngắn gọn, rõ ràng, dễ đọc (không chèn tiêu đề thô cứng kiểu '### THÔNG TIN CỬA HÀNG...').\n"
-                "4. THƯƠNG HIỆU NHẤT QUÁN: Luôn gọi tên cửa hàng là **AI Build**, website là `https://aibuild.ap.vn`, email là `support@aibuild.ap.vn` (tuyệt đối không nhắc TechShop hay LaptopAI).\n\n"
+                "3. KHÓA CỨNG CHỐNG BỊA VOUCHER / KHUYẾN MÃI: TUYỆT ĐỐI CẤM tự bịa tên mã giảm giá, mã voucher hoặc chương trình khuyến mãi không có trong tài liệu. Nếu khách hỏi mã giảm giá/voucher mà tài liệu không có mã cụ thể, hãy trả lời trung thực rằng hiện chưa có mã voucher áp dụng sẵn trên hệ thống chat và hướng dẫn khách kiểm tra mục Vòng quay Voucher trên `https://aibuild.ap.vn` hoặc liên hệ Hotline `1900 1234` / Fanpage AI Build.\n"
+                "4. TRẢ LỜI TRỌNG TÂM, TỰ NHIÊN: Mở đầu lịch sự ('Dạ chào bạn...'), đi thẳng vào đúng câu hỏi của khách hàng, trình bày ngắn gọn, rõ ràng, dễ đọc (không chèn tiêu đề thô cứng kiểu '### THÔNG TIN CỬA HÀNG...').\n"
+                "5. THƯƠNG HIỆU NHẤT QUÁN: Luôn gọi tên cửa hàng là **AI Build**, website là `https://aibuild.ap.vn`, email là `support@aibuild.ap.vn` (tuyệt đối không nhắc TechShop hay LaptopAI).\n\n"
                 f"=== TÀI LIỆU CHÍNH THỨC CỦA AI BUILD ===\n{grounded_context}\n======================================="
             )
             messages = [

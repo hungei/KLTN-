@@ -11,6 +11,34 @@ from src.services.store_knowledge import (
 )
 
 
+def normalize_vietnamese_slang(text: str) -> str:
+    """
+    Tầng tiền xử lý & chuẩn hóa tiếng lóng tiếng Việt trước khi phân loại intent:
+    - "củ", "củ khoai" (sau số) -> "triệu VNĐ"
+    - "đội xanh" -> "NVIDIA", "đội đỏ" -> "AMD"
+    - "main" -> "Mainboard", "card"/"vga" -> "GPU", "chip" -> "CPU", "nguồn" -> "PSU", "tản" -> "Cooler"
+    """
+    if not text:
+        return text
+    out = text
+    out = re.sub(r"\b(\d+(?:[.,]\d+)?)\s*(?:củ\s*khoai|củ)\b", r"\1 triệu VNĐ", out, flags=re.IGNORECASE)
+    out = re.sub(r"\bđội\s+xanh\b", "NVIDIA", out, flags=re.IGNORECASE)
+    out = re.sub(r"\bđội\s+đỏ\b", "AMD", out, flags=re.IGNORECASE)
+    out = re.sub(r"(?<!main)\bmain\b(?!board)", "Mainboard", out, flags=re.IGNORECASE)
+    out = re.sub(r"\b(?:card|vga)\b", "GPU", out, flags=re.IGNORECASE)
+    out = re.sub(r"\bchip\b", "CPU", out, flags=re.IGNORECASE)
+    out = re.sub(r"\bnguồn\b", "PSU", out, flags=re.IGNORECASE)
+    out = re.sub(r"\btản\b(?!\s*nhiệt)", "Cooler", out, flags=re.IGNORECASE)
+    return out
+
+
+def _is_slang_definition_or_joke(raw_lower: str) -> bool:
+    """Nhận diện câu hỏi đùa hoặc hỏi định nghĩa từ lóng (VD: '10 triệu và 10 củ khác gì nhau')."""
+    slang_terms = ["củ", "củ khoai", "đội xanh", "đội đỏ"]
+    question_cues = ["khác gì nhau", "khác nhau gì", "là bao nhiêu", "là gì", "nghĩa là gì", "có giống nhau", "giống nhau không"]
+    return any(s in raw_lower for s in slang_terms) and any(c in raw_lower for c in question_cues)
+
+
 def _extract_clarification_budget_vnd(text: str, allow_bare_number: bool = False) -> int:
     """Trích xuất ngân sách VND từ câu trả lời bổ sung của khách hàng (VD: 'tốn khoảng 25 triệu', '25tr', '25 củ', '25')."""
     if not text:
@@ -60,20 +88,29 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     - Deep Lane:
       9. 'deep_consultation': Tư vấn cấu hình trọn bộ 8 linh kiện (CrewAI Specialist Council)
     """
-    query = state.get("user_query", "")
+    raw_query = state.get("user_query", "")
     session_id = state.get("session_id", "default_user")
 
     # Fast-track -1 (Security Guardrail): Chặn tuyệt đối Prompt Injection, SQL/Cypher Injection, rò rỉ dữ liệu CSDL/PII (< 1ms)
     from src.services.security_guard import detect_security_threat
-    threat = detect_security_threat(query)
+    threat = detect_security_threat(raw_query)
     if threat:
         current_meta = dict(state.get("metadata") or {})
         current_meta["security_category"] = threat["category"]
-        print(f"\n🛡️ [SECURITY GUARD] Chặn truy vấn nguy hiểm ({threat['category']}): '{query[:70]}'")
+        print(f"\n🛡️ [SECURITY GUARD] Chặn truy vấn nguy hiểm ({threat['category']}): '{raw_query[:70]}'")
         return {
             "intent": "security_block",
             "metadata": current_meta,
         }
+
+    # Fast-track -0.5: Hỏi đùa / hỏi định nghĩa từ lóng (VD: "10 triệu và 10 củ khác gì nhau") -> general_qa
+    raw_lower = raw_query.lower().strip()
+    if _is_slang_definition_or_joke(raw_lower):
+        print(f"\n🎯 [ROUTER TRIAGE] Hỏi định nghĩa/đùa tiếng lóng: '{raw_query[:70]}' -> Nhóm: [GENERAL_QA]")
+        return {"intent": "general_qa", "user_query": raw_query}
+
+    # Tầng tiền xử lý & chuẩn hóa tiếng lóng tiếng Việt trước khi phân loại intent
+    query = normalize_vietnamese_slang(raw_query)
 
     # Lấy ngữ cảnh hội thoại, danh sách linh kiện và phân vùng comparison_context từ bộ nhớ phiên
     from src.agents.memory import agent_memory
@@ -84,6 +121,19 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     active_candidates = candidate_pool if len(candidate_pool) >= 2 else recent_comps
 
     q_lower = query.lower().strip()
+
+    # Fast-track -0.2: Khách hỏi hàng miễn phí (0đ) -> store_policy (trả lời trung thực + giới thiệu dịch vụ miễn phí)
+    if any(p in raw_lower for p in ["miễn phí không", "cần miễn phí", "có cái nào miễn phí", "linh kiện miễn phí", "sản phẩm miễn phí", "giá 0 đồng", "0đ không"]):
+        print(f"\n🎯 [ROUTER TRIAGE] Hỏi hàng miễn phí: '{raw_query[:70]}' -> Nhóm: [STORE_POLICY]")
+        return {"intent": "store_policy", "user_query": raw_query}
+
+    # Fast-track -0.1: Hỏi thống kê số lượng, tìm theo mã SKU, hoặc sản phẩm mới nhất của hãng -> component_inquiry
+    is_catalog_count = any(p in raw_lower for p in ["mấy mặt hàng", "bao nhiêu mặt hàng", "có mấy sản phẩm", "có bao nhiêu sản phẩm", "có mấy mã", "có bao nhiêu mã", "có bao nhiêu card", "có bao nhiêu cpu", "có bao nhiêu ram", "có mấy con", "có bao nhiêu con", "số lượng mặt hàng", "tổng số sản phẩm"])
+    is_sku_lookup = bool(re.search(r"(?:#p\d{3,}|(?:mã|sku)\s*[:#]?\s*[a-z0-9\-_]{3,})", raw_lower))
+    is_brand_latest = any(p in raw_lower for p in ["mới nhất", "đời mới nhất", "thế hệ mới nhất", "ra mắt mới nhất"]) and any(b in q_lower for b in ["nvidia", "amd", "intel", "asus", "msi", "gigabyte", "corsair", "samsung", "kingston", "rtx", "ryzen", "core", "gpu", "cpu"])
+    if is_catalog_count or is_sku_lookup or is_brand_latest:
+        print(f"\n🎯 [ROUTER TRIAGE] Thống kê/SKU/Mới nhất theo hãng: '{query[:70]}' -> Nhóm: [COMPONENT_INQUIRY]")
+        return {"intent": "component_inquiry", "user_query": query}
 
     # Fast-track 0: Chốt chặn Scope, Clarification Guardrails & Nối mạch bổ sung thông tin (< 5ms)
     rule_intent = classify_user_intent(query)
