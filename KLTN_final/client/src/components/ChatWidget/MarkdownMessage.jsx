@@ -238,6 +238,12 @@ export function extractProductsFromMarkdown(text) {
       addProd(cleanName, rawName, '', priceNum, cat)
     }
 
+    // Nếu đã trích xuất được bảng cấu hình PC chuẩn (>= 4 linh kiện), dừng ngay để tránh
+    // các regex bảng 4 cột / bullet phụ lục bên dưới quét trùng làm thừa linh kiện (VD: 12 món thay vì 8 món)
+    if (products.length >= 4) {
+      return products
+    }
+
     // 3. Quét bảng so sánh trực diện (Comparison Table)
     const compareHeaderRegex = /\|\s*Tiêu chí so sánh\s*\|\s*\*\*([^*]+)\*\*\s*\|\s*\*\*([^*]+)\*\*\s*\|/i
     const compHeaderMatch = safeText.match(compareHeaderRegex)

@@ -622,17 +622,19 @@ export default function Header() {
             >
               <nav aria-label="Điều hướng di động" className="page-container space-y-3 py-4">
                 {/* Quick actions for mobile */}
-                <div className="flex justify-center py-1">
-                  <button
-                    type="button"
-                    aria-label="Vòng quay Voucher"
-                    title="Vòng quay Voucher"
-                    onClick={() => { setMobileOpen(false); window.dispatchEvent(new Event('openSpinWheel')); }}
-                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F59E0B] text-ink hover:bg-amber-300"
-                  >
-                    <Gift aria-hidden="true" className="h-[18px] w-[18px]" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => { setMobileOpen(false); window.dispatchEvent(new Event('openSpinWheel')); }}
+                  className="flex w-full min-h-11 items-center justify-between rounded-xl bg-amber-500/15 border border-amber-400/40 px-3.5 py-2.5 text-sm font-bold text-amber-300 hover:bg-amber-500/25 transition-colors"
+                >
+                  <span className="flex items-center gap-3">
+                    <Gift aria-hidden="true" className="h-[18px] w-[18px] text-amber-400" />
+                    Vòng quay Voucher & Quà tặng
+                  </span>
+                  <span className="rounded-md bg-amber-400/20 px-2 py-0.5 text-[11px] font-extrabold text-amber-200">
+                    Quay ngay
+                  </span>
+                </button>
 
                 {NAV_LINKS.map(({ to, label, icon: Icon }) => (
                   <Link

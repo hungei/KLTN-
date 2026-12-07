@@ -333,12 +333,20 @@ async def chat_with_multi_agent(payload: ChatRequest):
 
         execution_time = round(time.time() - start_time, 2)
 
-        # Đồng bộ xóa sạch ngữ cảnh so sánh nếu phát hiện chuyển dịch chủ đề (Intent Shift)
-        agent_memory.flush_on_intent_shift(active_session, intent_name)
+        # Chỉ flush comparison context khi đổi sang chủ đề không liên quan sản phẩm
+        # (KHÔNG flush sau deep_consultation để giữ nguyên 8 linh kiện vừa build cho lượt sau 'thêm vào giỏ'!)
+        if intent_name not in ("deep_consultation", "add_to_cart", "conversational_rag", "component_inquiry"):
+            agent_memory.flush_on_intent_shift(active_session, intent_name)
 
         # Lưu vết hội thoại và ý chính vào bộ nhớ phiên agent_memory (Multi-turn Context & Insights)
         agent_memory.add_message(active_session, role="user", content=payload.user_question)
         recent_comps = agent_memory.get_recent_components(active_session)
+        # Nếu vừa trả lời tư vấn có sản phẩm/bảng cấu hình mà chưa lưu recent_components -> trích xuất và lưu ngay cho lượt sau
+        if not recent_comps and intent_name in ("deep_consultation", "component_inquiry", "laptop_consultation", "desktop_consultation", "upgrade_consultation"):
+            extracted_now = agent_memory.extract_components_from_text(ai_answer)
+            if extracted_now:
+                agent_memory.update_build_context(active_session, {"recent_components": extracted_now[:8]})
+                recent_comps = extracted_now[:8]
         agent_memory.add_message(
             active_session,
             role="assistant",

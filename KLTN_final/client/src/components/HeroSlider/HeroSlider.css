@@ -394,7 +394,7 @@
 @media (max-width: 899px) {
   .hero-slide-content {
     grid-template-columns: 1fr;
-    padding: 1.5rem;
+    padding: 1.4rem 1.25rem 3.5rem 1.25rem;
     gap: 1rem;
   }
 

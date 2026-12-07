@@ -124,14 +124,33 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     q_lower = query.lower().strip()
 
     # Fast-track 0 (Semantic Contextual Follow-up — TỔNG QUÁT bằng LLM, không liệt kê cụm từ cứng):
-    # Khi phiên vừa tư vấn sản phẩm, để LLM tự hiểu mọi cách nói tự nhiên của khách:
-    # - Đồng ý / yêu cầu thêm vào giỏ hàng ("múc luôn đi", "có", "bỏ vô giỏ giúp mình"...) -> add_to_cart
-    # - Build PC dựa trên linh kiện vừa nhắc ("lấy em nó làm nền ráp bộ 30 củ"...) -> deep_consultation kèm linh kiện đã khóa
-    recent_item_names = [
-        (c.get("name") if isinstance(c, dict) else str(c)).strip()
-        for c in (active_candidates or [])
-        if (c.get("name") if isinstance(c, dict) else str(c)).strip()
-    ]
+    # Thu thập danh sách sản phẩm vừa tư vấn từ cả build_ctx (8 món), last_cart_items và active_candidates
+    build_ctx_early = agent_memory.get_build_context(session_id) or {}
+    raw_recent_sources = (
+        list(build_ctx_early.get("last_cart_items") or [])
+        or list(build_ctx_early.get("components") or [])
+        or list(active_candidates or [])
+    )
+    recent_item_names = []
+    for c in raw_recent_sources:
+        cname = (c.get("name") if isinstance(c, dict) else str(c)).strip()
+        if cname and cname not in recent_item_names:
+            recent_item_names.append(cname)
+
+    # Tối ưu tốc độ Build PC: nếu câu hỏi là yêu cầu build PC ĐỘC LẬP đã ghi rõ ngân sách + tên model cụ thể (hoặc không nhắc đại từ),
+    # cho đi thẳng vào Deep Lane (< 5ms) thay vì gọi thừa 2 lượt LLM router!
+    explicit_budget_early = _extract_clarification_budget_vnd(query, allow_bare_number=False)
+    has_standalone_build = (
+        explicit_budget_early > 0
+        and any(k in q_lower for k in ["build pc", "build máy", "ráp pc", "ráp máy", "lắp pc", "lắp máy", "cấu hình pc", "dàn pc", "tư vấn pc", "tư vấn cấu hình"])
+        and not any(p in raw_lower for p in ["dựa vào", "dựa trên", "em nó", "con đó", "con này", "card đó", "card này", "vừa tìm", "vừa hỏi", "hồi nãy", "ban nãy", "ở trên", "theo nó", "với nó"])
+    )
+    if has_standalone_build:
+        agent_memory.clear_pending_clarification(session_id)
+        agent_memory.flush_on_intent_shift(session_id, "deep_consultation")
+        print(f"\n⚡ [ROUTER FAST-BUILD] Build PC độc lập rõ ngân sách ({explicit_budget_early:,}): '{query[:70]}' -> [DEEP_CONSULTATION]")
+        return {"intent": "deep_consultation", "user_query": query, "budget_vnd": explicit_budget_early}
+
     if recent_item_names and len(raw_query.split()) <= 28:
         from src.agents.nodes.conversational_rag_agent import classify_contextual_followup_with_llm
         followup = classify_contextual_followup_with_llm(raw_query, last_bot_msg, recent_item_names)

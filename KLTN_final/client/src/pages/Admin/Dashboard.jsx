@@ -5,7 +5,7 @@ import {
   TrendingUp, ArrowUpRight, ArrowDownRight, CheckCircle2,
   XCircle, AlertCircle, DollarSign, BarChart3, ChevronRight,
   Database, AlertTriangle, Layers, Plus, Calendar,
-  MapPin, Tag, Star, Headphones, Sparkles, RefreshCw, Megaphone, Bell
+  MapPin, Tag, Star, Headphones, Sparkles, RefreshCw, Megaphone, Bell, Menu, X
 } from 'lucide-react'
 import { getAdminOrders, getAdminUsers } from '../../services/admin.service.js'
 import { getProducts } from '../../services/product.service.js'
@@ -47,13 +47,122 @@ const NAV_GROUPS = [
   },
 ]
 
-/* ── Shared AdminLayout with InventoryPro Sidebar ── */
+/* ── Shared AdminLayout with InventoryPro Sidebar (Responsive Mobile + Desktop) ── */
 export function AdminLayout({ children }) {
   const { pathname } = useLocation()
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+
+  const currentNavLabel = useMemo(() => {
+    for (const grp of NAV_GROUPS) {
+      const hit = grp.items.find((it) => it.to === pathname)
+      if (hit) return hit.label
+    }
+    return 'Quản trị AI Build'
+  }, [pathname])
+
+  const renderNavGroups = (onNavigate) => (
+    <div className="space-y-4">
+      {NAV_GROUPS.map((grp) => (
+        <div key={grp.group} className="space-y-1">
+          <span className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
+            {grp.group}
+          </span>
+          <nav className="space-y-0.5">
+            {grp.items.map(({ to, label, icon: Icon }) => {
+              const active = pathname === to
+              return (
+                <Link
+                  key={to}
+                  to={to}
+                  onClick={onNavigate}
+                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-bold transition-all duration-150 ${
+                    active
+                      ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/25'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{label}</span>
+                </Link>
+              )
+            })}
+          </nav>
+        </div>
+      ))}
+    </div>
+  )
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] bg-slate-100/80 dark:bg-[#080b12] text-slate-800 dark:text-slate-100 transition-colors">
-      {/* Sidebar */}
+    <div className="flex flex-col md:flex-row min-h-[calc(100vh-4rem)] bg-slate-100/80 dark:bg-[#080b12] text-slate-800 dark:text-slate-100 transition-colors">
+      {/* Mobile Admin Topbar */}
+      <div className="md:hidden sticky top-16 z-30 flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#0d111d]/95 backdrop-blur px-4 py-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <img
+            src={aiBuildLogo}
+            alt="AI BUILD Admin"
+            className="h-8 w-8 rounded-lg object-cover border border-cyan-500/40 shrink-0"
+          />
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-cyan-400 leading-none">
+              AI BUILD Admin
+            </p>
+            <h2 className="text-sm font-black text-slate-900 dark:text-white truncate mt-0.5">
+              {currentNavLabel}
+            </h2>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setMobileNavOpen(true)}
+          aria-label="Mở menu quản trị"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+        >
+          <Menu className="h-4 w-4" />
+          <span>Danh mục</span>
+        </button>
+      </div>
+
+      {/* Mobile Admin Slide-over Drawer */}
+      {mobileNavOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex">
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <aside className="relative z-10 w-72 max-w-[82vw] h-full overflow-y-auto bg-white dark:bg-[#0d111d] border-r border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between shadow-2xl">
+            <div className="space-y-5">
+              <div className="flex items-center justify-between gap-2 px-1">
+                <div className="flex items-center gap-2.5">
+                  <img
+                    src={aiBuildLogo}
+                    alt="AI BUILD Admin"
+                    className="h-9 w-9 rounded-xl object-cover border border-cyan-500/40"
+                  />
+                  <div>
+                    <h2 className="text-sm font-black text-slate-900 dark:text-white leading-none">
+                      AI <span className="text-indigo-600 dark:text-cyan-400">BUILD</span> Admin
+                    </h2>
+                    <span className="text-[10px] font-semibold text-slate-400 block mt-1">
+                      Smart PC Store
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen(false)}
+                  aria-label="Đóng menu quản trị"
+                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              {renderNavGroups(() => setMobileNavOpen(false))}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Desktop Sidebar */}
       <aside className="w-64 shrink-0 border-r border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#0d111d] transition-colors hidden md:flex flex-col justify-between">
         <div className="p-4 space-y-5">
           {/* Brand Header */}
@@ -74,37 +183,10 @@ export function AdminLayout({ children }) {
           </div>
 
           {/* Grouped Navigation */}
-          <div className="space-y-4">
-            {NAV_GROUPS.map((grp) => (
-              <div key={grp.group} className="space-y-1">
-                <span className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
-                  {grp.group}
-                </span>
-                <nav className="space-y-0.5">
-                  {grp.items.map(({ to, label, icon: Icon }) => {
-                    const active = pathname === to
-                    return (
-                      <Link
-                        key={to}
-                        to={to}
-                        className={`flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-bold transition-all duration-150 ${
-                          active
-                            ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/25'
-                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
-                        }`}
-                      >
-                        <Icon className="h-4 w-4 shrink-0" />
-                        <span>{label}</span>
-                      </Link>
-                    )
-                  })}
-                </nav>
-              </div>
-            ))}
-          </div>
+          {renderNavGroups(undefined)}
         </div>
 
-        {/* Bottom Automation Callout Box (Image 3 Bottom-Left Card) */}
+        {/* Bottom Automation Callout Box */}
         <div className="p-4 space-y-3">
           <div className="rounded-2xl bg-gradient-to-br from-indigo-950/90 via-slate-900 to-violet-950/90 border border-indigo-500/30 p-4 text-white space-y-2">
             <div className="flex items-center gap-1.5 text-xs font-extrabold text-indigo-300">
@@ -126,7 +208,7 @@ export function AdminLayout({ children }) {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-auto p-5 sm:p-7 space-y-6">
+      <main className="flex-1 min-w-0 overflow-x-hidden overflow-y-auto p-4 sm:p-6 md:p-7 space-y-6">
         {children}
       </main>
     </div>
