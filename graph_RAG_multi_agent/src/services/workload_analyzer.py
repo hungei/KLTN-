@@ -268,7 +268,15 @@ _APP_SIGNATURES: Dict[str, List[str]] = {
 
 
 def _extract_budget(text: str) -> Optional[int]:
-    """Trích xuất ngân sách tối đa từ câu hỏi (chính xác, hỗ trợ nhiều định dạng qua parse_vietnamese_budget)."""
+    """Trích xuất ngân sách từ câu hỏi qua 1 nguồn sự thật duy nhất (parse_budget_expression: exact/range/floor/unlimited)."""
+    try:
+        from src.agents.nodes.router import parse_budget_expression
+        parsed = parse_budget_expression(text, allow_bare_number=False)
+        if parsed and parsed.get("budget_vnd", 0) > 0:
+            return int(parsed["budget_vnd"])
+    except Exception:
+        pass
+
     from src.agents.nodes.helpers import parse_vietnamese_budget
     extracted = parse_vietnamese_budget(text)
     if extracted and extracted > 0:
@@ -1189,17 +1197,19 @@ def analyze_workload(
     q = (query if query is not None else user_question) or ""
     q_low = q.lower()
 
-    # Ưu tiên số 1: Trích xuất ngân sách trực tiếp từ chuỗi câu hỏi nếu người dùng có ghi rõ (ví dụ: 15tr, 20 triệu)
-    extracted_b = _extract_budget(q)
-    if extracted_b and extracted_b > 0:
-        effective_budget = extracted_b
-        has_explicit = True
-    elif budget_vnd and budget_vnd > 0:
+    # Ưu tiên số 1: Nếu Router / Caller đã phân giải ngân sách chuẩn (kể cả floor/range/unlimited), dùng trực tiếp;
+    # ngược lại mới trích xuất từ chuỗi câu hỏi qua _extract_budget (cùng 1 bộ parser thống nhất).
+    if budget_vnd and budget_vnd > 0:
         effective_budget = budget_vnd
         has_explicit = True
     else:
-        effective_budget = 25_000_000
-        has_explicit = False
+        extracted_b = _extract_budget(q)
+        if extracted_b and extracted_b > 0:
+            effective_budget = extracted_b
+            has_explicit = True
+        else:
+            effective_budget = 25_000_000
+            has_explicit = False
 
     # 1. Quét từ khóa để phát hiện danh sách các tác vụ có trong câu hỏi:
     # - is_gaming: game, chơi game, lol, fo4, cs2, valorant, pubg, 2k, 4k, aaa...

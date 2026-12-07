@@ -41,28 +41,89 @@ def _is_slang_definition_or_joke(raw_lower: str) -> bool:
     return any(s in raw_lower for s in slang_terms) and any(c in raw_lower for c in question_cues)
 
 
-def _extract_clarification_budget_vnd(text: str, allow_bare_number: bool = False) -> int:
-    """Trích xuất ngân sách VND từ câu trả lời bổ sung của khách hàng (VD: 'tốn khoảng 25 triệu', '25tr', '25 củ', '25')."""
+def parse_budget_expression(text: str, allow_bare_number: bool = False) -> Dict[str, Any]:
+    """
+    Bộ phân tích ngữ nghĩa ngân sách thống nhất (Single Source of Truth) với 4 chế độ:
+    - "unlimited": "bất kể giá", "không giới hạn", "bao nhiêu cũng được", "thoải mái giá"... -> trần flagship 120M
+    - "range":     "40-50 triệu", "từ 40 đến 50 triệu" -> lấy cận trên làm trần, cận dưới làm sàn
+    - "floor":     "trên 30 triệu", "từ 30 triệu trở lên", "hơn 30tr", "30tr+" -> KHÔNG ép trần cứng 30M!
+    - "exact":     "30 triệu", "dưới 30 triệu", "tầm 30tr", "khoảng 45 củ" -> trần 30M / 45M
+    - "none":      không chứa thông tin ngân sách
+    """
+    empty = {"mode": "none", "budget_vnd": 0, "min_budget_vnd": 0}
     if not text:
-        return 0
+        return empty
     low = text.lower().strip()
+
+    # 1. Không giới hạn ngân sách ("bất kể giá", "không giới hạn", "bao nhiêu cũng được", "thoải mái")
+    unlimited_cues = [
+        "bất kể giá", "bat ke gia", "không giới hạn", "khong gioi han",
+        "bao nhiêu cũng được", "bao nhieu cung duoc", "giá bao nhiêu cũng được",
+        "không quan tâm giá", "khong quan tam gia", "giá không thành vấn đề",
+        "thoải mái giá", "ngân sách thoải mái", "tiền không thành vấn đề",
+        "không lo về giá", "khong lo ve gia", "max cấu hình", "full cấu hình",
+        "cấu hình khủng nhất", "mạnh nhất có thể", "unlimited budget", "no budget limit",
+    ]
+    if any(u in low for u in unlimited_cues):
+        return {"mode": "unlimited", "budget_vnd": 120_000_000, "min_budget_vnd": 0}
+
+    # 2. Khoảng ngân sách ("40-50 triệu", "từ 40 đến 50 triệu", "40 ~ 50tr")
+    m_range = re.search(
+        r"(?:từ\s+)?(\d+(?:[.,]\d+)?)\s*(?:triệu|trieu|tr|củ|cu|m)?\s*(?:-|–|~|đến|den|tới|toi)\s*(\d+(?:[.,]\d+)?)\s*(?:triệu|trieu|tr|củ|cu|m)\b",
+        low,
+    )
+    if m_range:
+        v1 = float(m_range.group(1).replace(",", "."))
+        v2 = float(m_range.group(2).replace(",", "."))
+        lo, hi = min(v1, v2), max(v1, v2)
+        if 3 <= hi <= 300:
+            return {
+                "mode": "range",
+                "budget_vnd": int(hi * 1_000_000),
+                "min_budget_vnd": int(lo * 1_000_000),
+            }
+
+    # 3. Ngưỡng sàn ("trên 30 triệu", "hơn 30 triệu", "từ 30 triệu trở lên", "30 triệu trở lên", ">= 30tr", "30tr+")
+    m_floor = re.search(
+        r"(?:(?:trên|tren|hơn|hon|từ|tu|>=|>)\s*(\d+(?:[.,]\d+)?)\s*(?:triệu|trieu|tr|củ|cu|m)(?:\s*(?:trở lên|tro len|đổ lên|do len))?"
+        r"|(\d+(?:[.,]\d+)?)\s*(?:triệu|trieu|tr|củ|cu|m)\s*(?:\+|trở lên|tro len|đổ lên|do len))",
+        low,
+    )
+    if m_floor:
+        raw_num = m_floor.group(1) or m_floor.group(2)
+        val = float(raw_num.replace(",", "."))
+        if 3 <= val <= 300:
+            floor_vnd = int(val * 1_000_000)
+            # Ngưỡng sàn: mở trần rộng hợp lý (x1.8 hoặc +25M) để không bao giờ bị ép chặt ở mức sàn
+            ceiling_vnd = max(int(floor_vnd * 1.8), floor_vnd + 25_000_000)
+            return {"mode": "floor", "budget_vnd": ceiling_vnd, "min_budget_vnd": floor_vnd}
+
+    # 4. Ngân sách cụ thể / trần ("30 triệu", "dưới 30tr", "tầm 25 củ")
     m = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:triệu|trieu|tr|củ|cu|m)\b", low)
     if m:
         val = float(m.group(1).replace(",", "."))
         if 3 <= val <= 300:
-            return int(val * 1_000_000)
+            return {"mode": "exact", "budget_vnd": int(val * 1_000_000), "min_budget_vnd": 0}
+
     m_vnd = re.search(r"(\d{1,3}(?:[.,]\d{3}){2,})\s*(?:vnd|vnđ|đ|đồng)?", low)
     if m_vnd:
         val = int(re.sub(r"[.,]", "", m_vnd.group(1)))
         if 3_000_000 <= val <= 300_000_000:
-            return val
+            return {"mode": "exact", "budget_vnd": val, "min_budget_vnd": 0}
+
     if allow_bare_number:
         m_bare = re.search(r"^(?:tầm|khoảng|tốn khoảng|cỡ|ngân sách|tầm khoảng|chừng)?\s*(\d{1,3})\s*$", low)
         if m_bare:
             val = int(m_bare.group(1))
             if 5 <= val <= 200:
-                return val * 1_000_000
-    return 0
+                return {"mode": "exact", "budget_vnd": val * 1_000_000, "min_budget_vnd": 0}
+
+    return empty
+
+
+def _extract_clarification_budget_vnd(text: str, allow_bare_number: bool = False) -> int:
+    """Wrapper tương thích ngược trả về budget_vnd (int) từ parse_budget_expression."""
+    return parse_budget_expression(text, allow_bare_number=allow_bare_number)["budget_vnd"]
 
 
 def should_refine_loop(state: PCBuildState) -> str:
@@ -82,22 +143,51 @@ def _apply_build_budget_gate(
 ) -> Dict[str, Any]:
     """
     Chốt chặn kiến trúc duy nhất (Single Source of Truth) cho mọi nhánh điều hướng:
-    Mọi yêu cầu build PC mới (`deep_consultation`) BẮT BUỘC phải có ngân sách thật từ khách hàng
-    (hoặc kế thừa ngân sách từ cấu hình đang chỉnh sửa trong phiên).
-    Nếu chưa có ngân sách -> LUÔN chuyển nhất quán sang `clarification_needed` để hỏi ngân sách
-    (kèm gợi ý khoảng giá thật từ Neo4j nếu khách đã nêu linh kiện), TUYỆT ĐỐI không tự bịa 25 triệu.
+    1. Ranh giới `desktop_consultation` vs Build PC tùy chỉnh: chỉ giữ `desktop_consultation` khi khách
+       nhắc rõ PC lắp sẵn / đồng bộ / máy bộ nguyên chiếc. Nếu khách chỉ nói "mần cái pc có chip i9"
+       -> chuyển nhất quán về luồng build PC (`deep_consultation` -> qua Budget Gate).
+    2. Budget Gate: mọi yêu cầu build PC mới (`deep_consultation`) BẮT BUỘC phải có ngân sách thật
+       (bao gồm exact, range, floor 'trên X triệu', hoặc unlimited 'bất kể giá').
+       Nếu chưa có ngân sách -> LUÔN chuyển nhất quán sang `clarification_needed`.
     """
-    if not isinstance(result, dict) or result.get("intent") != "deep_consultation":
+    if not isinstance(result, dict):
         return result
 
     from src.agents.memory import agent_memory
 
+    raw_low = (state.get("user_query") or "").lower()
     final_q = result.get("user_query") or state.get("user_query", "")
-    explicit_b = (
-        result.get("budget_vnd")
-        or state.get("budget_vnd")
-        or _extract_clarification_budget_vnd(final_q, allow_bare_number=False)
-    )
+
+    # 1. Ranh giới nhất quán: không cho PC lắp sẵn (desktop_consultation) nuốt nhầm yêu cầu build PC tùy chỉnh
+    if result.get("intent") == "desktop_consultation":
+        prebuilt_cues = [
+            "lắp sẵn", "lap san", "ráp sẵn", "rap san", "đồng bộ", "dong bo",
+            "nguyên bộ", "nguyen bo", "máy bộ", "may bo", "all in one", "all-in-one",
+            "phong vũ", "phong vu", "dell", "hp ", "lenovo", "asus expert", "acer veriton",
+            "máy tính để bàn", "may tinh de ban",
+        ]
+        if not any(cue in raw_low for cue in prebuilt_cues):
+            print(f"🎯 [ROUTING BOUNDARY] Không có từ khóa PC đồng bộ/lắp sẵn -> Chuyển từ [DESKTOP_CONSULTATION] sang [DEEP_CONSULTATION]")
+            result = dict(result)
+            result["intent"] = "deep_consultation"
+
+    if result.get("intent") != "deep_consultation":
+        return result
+
+    parsed_final_b = parse_budget_expression(final_q, allow_bare_number=False)
+    parsed_raw_b = parse_budget_expression(state.get("user_query") or "", allow_bare_number=False)
+    # Ưu tiên floor/unlimited/range từ parse_budget_expression để tránh LLM ép "trên 30 triệu" thành đúng 30,000,000
+    if parsed_raw_b["mode"] in ("floor", "unlimited", "range"):
+        explicit_b = parsed_raw_b["budget_vnd"]
+    elif parsed_final_b["mode"] in ("floor", "unlimited", "range"):
+        explicit_b = parsed_final_b["budget_vnd"]
+    else:
+        explicit_b = (
+            result.get("budget_vnd")
+            or state.get("budget_vnd")
+            or parsed_final_b["budget_vnd"]
+        )
+
     if explicit_b and explicit_b > 0:
         result["budget_vnd"] = int(explicit_b)
         agent_memory.set_last_budget(session_id, int(explicit_b))
@@ -107,7 +197,6 @@ def _apply_build_budget_gate(
     build_ctx = agent_memory.get_build_context(session_id) or {}
     saved_b = agent_memory.get_last_budget(session_id) or build_ctx.get("budget_vnd") or 0
     if saved_b and saved_b > 0 and build_ctx:
-        raw_low = (state.get("user_query") or "").lower()
         is_followup_modify = any(
             k in raw_low
             for k in [
@@ -263,7 +352,8 @@ def _node_triage_router_core(state: PCBuildState) -> Dict[str, Any]:
         "out_of_scope", "store_policy", "troubleshoot", "email_quote",
         "laptop_consultation", "desktop_consultation", "component_comparison"
     ):
-        extracted_budget = _extract_clarification_budget_vnd(query, allow_bare_number=True)
+        parsed_clar_b = parse_budget_expression(query, allow_bare_number=True)
+        extracted_budget = parsed_clar_b["budget_vnd"]
         purpose_keywords = [
             "chơi game", "chiến game", "gaming", "game", "đồ họa", "render", "văn phòng",
             "học tập", "lập trình", "code", "dev", "ai", "học máy", "giả lập", "ảo hóa",

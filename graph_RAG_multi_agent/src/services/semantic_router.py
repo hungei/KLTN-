@@ -50,7 +50,7 @@ DANH SÁCH 14 INTENT HỢP LỆ (CHỌN ĐÚNG 1):
 6. "component_comparison": So sánh 2+ linh kiện hoặc hỏi "con nào tốt hơn / nên chọn cái nào" giữa các ứng viên đang bàn.
 7. "upgrade_consultation": Đã có máy cũ và muốn nâng cấp / thay lẻ 1-2 linh kiện (VD: "đang dùng GTX 1650 muốn lên card 8 triệu").
 8. "laptop_consultation": Tư vấn hoặc tìm mua Laptop / máy tính xách tay.
-9. "desktop_consultation": Tư vấn hoặc tìm mua PC lắp sẵn / máy tính đồng bộ nguyên bộ.
+9. "desktop_consultation": CHỈ chọn khi khách hỏi rõ về máy tính đồng bộ / PC lắp sẵn nguyên bộ có sẵn mã máy (VD: "PC lắp sẵn", "PC đồng bộ Dell/HP/Phong Vũ", "máy tính để bàn nguyên bộ"). Nếu khách nói chung "mần/làm/ráp/tìm cái PC có chip i9 / card 4070..." -> ĐÓ LÀ BUILD PC TÙY CHỈNH ("deep_consultation" hoặc "clarification_needed"), TUYỆT ĐỐI KHÔNG chọn "desktop_consultation"!
 10. "store_policy": Hỏi thuần về chính sách bảo hành, đổi trả, trả góp 0%, giao hàng, địa chỉ, giờ mở cửa, thanh toán SePay.
 11. "email_quote": Yêu cầu gửi báo giá cấu hình qua email.
 12. "greeting": Chỉ chào hỏi, cảm ơn, tạm biệt hoặc hỏi bot làm được gì.

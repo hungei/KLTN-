@@ -185,6 +185,11 @@ def resolve_fixed_components_from_neo4j(
     # Bỏ qua các token chỉ dung lượng/công suất phổ thông không định danh được model cụ thể
     generic_spec_re = re.compile(r"^(?:\d{1,2}|\d+gb|\d+tb|\d+w|\d+mhz|ddr[345]|pcie\d?)$")
     modifier_words = {"ti", "super", "xt", "xtx", "gre", "pro", "ultra", "max", "plus", "mini", "slim", "oc", "wifi", "x3d"}
+    # Nhận diện thêm cấp dòng CPU ngắn gọn khi khách chưa nêu đủ mã 4-5 số (VD: "chip i9", "cpu i7", "ryzen 9")
+    cpu_tier_aliases = {
+        "i3": "corei3", "i5": "corei5", "i7": "corei7", "i9": "corei9",
+        "r3": "ryzen3", "r5": "ryzen5", "r7": "ryzen7", "r9": "ryzen9",
+    }
 
     # Xác định gợi ý danh mục cục bộ từ từ khóa đứng gần mã model
     cat_cues = {
@@ -202,6 +207,21 @@ def resolve_fixed_components_from_neo4j(
     seen_anchors = set()
     for idx, tok in enumerate(raw_words):
         if not any(ch.isdigit() for ch in tok):
+            continue
+        # Hỗ trợ dòng CPU viết gọn 2 ký tự ('i9', 'i7', 'r9'...) nếu KHÔNG đi liền sau bởi mã chi tiết (như 'i5 13400f')
+        if tok in cpu_tier_aliases:
+            next_tok = raw_words[idx + 1] if idx + 1 < len(raw_words) else ""
+            if next_tok and any(ch.isdigit() for ch in next_tok) and len(next_tok) >= 4:
+                continue
+            tier_anchor = cpu_tier_aliases[tok]
+            if tier_anchor not in seen_anchors:
+                seen_anchors.add(tier_anchor)
+                model_queries.append({
+                    "anchor": tier_anchor,
+                    "tokens": [tier_anchor],
+                    "hint_cats": ["CPU"],
+                    "prev_words": raw_words[max(0, idx - 3):idx],
+                })
             continue
         if len(tok) < 3 or generic_spec_re.match(tok):
             continue
