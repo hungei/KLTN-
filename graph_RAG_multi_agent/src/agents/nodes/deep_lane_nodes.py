@@ -2404,8 +2404,8 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
     llm_full_wrapper = None
     orig_user_q = (state.get("metadata") or {}).get("original_query") or state.get("user_query", "")
     try:
-        from src.agents.definition import get_default_llm
-        llm = get_default_llm()
+        from src.agents.definition import get_fast_llm
+        llm = get_fast_llm()
         if llm:
             config_lines = []
             for c_cat, c_name in winner_comps.items():

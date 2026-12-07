@@ -60,7 +60,15 @@ class ResilientLLM:
         return getattr(self._primary, name)
 
 
+_CACHED_DEFAULT_LLM: Optional[Any] = None
+_CACHED_FAST_LLM: Optional[Any] = None
+
+
 def get_default_llm() -> Optional[Any]:
+    global _CACHED_DEFAULT_LLM
+    if _CACHED_DEFAULT_LLM is not None:
+        return _CACHED_DEFAULT_LLM
+
     # 1. Ưu tiên kiểm tra cấu hình Groq API siêu tốc (nếu có GROQ_API_KEY)
     groq_api_key = os.getenv("GROQ_API_KEY")
     primary_llm = None
@@ -93,7 +101,8 @@ def get_default_llm() -> Optional[Any]:
             print(f"[definition] Cannot init Groq LLM: {e}")
 
     if primary_llm:
-        return ResilientLLM(primary_llm, fallback_llm)
+        _CACHED_DEFAULT_LLM = ResilientLLM(primary_llm, fallback_llm)
+        return _CACHED_DEFAULT_LLM
 
     # 2. Cấu hình mặc định Google Gemini / OpenAI
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or os.getenv("OPENAI_API_KEY")
@@ -103,10 +112,43 @@ def get_default_llm() -> Optional[Any]:
     if not model.startswith("gemini/") and not model.startswith("openai/"):
         model = f"gemini/{model}"
     try:
-        return LLM(model=model, api_key=api_key, max_tokens=3500)
+        _CACHED_DEFAULT_LLM = LLM(model=model, api_key=api_key, max_tokens=3500)
+        return _CACHED_DEFAULT_LLM
     except Exception as e:
         print(f"[definition] Cannot init LLM: {e}")
         return None
+
+
+def get_fast_llm() -> Optional[Any]:
+    """
+    LLM nhẹ, tốc độ phản hồi cực nhanh (< 1s) & tiết kiệm token (không tốn reasoning tokens của model 120B):
+    Dùng cho các tác vụ nhẹ như viết lời dẫn mở/kết quanh {{BUILD_TABLE}} hoặc phân loại JSON ngắn.
+    Tự động fallback về get_default_llm() nếu gặp lỗi/429.
+    """
+    global _CACHED_FAST_LLM
+    if _CACHED_FAST_LLM is not None:
+        return _CACHED_FAST_LLM
+
+    groq_api_key = os.getenv("GROQ_API_KEY")
+    if groq_api_key:
+        # Dùng đúng model hợp lệ của tài khoản (GROQ_FAST_MODEL nếu có, mặc định dùng GROQ_MODEL_NAME với max_tokens gọn 360 để tiết kiệm token và tránh 404 retry)
+        fast_model = (os.getenv("GROQ_FAST_MODEL") or os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-120b").strip()
+        try:
+            fast_primary = LLM(
+                model=fast_model,
+                provider="openai",
+                base_url="https://api.groq.com/openai/v1",
+                api_key=groq_api_key,
+                max_tokens=360,
+                temperature=0.55,
+            )
+            _CACHED_FAST_LLM = ResilientLLM(fast_primary, get_default_llm())
+            return _CACHED_FAST_LLM
+        except Exception as e:
+            print(f"[definition] Cannot init Fast LLM: {e}")
+
+    _CACHED_FAST_LLM = get_default_llm()
+    return _CACHED_FAST_LLM
 
 
 # ---------------------------------------------------------------------------

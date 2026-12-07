@@ -366,8 +366,8 @@ def classify_contextual_followup_with_llm(
     if not query or not recent_items:
         return {"action": "none"}
     try:
-        from src.agents.definition import get_default_llm
-        llm = get_default_llm()
+        from src.agents.definition import get_fast_llm
+        llm = get_fast_llm()
         if not llm:
             return {"action": "none"}
         items_str = "\n".join(f"- {name}" for name in recent_items[:8])
