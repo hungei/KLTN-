@@ -296,8 +296,17 @@ export default function Dashboard() {
     [products]
   )
 
+  const isRealDashboardProduct = (p) => {
+    const n = String(p?.name || '').trim().toLowerCase()
+    const price = Number(p?.price || 0)
+    if (!n || n.length < 5) return false
+    if (['aaaa', 'hung', 'hungne', 'test', 'demo', 'abc'].includes(n) || n.includes('test prod')) return false
+    if (price < 50000 || price > 500000000) return false
+    return true
+  }
+
   const lowStockProducts = useMemo(
-    () => products.filter(p => Number(p.stock ?? 0) > 0 && Number(p.stock ?? 0) <= 8),
+    () => products.filter(p => isRealDashboardProduct(p) && Number(p.stock ?? 0) > 0 && Number(p.stock ?? 0) <= 8),
     [products]
   )
 
@@ -312,7 +321,8 @@ export default function Dashboard() {
   )
 
   const topMovingProducts = useMemo(() => {
-    return [...products]
+    return products
+      .filter(isRealDashboardProduct)
       .sort((a, b) => Number(b.price || 0) - Number(a.price || 0))
       .slice(0, 5)
   }, [products])
@@ -641,21 +651,21 @@ export default function Dashboard() {
 
       </div>
 
-      {/* ── 4. Row 3: 4-Column Operational Grid (Low Stock Alert | Top Moving | Order Summary Donut | Quick Actions - Image 3) ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-5 items-stretch">
+      {/* ── 4. Row 3: Operational Grid (2 cols on laptop 16:10/16:9, 4 cols on 2XL >= 1536px) ── */}
+      <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-5 items-stretch">
 
-        {/* Col 1 (3 cols): Low Stock Alert */}
-        <div className="xl:col-span-3 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#111624] p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
+        {/* Col 1: Low Stock Alert */}
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#111624] p-4 sm:p-5 shadow-2xs flex flex-col gap-3 min-w-0">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
             <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
               Cảnh báo sắp hết hàng
             </h3>
-            <Link to="/admin/products" className="text-[11px] font-bold text-indigo-500 hover:underline">
+            <Link to="/admin/products" className="text-[11px] font-bold text-indigo-500 hover:underline shrink-0">
               Xem tất cả
             </Link>
           </div>
 
-          <div className="space-y-2.5 my-auto">
+          <div className="space-y-2.5 flex-1">
             {lowStockProducts.length === 0 ? (
               <div className="py-6 text-center text-slate-400 space-y-1">
                 <CheckCircle2 className="h-6 w-6 text-emerald-500 mx-auto" />
@@ -690,20 +700,20 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Col 2 (3 cols): Top Moving Products */}
-        <div className="xl:col-span-3 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#111624] p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
+        {/* Col 2: Top Moving Products */}
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#111624] p-4 sm:p-5 shadow-2xs flex flex-col gap-3 min-w-0">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
             <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
               Top sản phẩm chủ lực
             </h3>
-            <Link to="/admin/analytics" className="text-[11px] font-bold text-indigo-500 hover:underline">
+            <Link to="/admin/analytics" className="text-[11px] font-bold text-indigo-500 hover:underline shrink-0">
               Báo cáo
             </Link>
           </div>
 
-          <div className="space-y-2.5 my-auto">
+          <div className="space-y-2.5 flex-1">
             {topMovingProducts.map((p, idx) => (
-              <div key={`top-${p.id}`} className="flex items-center justify-between gap-2 text-xs">
+              <div key={`top-${p.id}`} className="flex items-center justify-between gap-2 text-xs py-1">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="h-6 w-6 rounded-full bg-indigo-600/15 text-indigo-600 dark:text-indigo-400 font-mono font-black text-[11px] flex items-center justify-center shrink-0">
                     {idx + 1}
@@ -712,7 +722,7 @@ export default function Dashboard() {
                     {p.name}
                   </span>
                 </div>
-                <div className="text-right shrink-0 font-mono">
+                <div className="text-right shrink-0 font-mono whitespace-nowrap">
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 mr-1.5">
                     {formatPrice(p.price)}
                   </span>
@@ -725,16 +735,16 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Col 3 (3 cols): Order Summary Donut Chart */}
-        <div className="xl:col-span-3 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#111624] p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
+        {/* Col 3: Order Summary Donut Chart */}
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#111624] p-4 sm:p-5 shadow-2xs flex flex-col gap-3 min-w-0">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
             <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
               Tỷ trọng Đơn đặt hàng
             </h3>
-            <span className="text-[10px] font-bold text-slate-400">Tháng này</span>
+            <span className="text-[10px] font-bold text-slate-400 shrink-0">Tháng này</span>
           </div>
 
-          <div className="flex items-center justify-between gap-3 my-auto">
+          <div className="flex flex-col sm:flex-row items-center gap-4 flex-1 py-2">
             {/* SVG Donut Ring */}
             <div className="relative h-28 w-28 shrink-0 flex items-center justify-center">
               <svg viewBox="0 0 42 42" className="w-full h-full -rotate-90">
@@ -761,14 +771,14 @@ export default function Dashboard() {
               </div>
             </div>
 
-            <div className="flex-1 space-y-1.5 text-[11px]">
+            <div className="flex-1 w-full min-w-0 space-y-2 text-[11px]">
               {orderStatusBreakdown.items.map((st) => (
-                <div key={st.label} className="flex items-center justify-between gap-1">
-                  <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 truncate">
+                <div key={st.label} className="flex items-center justify-between gap-2 min-w-0">
+                  <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 truncate min-w-0">
                     <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: st.color }} />
-                    {st.label}
+                    <span className="truncate">{st.label}</span>
                   </span>
-                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap shrink-0">
                     {st.count} ({st.pct}%)
                   </span>
                 </div>
@@ -778,21 +788,21 @@ export default function Dashboard() {
 
           <Link
             to="/admin/orders"
-            className="text-center text-[11px] font-bold text-indigo-500 hover:underline pt-1 border-t border-slate-100 dark:border-slate-800"
+            className="text-center text-[11px] font-bold text-indigo-500 hover:underline pt-2 border-t border-slate-100 dark:border-slate-800"
           >
             Xem toàn bộ danh sách đơn hàng →
           </Link>
         </div>
 
-        {/* Col 4 (3 cols): Quick Actions (Image 3 Middle-Right) */}
-        <div className="xl:col-span-3 rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#111624] p-4 sm:p-5 shadow-2xs flex flex-col justify-between space-y-3">
+        {/* Col 4: Quick Actions */}
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#111624] p-4 sm:p-5 shadow-2xs flex flex-col gap-3 min-w-0">
           <div className="pb-2.5 border-b border-slate-100 dark:border-slate-800">
             <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
               Thao tác quản trị nhanh
             </h3>
           </div>
 
-          <div className="space-y-2 my-auto">
+          <div className="space-y-2 flex-1">
             {[
               { to: '/admin/products',  label: '+ Thêm sản phẩm mới',        icon: Plus },
               { to: '/admin/orders',    label: 'Duyệt đơn hàng chờ xử lý',    icon: ShoppingBag },
