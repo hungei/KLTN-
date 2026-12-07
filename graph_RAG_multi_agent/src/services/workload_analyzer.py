@@ -268,15 +268,7 @@ _APP_SIGNATURES: Dict[str, List[str]] = {
 
 
 def _extract_budget(text: str) -> Optional[int]:
-    """Trích xuất ngân sách từ câu hỏi qua 1 nguồn sự thật duy nhất (parse_budget_expression: exact/range/floor/unlimited)."""
-    try:
-        from src.agents.nodes.router import parse_budget_expression
-        parsed = parse_budget_expression(text, allow_bare_number=False)
-        if parsed and parsed.get("budget_vnd", 0) > 0:
-            return int(parsed["budget_vnd"])
-    except Exception:
-        pass
-
+    """Trích xuất ngân sách tối đa từ câu hỏi (chỉ dùng khi Caller/Router chưa truyền sẵn budget_vnd)."""
     from src.agents.nodes.helpers import parse_vietnamese_budget
     extracted = parse_vietnamese_budget(text)
     if extracted and extracted > 0:
