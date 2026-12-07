@@ -416,22 +416,76 @@ function findBestStoreMatch(items, product) {
       continue
     }
 
+    const targetFull = (product.name || '').trim().toLowerCase()
+    const targetSku = (product.sku || '').trim().toLowerCase()
+    const itSku = (it.sku || '').trim().toLowerCase()
     let score = 0
 
+    // 1. Khớp SKU chính xác tuyệt đối
+    if (targetSku && targetSku !== 'chính hãng' && itSku && itSku === targetSku) {
+      score += 100000
+    }
+
+    // 2. Khớp tên chính xác tuyệt đối
+    if (targetFull && itName === targetFull) {
+      score += 50000
+    }
+
+    // 3. Khớp model tokens theo NGUYÊN TỪ (\b5600\b không bị nhầm với 5600g / 5600x / 5600gt)
     if (modelTokens.length > 0) {
       for (const m of modelTokens) {
-        if (itName.includes(m)) {
-          score += 4000
+        const escaped = m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const exactWordRe = new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i')
+        if (exactWordRe.test(itName)) {
+          score += 5000
+        } else if (itName.includes(m)) {
+          // Chỉ khớp substring (VD: tìm '5600' nhưng gặp '5600g') -> cộng rất ít để luôn thua exact match
+          score += 500
         } else {
-          score -= 1000
+          score -= 2000
         }
       }
     }
 
-    for (const t of tokens) {
-      if (itName.includes(t)) {
-        score += 150
+    // 4. Phạt biến thể hậu tố khác (VD: tìm RTX 4060 nhưng ứng viên là RTX 4060 Ti / Super, hoặc tìm 5600 nhưng ứng viên là 5600G/X)
+    const variantSuffixes = ['ti', 'super', 'xt', 'xtx', 'pro', 'ultra', 'max', 'kf', 'ks']
+    for (const suf of variantSuffixes) {
+      const sufRe = new RegExp(`(^|[^a-z0-9])${suf}([^a-z0-9]|$)`, 'i')
+      const inTarget = sufRe.test(targetFull)
+      const inCand = sufRe.test(itName)
+      if (inTarget !== inCand) {
+        score -= 3500
       }
+    }
+
+    // 5. Khớp các từ bình thường (ưu tiên khớp nguyên từ)
+    for (const t of tokens) {
+      const escaped = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const wordRe = new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i')
+      if (wordRe.test(itName)) {
+        score += 200
+      } else if (itName.includes(t)) {
+        score += 50
+      }
+    }
+
+    // 6. Khớp giá niêm yết (tie-breaker cực chính xác giữa các biến thể gần giống tên)
+    const targetPrice = Number(product.price || 0)
+    const candPrice = Number(it.price || 0)
+    if (targetPrice > 0 && candPrice > 0) {
+      const diffRatio = Math.abs(candPrice - targetPrice) / targetPrice
+      if (diffRatio < 0.005) {
+        score += 8000
+      } else if (diffRatio < 0.05) {
+        score += 2000
+      } else {
+        score -= Math.min(3000, Math.round(diffRatio * 2000))
+      }
+    }
+
+    // 7. Ưu tiên độ dài tên gần nhất với tên AI tư vấn (tránh chọn bản có thêm hậu tố dài)
+    if (targetFull) {
+      score -= Math.abs(itName.length - targetFull.length) * 5
     }
 
     if (score > maxScore) {
@@ -493,7 +547,7 @@ export async function searchProductSmart(product) {
   let query = safeCleanString(rawQuery)
   if (!query) return null
 
-  const cacheKey = `${(product.type || '').toLowerCase()}::${query.toLowerCase()}`
+  const cacheKey = `${(product.type || '').toLowerCase()}::${query.toLowerCase()}::${Number(product.price || 0)}`
   if (_productMatchCache.has(cacheKey)) {
     return _productMatchCache.get(cacheKey)
   }
