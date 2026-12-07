@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useRef } from 'react'
-import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
+import AdminModal from '../../components/Admin/AdminModal.jsx'
 import {
   Package, Search, Plus, Pencil, Trash2, AlertTriangle,
   ChevronLeft, ChevronRight, X, CheckCircle2, AlertCircle,
@@ -108,7 +108,7 @@ function StockCell({ stock, onQuickChange }) {
 // ─── Confirm delete dialog ───
 function DeleteConfirmDialog({ product, onConfirm, onCancel, loading }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+    <AdminModal open onClose={onCancel} backdropClassName="bg-black/40 backdrop-blur-sm">
       <motion.div
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -143,7 +143,7 @@ function DeleteConfirmDialog({ product, onConfirm, onCancel, loading }) {
           </button>
         </div>
       </motion.div>
-    </div>
+    </AdminModal>
   )
 }
 
@@ -317,8 +317,8 @@ function ProductModal({ product, onClose, onSaved }) {
     }
   }
 
-  return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-4">
+  return (
+    <AdminModal open onClose={onClose} backdropClassName="bg-black/50 backdrop-blur-sm">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -534,8 +534,7 @@ function ProductModal({ product, onClose, onSaved }) {
           </div>
         </form>
       </motion.div>
-    </div>,
-    document.body
+    </AdminModal>
   )
 }
 

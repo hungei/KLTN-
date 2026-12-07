@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import AdminModal from '../../components/Admin/AdminModal.jsx'
 import {
   ShoppingBag, ChevronDown, ChevronUp, MapPin, Phone,
   CheckCircle2, AlertCircle, Package, Search, Download, Printer, CreditCard,
@@ -882,12 +883,12 @@ export default function ManageOrder() {
       {/* Modal: Xem Raw Webhook JSON */}
       <AnimatePresence>
         {rawJsonModalTx && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs" onClick={() => setRawJsonModalTx(null)}>
+          <AdminModal open onClose={() => setRawJsonModalTx(null)} backdropClassName="bg-black/70 backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-xl rounded-2xl bg-white dark:bg-[#111624] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl"
+              className="w-full max-w-xl max-h-[88dvh] overflow-y-auto rounded-2xl bg-white dark:bg-[#111624] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl"
               onClick={e => e.stopPropagation()}
             >
               <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100 dark:border-slate-800">
@@ -902,19 +903,19 @@ export default function ManageOrder() {
                 {JSON.stringify(rawJsonModalTx.rawPayload, null, 2)}
               </pre>
             </motion.div>
-          </div>
+          </AdminModal>
         )}
       </AnimatePresence>
 
       {/* Modal: Xử lý Đối soát Thủ công (Ghi nhận Audit Log: Người thực hiện, Thời gian, Lý do) */}
       <AnimatePresence>
         {resolveModalTx && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs" onClick={() => setResolveModalTx(null)}>
+          <AdminModal open onClose={() => setResolveModalTx(null)} backdropClassName="bg-black/70 backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111624] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl"
+              className="w-full max-w-md max-h-[88dvh] overflow-y-auto rounded-2xl bg-white dark:bg-[#111624] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl"
               onClick={e => e.stopPropagation()}
             >
               <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100 dark:border-slate-800">
@@ -988,7 +989,7 @@ export default function ManageOrder() {
                 </div>
               </form>
             </motion.div>
-          </div>
+          </AdminModal>
         )}
       </AnimatePresence>
     </AdminLayout>

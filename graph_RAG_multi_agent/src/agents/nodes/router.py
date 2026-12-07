@@ -359,7 +359,7 @@ def _node_triage_router_core(state: PCBuildState) -> Dict[str, Any]:
         # Chốt chặn chốt phương án / xuất lại danh sách linh kiện mới của dàn PC đang bàn:
         # tránh nhầm cụm "danh sách linh kiện" sang component_inquiry (liệt kê toàn bộ kho Product)!
         confirm_rebuild_kws = [
-            "chốt con này", "chốt phương án", "chốt phương án", "đưa lại danh sách linh kiện",
+            "chốt con này", "chốt phương án", "đưa lại danh sách linh kiện",
             "danh sách linh kiện mới", "lên lại danh sách linh kiện", "gửi lại danh sách linh kiện",
             "xuất lại danh sách linh kiện", "lên lại bảng linh kiện", "cập nhật lại cấu hình",
             "cập nhật cấu hình mới", "lên lại cấu hình mới", "đổi sang con này", "lấy con này build",

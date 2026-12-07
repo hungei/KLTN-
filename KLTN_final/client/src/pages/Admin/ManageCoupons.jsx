@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useToast } from '../../context/ToastContext'
+import AdminModal from '../../components/Admin/AdminModal.jsx'
 import {
   createCoupon,
   createSpinPrize,
@@ -716,9 +717,8 @@ function ManageCoupons() {
       )}
 
       {/* MODAL: ADD / EDIT SPIN WHEEL PRIZE */}
-      {prizeModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <AdminModal open={prizeModalOpen} onClose={() => setPrizeModalOpen(false)}>
+        <div className="w-full max-w-lg rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl max-h-[88dvh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 {editingPrizeId ? 'Chỉnh sửa ô quà Vòng Quay' : 'Thêm ô quà Vòng Quay mới'}
@@ -932,13 +932,11 @@ function ManageCoupons() {
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </AdminModal>
 
       {/* MODAL: ADD / EDIT COUPON IN WAREHOUSE */}
-      {couponModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl">
+      <AdminModal open={couponModalOpen} onClose={() => setCouponModalOpen(false)}>
+        <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl max-h-[88dvh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 {editingCouponCode
@@ -1068,8 +1066,7 @@ function ManageCoupons() {
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </AdminModal>
     </div>
   )
 

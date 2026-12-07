@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import AdminModal from '../../components/Admin/AdminModal.jsx'
 import {
   Megaphone, Flame, Sparkles, Mail, Send, Eye, Trash2,
   Plus, RefreshCw, CheckCircle2, XCircle, Tag, ExternalLink,
@@ -435,9 +436,8 @@ export default function ManagePromotions() {
         </div>
 
         {/* Modal Tạo Khuyến Mãi Mới */}
-        {isModalOpen && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in overflow-y-auto">
-            <div className="bg-white dark:bg-[#0f1422] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-2xl w-full my-8 overflow-hidden">
+        <AdminModal open={isModalOpen} onClose={() => setIsModalOpen(false)} backdropClassName="bg-black/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white dark:bg-[#0f1422] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-2xl w-full max-h-[88dvh] overflow-y-auto">
               {/* Modal Header */}
               <div className="px-6 py-4 bg-gradient-to-r from-rose-600 to-red-600 text-white flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
@@ -765,13 +765,15 @@ export default function ManagePromotions() {
                 </div>
               </form>
             </div>
-          </div>
-        )}
+        </AdminModal>
 
         {/* Modal Xem Trước Email HTML (Email Preview Modal) */}
-        {previewModal.open && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-            <div className="bg-white dark:bg-[#0f1422] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-3xl w-full my-6 overflow-hidden flex flex-col max-h-[90vh]">
+        <AdminModal
+          open={previewModal.open}
+          onClose={() => setPreviewModal({ open: false, title: '', html: '', loading: false })}
+          backdropClassName="bg-black/60 backdrop-blur-sm animate-fade-in"
+        >
+          <div className="bg-white dark:bg-[#0f1422] rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 max-w-3xl w-full overflow-hidden flex flex-col max-h-[88dvh]">
               {/* Header */}
               <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
                 <div className="flex items-center gap-2.5">
@@ -825,8 +827,7 @@ export default function ManagePromotions() {
                 </button>
               </div>
             </div>
-          </div>
-        )}
+        </AdminModal>
       </div>
     </AdminLayout>
   )

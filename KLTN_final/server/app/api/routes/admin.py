@@ -26,11 +26,11 @@ class UpdateOrderStatusRequest(BaseModel):
 
 
 class CreateProductRequest(BaseModel):
-    name: str = Field(min_length=1)
-    sku: str = Field(min_length=1)
-    price: float = Field(ge=0)
+    name: str = Field(min_length=3, max_length=255)
+    sku: str = Field(min_length=2, max_length=100)
+    price: float = Field(ge=10_000, le=500_000_000)
     category: str = Field(min_length=1)
-    stock: int = Field(ge=0)
+    stock: int = Field(ge=0, le=100_000)
     description: str
     productType: str = "laptop"
     componentType: Optional[str] = None
@@ -42,9 +42,9 @@ class CreateProductRequest(BaseModel):
 
 
 class UpdateProductRequest(BaseModel):
-    name: Optional[str] = Field(default=None, min_length=1)
-    price: Optional[float] = Field(default=None, ge=0)
-    stock: Optional[int] = Field(default=None, ge=0)
+    name: Optional[str] = Field(default=None, min_length=3, max_length=255)
+    price: Optional[float] = Field(default=None, ge=10_000, le=500_000_000)
+    stock: Optional[int] = Field(default=None, ge=0, le=100_000)
     description: Optional[str] = None
     category: Optional[str] = None
     productType: Optional[str] = None

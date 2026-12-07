@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
+import AdminModal from '../../components/Admin/AdminModal.jsx'
 import {
   Bell, Send, Plus, Trash2, Edit3, RefreshCw, Users, User,
   Sparkles, Tag, ShoppingBag, ShieldCheck, Search, CheckCircle2, X, ExternalLink
@@ -419,9 +420,8 @@ export default function ManageNotifications() {
       </div>
 
       {/* Create / Edit Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-5">
+      <AdminModal open={modalOpen} onClose={() => setModalOpen(false)}>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full max-h-[88dvh] overflow-y-auto p-6 shadow-2xl space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="h-9 w-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
@@ -559,8 +559,7 @@ export default function ManageNotifications() {
               </div>
             </form>
           </div>
-        </div>
-      )}
+      </AdminModal>
     </AdminLayout>
   )
 }

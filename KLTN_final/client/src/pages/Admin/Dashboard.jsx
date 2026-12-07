@@ -296,13 +296,11 @@ export default function Dashboard() {
     [products]
   )
 
+  // Lọc sản phẩm hợp lệ theo miền dữ liệu chuẩn (đồng bộ với validation backend: giá 10k - 500tr, tên >= 3 ký tự)
   const isRealDashboardProduct = (p) => {
-    const n = String(p?.name || '').trim().toLowerCase()
+    const n = String(p?.name || '').trim()
     const price = Number(p?.price || 0)
-    if (!n || n.length < 5) return false
-    if (['aaaa', 'hung', 'hungne', 'test', 'demo', 'abc'].includes(n) || n.includes('test prod')) return false
-    if (price < 50000 || price > 500000000) return false
-    return true
+    return n.length >= 3 && price >= 10000 && price <= 500000000
   }
 
   const lowStockProducts = useMemo(

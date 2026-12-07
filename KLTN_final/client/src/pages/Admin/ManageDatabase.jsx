@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import { useLocation, Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
+import AdminModal from '../../components/Admin/AdminModal.jsx'
 import {
   Database, Users, Package, ShoppingBag, Tag,
   Search, RefreshCw, Download, Code,
@@ -781,12 +782,12 @@ export default function ManageDatabase() {
       {/* Raw JSON Record Inspector Modal */}
       <AnimatePresence>
         {selectedRow && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedRow(null)}>
+          <AdminModal open onClose={() => setSelectedRow(null)} backdropClassName="bg-black/70 backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.94 }}
-              className="relative w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl max-h-[85vh] flex flex-col"
+              className="relative w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl max-h-[88dvh] flex flex-col"
               onClick={e => e.stopPropagation()}
             >
               <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 mb-4">
@@ -811,7 +812,7 @@ export default function ManageDatabase() {
                 </button>
               </div>
             </motion.div>
-          </div>
+          </AdminModal>
         )}
       </AnimatePresence>
     </div>
