@@ -42,14 +42,64 @@ from src.agents.nodes.helpers import (
 def node_analyze_workload(state: PCBuildState) -> Dict[str, Any]:
     """
     Node 0: Phân tích yêu cầu đa chiều từ user_query và xác định Adequacy Floor.
-    Không dùng % ngân sách cố định.
+    Nếu khách chỉ định linh kiện cụ thể (VD: GPU 4070 Ti, CPU i7-14700K) mà KHÔNG nêu ngân sách,
+    tự động ước tính ngân sách cân bằng theo giá thực tế của linh kiện đó trong Neo4j
+    thay vì ép cứng mức mặc định 25 triệu khiến linh kiện bị loại bỏ.
     """
+    user_q = state["user_query"]
+    explicit_state_budget = state.get("budget_vnd") or None
     profile = analyze_workload(
-        user_question=state["user_query"],
-        budget_vnd=state.get("budget_vnd") or None
+        user_question=user_q,
+        budget_vnd=explicit_state_budget
     )
 
     effective_budget = profile.budget_vnd
+    auto_estimated_budget = False
+    auto_budget_anchor = ""
+
+    if not profile.has_explicit_budget and not explicit_state_budget:
+        try:
+            prefs = extract_user_build_preferences(user_q)
+            fixed_comps = prefs.get("fixed_components") or {}
+            estimated = 0
+            if fixed_comps.get("GPU"):
+                gpu_name = fixed_comps["GPU"]
+                gpu_p = get_component_price(gpu_name, category="GPU")
+                if gpu_p > 0:
+                    # GPU thường chiếm ~45-50% dàn PC cân đối; với card cao cấp (>=15M) cần thêm ít nhất 15-16M cho 7 món còn lại
+                    if gpu_p >= 15_000_000:
+                        raw_est = max(int(gpu_p * 2.0), gpu_p + 16_000_000)
+                    else:
+                        raw_est = max(15_000_000, int(gpu_p * 2.3))
+                    estimated = int(round(raw_est / 1_000_000)) * 1_000_000
+                    auto_budget_anchor = f"GPU {gpu_name} ({gpu_p:,} VND)"
+            elif fixed_comps.get("CPU"):
+                cpu_name = fixed_comps["CPU"]
+                cpu_p = get_component_price(cpu_name, category="CPU")
+                if cpu_p > 0:
+                    raw_est = max(18_000_000, int(cpu_p * 4.5))
+                    estimated = int(round(raw_est / 1_000_000)) * 1_000_000
+                    auto_budget_anchor = f"CPU {cpu_name} ({cpu_p:,} VND)"
+            elif fixed_comps.get("Mainboard"):
+                mb_name = fixed_comps["Mainboard"]
+                mb_p = get_component_price(mb_name, category="Mainboard")
+                if mb_p > 0:
+                    raw_est = max(20_000_000, int(mb_p * 7.5))
+                    estimated = int(round(raw_est / 1_000_000)) * 1_000_000
+                    auto_budget_anchor = f"Mainboard {mb_name} ({mb_p:,} VND)"
+
+            if estimated > 0:
+                effective_budget = estimated
+                auto_estimated_budget = True
+                # Tính lại WorkloadProfile theo ngân sách ước tính hợp lý để Adequacy Floor / Constraints / Archetypes đồng bộ
+                profile = analyze_workload(user_question=user_q, budget_vnd=effective_budget)
+                profile.has_explicit_budget = False
+                print(
+                    f"💡 [AUTO-BUDGET] Khách không nêu ngân sách nhưng chỉ định {auto_budget_anchor} "
+                    f"-> Tự động ước tính ngân sách cân bằng: {effective_budget:,} VND"
+                )
+        except Exception as _ab_err:
+            print(f"[node_analyze_workload] Auto-budget notice: {_ab_err}")
 
     return {
         "workload_profile": {
@@ -57,6 +107,8 @@ def node_analyze_workload(state: PCBuildState) -> Dict[str, Any]:
             "workload_label": profile.workload_label,
             "budget_vnd": effective_budget,
             "has_explicit_budget": profile.has_explicit_budget,
+            "auto_estimated_budget": auto_estimated_budget,
+            "auto_budget_anchor": auto_budget_anchor,
             "parsed_req": {
                 "raw_query": profile.parsed_req.raw_query,
                 "primary_intent": profile.parsed_req.primary_intent,
@@ -288,21 +340,52 @@ def extract_user_build_preferences(user_query: str) -> Dict[str, Any]:
         except Exception:
             pass
 
-    # 2.2 GPU cố định:
-    gpu_tokens = re.findall(r"\b(rtx[\s-]?\d{4}(?:\s*ti(?:\s*super)?)?|gtx[\s-]?\d{4}(?:\s*ti)?|rx[\s-]?[67]\d{3}(?:\s*xt)?|arc[\s-]?a\d{3})\b", q_low)
+    # 2.2 GPU cố định (hỗ trợ cả dạng có tiền tố 'rtx 4070 ti' lẫn dạng rút gọn 'gpu 4070 ti', '4070 ti super', '7700 xt'):
+    gpu_tokens = re.findall(
+        r"\b("
+        r"rtx[\s-]?\d{4}(?:\s*ti(?:\s*super)?|\s*super)?"
+        r"|gtx[\s-]?\d{4}(?:\s*ti|\s*super)?"
+        r"|rx[\s-]?[5679]\d{3}(?:\s*xtx|\s*xt|\s*gre)?"
+        r"|arc[\s-]?[ab]\d{3}"
+        r"|(?:10|16|20|30|40|50)[5-9]0(?:\s*ti(?:\s*super)?|\s*super)?"
+        r"|(?:6[5-9]|7[6-9]|90)[0-9]0\s*(?:xtx|xt|gre)"
+        r")\b",
+        q_low,
+    )
     if gpu_tokens and "GPU" not in fixed_comps:
-        g_tok = gpu_tokens[0].replace(" ", "").replace("-", "")
+        raw_g_tok = gpu_tokens[0].strip()
+        g_tok = raw_g_tok.replace(" ", "").replace("-", "")
+        want_ti = "ti" in g_tok
+        want_super = "super" in g_tok
+        want_xt = "xt" in g_tok
         vendor_req = brand_prefs.get("GPU_vendor", "")
         cypher = """
         MATCH (g:GPU)
         WHERE toLower(replace(replace(g.name, '-', ''), ' ', '')) CONTAINS $tok
           AND ($vendor = '' OR toLower(g.name) CONTAINS $vendor)
-        RETURN g.name as name
-        ORDER BY (CASE WHEN $vendor <> '' AND toLower(g.name) CONTAINS $vendor THEN 1 ELSE 0 END) DESC, size(g.name) ASC
+        WITH g, coalesce(g.price_vnd, g.price, 0) AS price
+        RETURN g.name AS name, price
+        ORDER BY
+          (CASE WHEN $vendor <> '' AND toLower(g.name) CONTAINS $vendor THEN 1 ELSE 0 END) DESC,
+          (CASE WHEN NOT $want_ti AND toLower(g.name) CONTAINS ' ti' THEN 1 ELSE 0 END) ASC,
+          (CASE WHEN NOT $want_super AND toLower(g.name) CONTAINS 'super' THEN 1 ELSE 0 END) ASC,
+          (CASE WHEN NOT $want_xt AND toLower(g.name) CONTAINS ' xt' THEN 1 ELSE 0 END) ASC,
+          (CASE WHEN price > 0 THEN 0 ELSE 1 END) ASC,
+          price ASC,
+          size(g.name) ASC
         LIMIT 1
         """
         try:
-            records = neo4j_db.execute_query(cypher, {"tok": g_tok, "vendor": vendor_req})
+            records = neo4j_db.execute_query(
+                cypher,
+                {
+                    "tok": g_tok,
+                    "vendor": vendor_req,
+                    "want_ti": want_ti,
+                    "want_super": want_super,
+                    "want_xt": want_xt,
+                },
+            )
             if records:
                 fixed_comps["GPU"] = records[0]["name"]
         except Exception:
@@ -2427,9 +2510,18 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
                 if state.get("owned_components")
                 else ""
             )
+            auto_budget_note = ""
+            if wp.get("auto_estimated_budget"):
+                anchor_lbl = wp.get("auto_budget_anchor") or "linh kiện bạn yêu cầu"
+                auto_budget_note = (
+                    f"Lưu ý quan trọng: Khách KHÔNG nêu ngân sách cụ thể, nên hệ thống đã tự động dự trù mức ngân sách cân bằng "
+                    f"khoảng {budget_ceiling:,} VND để xứng tầm với {anchor_lbl} (không cắt giảm/thay thế linh kiện khách chọn). "
+                    "Hãy giải thích ngắn gọn điều này ngay câu mở đầu hoặc nhận xét, và mời khách báo lại nếu muốn tối ưu rẻ hơn hoặc nâng cấp thêm."
+                )
+
             over_budget_note = (
                 f"Lưu ý: Ngân sách khách đặt là {budget_ceiling:,} VND nhưng cấu hình thấp nhất đạt chuẩn hiện là {winner_price:,} VND (chênh +{winner_price - budget_ceiling:,} VND)."
-                if (budget_ceiling > 0 and winner_price > budget_ceiling * 1.10)
+                if (not wp.get("auto_estimated_budget") and budget_ceiling > 0 and winner_price > budget_ceiling * 1.10)
                 else ""
             )
 
@@ -2437,14 +2529,17 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
                 {
                     "role": "system",
                     "content": (
-                        "Bạn là nhân viên tư vấn PC ngoài đời thật của TechShop — nói chuyện tự nhiên, linh hoạt, thông minh và ngắn gọn.\n"
+                        "Bạn là chuyên viên tư vấn PC chuyên nghiệp của AI Build — nói chuyện tự nhiên, sắc sảo, hữu ích và dễ hiểu.\n"
                         "CẤU TRÚC PHẢN HỒI BẮT BUỘC:\n"
-                        "1. Mở đầu 1 câu tự nhiên, ĐA DẠNG, đáp thẳng vào đúng ý và ngữ khí câu hỏi gốc của khách "
-                        "(VD: nếu khách bảo 'theo con Ryzen 5 vừa so sánh' thì nhắc đúng tên con Ryzen 5 đã chọn; "
-                        "nếu khách không nói chơi game thì TUYỆT ĐỐI KHÔNG tự gán nhãn 'Gaming 1080p' hay dùng khuôn mẫu 'Dạ đây là cấu hình...').\n"
+                        "1. Mở đầu 1–2 câu tự nhiên, đáp thẳng vào yêu cầu gốc của khách "
+                        "(nếu khách chỉ định linh kiện mà không nêu ngân sách, nói rõ mình đã tự cân đối mức tổng phù hợp để phát huy tối đa linh kiện đó; "
+                        "nếu khách không nói chơi game thì TUYỆT ĐỐI KHÔNG tự gán nhãn 'Gaming 1080p').\n"
                         "2. Dòng tiếp theo ghi chính xác token: {{BUILD_TABLE}} (hệ thống sẽ tự chèn bảng 8 linh kiện chuẩn vào vị trí này).\n"
-                        "3. Bên dưới bảng, viết đúng 2–3 ý ngắn gọn (tổng phần lời bình dưới 70 từ) giải thích đúng điều khách quan tâm "
-                        "(hiệu năng thực tế, tương thích 100%, nguồn đủ tải/dễ nâng cấp) và kết bằng 1 câu hỏi mở tự nhiên phù hợp ngữ cảnh.\n"
+                        "3. Bên dưới bảng, viết phần **Nhận xét chi tiết** gồm đúng 3 gạch đầu dòng rõ ràng, thực tế (tổng khoảng 110–160 từ):\n"
+                        "   - **Hiệu năng & Cân bằng CPU–GPU:** Đánh giá cụ thể sức mạnh thực tế (chơi game độ phân giải nào / làm đồ họa / AI ra sao) và độ cân đối giữa CPU với GPU.\n"
+                        "   - **Tương thích, Nguồn & Tản nhiệt:** Nêu rõ chuẩn socket/RAM tương thích 100%, công suất nguồn đủ dư tải ổn định và tản nhiệt phù hợp.\n"
+                        "   - **Khả năng nâng cấp & Tối ưu chi phí:** Gợi ý hướng nâng cấp sau này hoặc cách hạ/tăng ngân sách linh hoạt nếu khách muốn điều chỉnh.\n"
+                        "4. Kết bằng 1 câu hỏi mở tự nhiên (hỏi khách có muốn tinh chỉnh linh kiện/ngân sách hay thêm cấu hình này vào giỏ hàng).\n"
                         "QUY TẮC CỨNG:\n"
                         "- KHÔNG dùng icon/emoji.\n"
                         "- KHÔNG tự vẽ lại bảng Markdown (|...|), KHÔNG tự cộng lại tiền.\n"
@@ -2455,12 +2550,14 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
                     "role": "user",
                     "content": (
                         f"Câu hỏi gốc của khách: \"{orig_user_q}\"\n"
-                        f"Tổng giá thực tế của cấu hình: {winner_price:,} VND (Ngân sách khách đặt: {budget_ceiling:,} VND)\n"
+                        f"Tổng giá thực tế của cấu hình: {winner_price:,} VND "
+                        f"({'Ngân sách hệ thống tự cân đối theo linh kiện' if wp.get('auto_estimated_budget') else f'Ngân sách khách đặt: {budget_ceiling:,} VND'})\n"
                         f"{req_str}\n"
                         f"{owned_note}\n"
+                        f"{auto_budget_note}\n"
                         f"{over_budget_note}\n"
                         f"Cấu hình 8 linh kiện đã chốt:\n{config_text}\n\n"
-                        "Hãy viết câu trả lời ngắn gọn, tự nhiên có chứa {{BUILD_TABLE}}."
+                        "Hãy viết câu trả lời đầy đủ, thuyết phục có chứa {{BUILD_TABLE}} và 3 ý nhận xét kỹ thuật rõ ràng bên dưới."
                     ),
                 },
             ]
@@ -2490,12 +2587,26 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
     else:
         clean_win_psu = winner_comps.get("PSU")
         win_psu = get_component_by_name(clean_win_psu) if clean_win_psu else None
-        psu_wat = (win_psu.get("wattage_w") or win_psu.get("wattage") or win_psu.get("power_w") or 600) if win_psu else 600
+        psu_wat = (win_psu.get("wattage_w") or win_psu.get("wattage") or win_psu.get("power_w") or 650) if win_psu else 650
+        cpu_lbl = winner_comps.get("CPU") or "CPU đã chọn"
+        gpu_lbl = winner_comps.get("GPU") or "đồ họa tích hợp"
+        ram_lbl = winner_comps.get("RAM") or "RAM tiêu chuẩn"
+        mb_lbl = winner_comps.get("Mainboard") or "Mainboard tương thích"
+        intro_line = (
+            f"Vì bạn chưa nêu mức ngân sách cụ thể, mình đã tự cân đối dàn máy tầm **{winner_price:,} VND** để phát huy trọn vẹn hiệu năng của linh kiện bạn yêu cầu:\n"
+            if wp.get("auto_estimated_budget")
+            else f"Mình đã lên sẵn cấu hình phù hợp trong tầm **{winner_price:,} VND**:\n"
+        )
         output_parts = [
-            f"Mình đã lên sẵn cấu hình phù hợp trong tầm **{winner_price:,} VND**:\n",
+            intro_line,
             deterministic_table,
             "",
-            f"- Các linh kiện đã kiểm tra tương thích 100%, nguồn **{psu_wat}W** đủ tải ổn định và dễ nâng cấp về sau.",
+            "**Nhận xét cấu hình:**",
+            f"- **Hiệu năng & Cân bằng:** Sự kết hợp giữa **{cpu_lbl}** và **{gpu_lbl}** đi kèm **{ram_lbl}** đảm bảo xử lý mượt các tác vụ nặng, hạn chế tối đa nghẽn cổ chai.",
+            f"- **Tương thích & Nguồn điện:** Toàn bộ linh kiện trên nền tảng **{mb_lbl}** đã được kiểm tra tương thích 100%, đi kèm nguồn **{psu_wat}W** đủ dư tải để hệ thống vận hành êm và bền bỉ.",
+            f"- **Nâng cấp & Điều chỉnh:** Bạn vẫn còn dư địa nâng cấp thêm RAM/ổ cứng về sau; nếu muốn tối ưu giá thấp hơn hoặc đổi sang hãng linh kiện khác, cứ nhắn mình để tinh chỉnh ngay nhé.",
+            "",
+            "Bạn có muốn mình điều chỉnh thêm linh kiện nào hay thêm cấu hình này vào giỏ hàng giúp bạn không?",
             "",
         ]
 

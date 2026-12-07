@@ -91,14 +91,16 @@ export function inferProductType(name = '', rawCat = '') {
   if (lowN.includes('phần mềm') || lowN.includes('windows') || lowN.includes('office') || lowN.includes('antivirus')) return 'Phần mềm'
   if ((lowN.includes('màn hình') && !lowN.includes('card màn hình')) || lowN.includes('monitor')) return 'Màn hình'
 
-  // 2. Linh kiện PC cốt lõi (ưu tiên Tản nhiệt trước CPU để "Tản nhiệt khí CPU / cpu_cooler" không bị nhận nhầm thành CPU)
+  // 2. Linh kiện PC cốt lõi:
+  // Lưu ý: Kiểm tra Nguồn (PSU) và Vỏ máy (Case) TRƯỚC Tản nhiệt để tránh "PSU Cooler Master..." hoặc "Case Cooler Master..." bị gắn nhầm thành "Tản nhiệt"!
+  if (lowC.includes('psu') || lowC.includes('nguồn') || lowN.includes('nguồn') || lowN.includes('psu ') || lowN.startsWith('psu') || lowN.includes('power supply')) return 'Nguồn'
+  if (lowC.includes('case') || lowN.includes('vỏ case') || lowN.includes('thùng máy') || lowN.startsWith('case ')) return 'Case'
   if (lowC.includes('cooler') || lowC.includes('tản') || lowN.includes('tản nhiệt') || lowN.includes('cooler') || lowN.includes('aio')) return 'Tản nhiệt'
   if (lowC.includes('gpu') || lowC.includes('vga') || lowN.includes('card màn hình') || lowN.includes('vga') || lowN.includes('geforce') || lowN.includes('radeon') || lowN.includes('rtx') || lowN.includes('gtx')) return 'VGA / GPU'
   if (lowC.includes('mainboard') || lowN.includes('mainboard') || lowN.includes('bo mạch')) return 'Mainboard'
   if (lowC.includes('ram') || lowN.includes(' ram') || lowN.startsWith('ram') || lowN.includes('bộ nhớ/ ram') || lowN.includes('bộ nhớ')) return 'RAM'
   if (lowC.includes('storage') || lowC.includes('ssd') || lowN.includes('ssd') || lowN.includes('ổ cứng') || lowN.includes('nvme')) return 'Ổ cứng'
-  if (lowC.includes('psu') || lowC.includes('nguồn') || lowN.includes('nguồn') || lowN.includes('psu') || lowN.includes('power')) return 'Nguồn'
-  if (lowC.includes('case') || lowN.includes('vỏ case') || lowN.includes('thùng máy') || lowN.includes('case')) return 'Case'
+  if (lowN.includes('case')) return 'Case'
   if (lowC.includes('cpu') || lowN.includes('cpu ') || lowN.includes('core i') || lowN.includes('ryzen')) return 'CPU'
 
   // 3. Máy tính để bàn & Laptop

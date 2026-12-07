@@ -131,7 +131,8 @@ def get_fast_llm() -> Optional[Any]:
 
     groq_api_key = os.getenv("GROQ_API_KEY")
     if groq_api_key:
-        # Dùng đúng model hợp lệ của tài khoản (GROQ_FAST_MODEL nếu có, mặc định dùng GROQ_MODEL_NAME với max_tokens gọn 360 để tiết kiệm token và tránh 404 retry)
+        # Dùng đúng model hợp lệ của tài khoản (GROQ_FAST_MODEL nếu có, mặc định GROQ_MODEL_NAME với max_tokens=950
+        # đủ khoảng trống cho reasoning tokens của model 120B + 3 ý nhận xét kỹ thuật rõ ràng, không bị rơi về fallback 1 dòng)
         fast_model = (os.getenv("GROQ_FAST_MODEL") or os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-120b").strip()
         try:
             fast_primary = LLM(
@@ -139,7 +140,7 @@ def get_fast_llm() -> Optional[Any]:
                 provider="openai",
                 base_url="https://api.groq.com/openai/v1",
                 api_key=groq_api_key,
-                max_tokens=360,
+                max_tokens=950,
                 temperature=0.55,
             )
             _CACHED_FAST_LLM = ResilientLLM(fast_primary, get_default_llm())

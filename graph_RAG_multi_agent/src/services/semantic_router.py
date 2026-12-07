@@ -38,12 +38,12 @@ VALID_CATEGORIES = {
     "Laptop", "Desktop"
 }
 
-_ROUTER_SYSTEM_PROMPT = """Bạn là bộ định tuyến ngữ nghĩa (Semantic Router & Query Rewriter) của trợ lý phần cứng PC TechShop.
+_ROUTER_SYSTEM_PROMPT = """Bạn là bộ định tuyến ngữ nghĩa (Semantic Router & Query Rewriter) của trợ lý phần cứng PC AI Build.
 Nhiệm vụ: Đọc NGỮ CẢNH HỘI THOẠI và CÂU HỎI MỚI của khách hàng, sau đó trả về DUY NHẤT 1 JSON hợp lệ (không giải thích thêm, không markdown ngoài JSON).
 
 DANH SÁCH 14 INTENT HỢP LỆ (CHỌN ĐÚNG 1):
-1. "deep_consultation": Muốn build/ráp trọn bộ PC mới theo ngân sách hoặc nhu cầu (lưu ý tiếng Việt: "làm cái thùng máy", "lên cây PC", "ráp bộ máy" nghĩa là BUILD TRỌN BỘ PC, KHÔNG phải mua vỏ Case lẻ!), HOẶC chốt phương án / sửa / cập nhật / xuất lại bảng cấu hình PC vừa tư vấn (VD: "chốt con này đưa lại danh sách linh kiện mới đi", "chốt phương án 1 lên lại bảng linh kiện", "đổi card này và gửi lại cấu hình mới").
-2. "clarification_needed": Muốn build/ráp trọn bộ PC (kể cả "làm thùng máy với linh kiện tốt hơn ở trên") nhưng CHƯA có ngân sách hay mục đích sử dụng cụ thể.
+1. "deep_consultation": Muốn build/ráp trọn bộ PC mới theo ngân sách, theo nhu cầu, HOẶC theo một linh kiện cụ thể (VD: "build cho tôi pc có gpu 4070 ti", "ráp máy dùng i5-13400f", "lên dàn pc chạy rtx 4060" — KỂ CẢ KHI CHƯA NÊU NGÂN SÁCH vì hệ thống sẽ tự cân đối ngân sách theo linh kiện đó!), HOẶC chốt phương án / sửa / cập nhật / xuất lại bảng cấu hình PC vừa tư vấn (VD: "chốt con này đưa lại danh sách linh kiện mới đi", "chốt phương án 1 lên lại bảng linh kiện", "đổi card này và gửi lại cấu hình mới").
+2. "clarification_needed": CHỈ chọn khi khách muốn build/ráp trọn bộ PC chung chung nhưng KHÔNG có ngân sách, KHÔNG có mục đích sử dụng cụ thể, VÀ KHÔNG chỉ định model CPU/GPU/Mainboard cụ thể nào (VD: "build pc giúp tôi", "tư vấn ráp máy tính", "làm cái thùng máy").
 3. "basic_compatibility": Hỏi kiểm tra tương thích giữa linh kiện (VD: "con này lắp nguồn 500W ổn không?", "i5-13400F gắn main H610 được không?", "RAM DDR5 có cắm main B760M DDR4 không?").
 4. "troubleshoot": Báo lỗi, triệu chứng hỏng hóc, máy kêu to, màn hình bị sọc/đen/xanh, sập nguồn, giật lag, không lên hình, lỗi phần cứng/phần mềm.
 5. "component_inquiry": Tìm mua, xem danh sách, hỏi giá hoặc thông số của 1 linh kiện / 1 danh mục sản phẩm (VD: "mua ram ddr4", "cho vài bộ nguồn phù hợp", "RTX 4060 giá bao nhiêu").
@@ -196,10 +196,10 @@ def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 6.0) -> Op
 
     import httpx
 
-    primary_model = (os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-20b").strip()
-    if "120b" in primary_model:
-        primary_model = "openai/gpt-oss-20b"
-    models_to_try = [primary_model, "llama-3.3-70b-versatile"]
+    configured_model = (os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-120b").strip()
+    models_to_try = [configured_model]
+    if "120b" in configured_model and "openai/gpt-oss-20b" not in models_to_try:
+        models_to_try.append("openai/gpt-oss-20b")
 
     for model_id in models_to_try:
         try:
@@ -216,7 +216,7 @@ def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 6.0) -> Op
                         {"role": "user", "content": user_prompt},
                     ],
                     "temperature": 0.0,
-                    "max_tokens": 350,
+                    "max_tokens": 750,
                     "response_format": {"type": "json_object"},
                 },
                 timeout=timeout_seconds,
