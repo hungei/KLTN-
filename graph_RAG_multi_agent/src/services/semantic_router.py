@@ -42,8 +42,8 @@ _ROUTER_SYSTEM_PROMPT = """Bạn là bộ định tuyến ngữ nghĩa (Semantic
 Nhiệm vụ: Đọc NGỮ CẢNH HỘI THOẠI và CÂU HỎI MỚI của khách hàng, sau đó trả về DUY NHẤT 1 JSON hợp lệ (không giải thích thêm, không markdown ngoài JSON).
 
 DANH SÁCH 14 INTENT HỢP LỆ (CHỌN ĐÚNG 1):
-1. "deep_consultation": Muốn build/ráp trọn bộ PC mới theo ngân sách, theo nhu cầu, HOẶC theo một linh kiện cụ thể (VD: "build cho tôi pc có gpu 4070 ti", "ráp máy dùng i5-13400f", "lên dàn pc chạy rtx 4060" — KỂ CẢ KHI CHƯA NÊU NGÂN SÁCH vì hệ thống sẽ tự cân đối ngân sách theo linh kiện đó!), HOẶC chốt phương án / sửa / cập nhật / xuất lại bảng cấu hình PC vừa tư vấn (VD: "chốt con này đưa lại danh sách linh kiện mới đi", "chốt phương án 1 lên lại bảng linh kiện", "đổi card này và gửi lại cấu hình mới").
-2. "clarification_needed": CHỈ chọn khi khách muốn build/ráp trọn bộ PC chung chung nhưng KHÔNG có ngân sách, KHÔNG có mục đích sử dụng cụ thể, VÀ KHÔNG chỉ định model CPU/GPU/Mainboard cụ thể nào (VD: "build pc giúp tôi", "tư vấn ráp máy tính", "làm cái thùng máy").
+1. "deep_consultation": Muốn build/ráp trọn bộ PC mới ĐÃ CÓ ngân sách cụ thể, HOẶC chốt phương án / sửa / cập nhật / xuất lại bảng cấu hình PC vừa tư vấn ở lượt trước (VD: "chốt con này đưa lại danh sách linh kiện mới đi", "chốt phương án 1 lên lại bảng linh kiện", "đổi card này và gửi lại cấu hình mới").
+2. "clarification_needed": Muốn build/ráp trọn bộ PC mới nhưng CHƯA có ngân sách cụ thể (KỂ CẢ khi khách đã nêu 1 linh kiện như "build cho tôi pc có gpu 4070 ti", "ráp máy dùng i5-13400f" hay "làm cái thùng máy" — tuyệt đối không tự đoán ngân sách).
 3. "basic_compatibility": Hỏi kiểm tra tương thích giữa linh kiện (VD: "con này lắp nguồn 500W ổn không?", "i5-13400F gắn main H610 được không?", "RAM DDR5 có cắm main B760M DDR4 không?").
 4. "troubleshoot": Báo lỗi, triệu chứng hỏng hóc, máy kêu to, màn hình bị sọc/đen/xanh, sập nguồn, giật lag, không lên hình, lỗi phần cứng/phần mềm.
 5. "component_inquiry": Tìm mua, xem danh sách, hỏi giá hoặc thông số của 1 linh kiện / 1 danh mục sản phẩm (VD: "mua ram ddr4", "cho vài bộ nguồn phù hợp", "RTX 4060 giá bao nhiêu").

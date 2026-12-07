@@ -75,7 +75,69 @@ def should_refine_loop(state: PCBuildState) -> str:
 
 
 
+def _apply_build_budget_gate(
+    result: Dict[str, Any],
+    state: PCBuildState,
+    session_id: str,
+) -> Dict[str, Any]:
+    """
+    Chốt chặn kiến trúc duy nhất (Single Source of Truth) cho mọi nhánh điều hướng:
+    Mọi yêu cầu build PC mới (`deep_consultation`) BẮT BUỘC phải có ngân sách thật từ khách hàng
+    (hoặc kế thừa ngân sách từ cấu hình đang chỉnh sửa trong phiên).
+    Nếu chưa có ngân sách -> LUÔN chuyển nhất quán sang `clarification_needed` để hỏi ngân sách
+    (kèm gợi ý khoảng giá thật từ Neo4j nếu khách đã nêu linh kiện), TUYỆT ĐỐI không tự bịa 25 triệu.
+    """
+    if not isinstance(result, dict) or result.get("intent") != "deep_consultation":
+        return result
+
+    from src.agents.memory import agent_memory
+
+    final_q = result.get("user_query") or state.get("user_query", "")
+    explicit_b = (
+        result.get("budget_vnd")
+        or state.get("budget_vnd")
+        or _extract_clarification_budget_vnd(final_q, allow_bare_number=False)
+    )
+    if explicit_b and explicit_b > 0:
+        result["budget_vnd"] = int(explicit_b)
+        agent_memory.set_last_budget(session_id, int(explicit_b))
+        return result
+
+    # Nếu khách đang chỉnh sửa / chốt phương án / xin cấu hình khác dựa trên dàn PC vừa tư vấn -> kế thừa ngân sách cũ
+    build_ctx = agent_memory.get_build_context(session_id) or {}
+    saved_b = agent_memory.get_last_budget(session_id) or build_ctx.get("budget_vnd") or 0
+    if saved_b and saved_b > 0 and build_ctx:
+        raw_low = (state.get("user_query") or "").lower()
+        is_followup_modify = any(
+            k in raw_low
+            for k in [
+                "cũng", "như vậy", "khác", "chốt", "đổi", "thay", "nâng", "hạ",
+                "sửa", "cập nhật", "danh sách linh kiện", "lên lại", "con này", "con đó", "phương án",
+            ]
+        )
+        if is_followup_modify:
+            result["budget_vnd"] = int(saved_b)
+            print(f"🎯 [BUDGET GATE] Kế thừa ngân sách {int(saved_b):,} VND từ cấu hình đang bàn trong phiên.")
+            return result
+
+    # Không có ngân sách thật -> nhất quán hỏi làm rõ (lưu pending_clarification để lượt sau nối mạch mượt)
+    agent_memory.set_pending_clarification(session_id, final_q)
+    print(f"🎯 [BUDGET GATE] Yêu cầu build PC chưa có ngân sách: '{final_q[:70]}' -> [CLARIFICATION_NEEDED]")
+    gated = dict(result)
+    gated["intent"] = "clarification_needed"
+    gated["user_query"] = final_q
+    gated.pop("budget_vnd", None)
+    return gated
+
+
 def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
+    """Wrapper áp dụng duy nhất 1 Budget Gate thống nhất cho mọi nhánh định tuyến."""
+    session_id = state.get("session_id", "default_user")
+    res = _node_triage_router_core(state)
+    return _apply_build_budget_gate(res, state, session_id)
+
+
+def _node_triage_router_core(state: PCBuildState) -> Dict[str, Any]:
     """
     Node 1 (Triage Router): Phân loại câu hỏi của người dùng thành 9 nhóm intent:
     - Fast Lane:
@@ -139,10 +201,8 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         if cname and cname not in recent_item_names:
             recent_item_names.append(cname)
 
-    # Tối ưu tốc độ & độ nhất quán Build PC:
-    # Nếu câu hỏi là yêu cầu build PC ĐỘC LẬP (không nhắc đại từ tham chiếu lượt trước) và đã nêu rõ ngân sách
-    # HOẶC nêu rõ linh kiện cụ thể (VD: "build cho tôi pc có gpu 4070 ti", "ráp máy dùng i5-13400f")
-    # -> Cho đi thẳng vào Deep Lane (< 10ms) để hệ thống tự cân đối ngân sách theo linh kiện, không gọi thừa LLM router & không lúc hỏi lúc không!
+    # Tối ưu tốc độ Build PC: nếu câu hỏi là yêu cầu build PC ĐỘC LẬP đã ghi rõ ngân sách (không nhắc đại từ tham chiếu),
+    # cho đi thẳng vào Deep Lane (< 5ms) thay vì gọi thừa LLM router!
     explicit_budget_early = _extract_clarification_budget_vnd(query, allow_bare_number=False)
     has_build_phrase = (
         any(k in q_lower for k in ["build pc", "build máy", "ráp pc", "ráp máy", "lắp pc", "lắp máy", "cấu hình pc", "dàn pc", "tư vấn pc", "tư vấn cấu hình"])
@@ -155,22 +215,11 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         p in raw_lower
         for p in ["dựa vào", "dựa trên", "em nó", "con đó", "con này", "card đó", "card này", "vừa tìm", "vừa hỏi", "hồi nãy", "ban nãy", "ở trên", "theo nó", "với nó", "tương thích", "gắn được không", "lắp được không"]
     )
-    if has_build_phrase and has_no_pronoun_ref:
-        if explicit_budget_early > 0:
-            agent_memory.clear_pending_clarification(session_id)
-            agent_memory.flush_on_intent_shift(session_id, "deep_consultation")
-            print(f"\n⚡ [ROUTER FAST-BUILD] Build PC độc lập rõ ngân sách ({explicit_budget_early:,}): '{query[:70]}' -> [DEEP_CONSULTATION]")
-            return {"intent": "deep_consultation", "user_query": query, "budget_vnd": explicit_budget_early}
-        try:
-            from src.agents.nodes.deep_lane_nodes import extract_user_build_preferences
-            _early_fixed = (extract_user_build_preferences(query) or {}).get("fixed_components") or {}
-            if _early_fixed:
-                agent_memory.clear_pending_clarification(session_id)
-                agent_memory.flush_on_intent_shift(session_id, "deep_consultation")
-                print(f"\n⚡ [ROUTER FAST-BUILD] Build PC theo linh kiện cố định ({list(_early_fixed.values())}): '{query[:70]}' -> [DEEP_CONSULTATION]")
-                return {"intent": "deep_consultation", "user_query": query}
-        except Exception:
-            pass
+    if has_build_phrase and has_no_pronoun_ref and explicit_budget_early > 0:
+        agent_memory.clear_pending_clarification(session_id)
+        agent_memory.flush_on_intent_shift(session_id, "deep_consultation")
+        print(f"\n⚡ [ROUTER FAST-BUILD] Build PC độc lập rõ ngân sách ({explicit_budget_early:,}): '{query[:70]}' -> [DEEP_CONSULTATION]")
+        return {"intent": "deep_consultation", "user_query": query, "budget_vnd": explicit_budget_early}
 
     if recent_item_names and len(raw_query.split()) <= 28:
         from src.agents.nodes.conversational_rag_agent import classify_contextual_followup_with_llm
@@ -230,23 +279,20 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
 
         if extracted_budget > 0 or has_purpose_ans or has_screen_ans:
             merged_query = f"{pending_clar['query']} ({query.strip()})"
-            if extracted_budget > 0 or has_purpose_ans or classify_user_intent(merged_query) == "deep_consultation":
+            if extracted_budget > 0:
                 agent_memory.clear_pending_clarification(session_id)
                 agent_memory.flush_on_intent_shift(session_id, "deep_consultation")
-                if extracted_budget > 0:
-                    agent_memory.set_last_budget(session_id, extracted_budget)
+                agent_memory.set_last_budget(session_id, extracted_budget)
                 print(f"\n🎯 [ROUTER TRIAGE] Nối mạch làm rõ: '{merged_query[:80]}' -> Nhóm: [DEEP_CONSULTATION] (Fast-track < 5ms)")
-                res: Dict[str, Any] = {
+                return {
                     "intent": "deep_consultation",
                     "user_query": merged_query,
+                    "budget_vnd": extracted_budget,
                 }
-                if extracted_budget > 0:
-                    res["budget_vnd"] = extracted_budget
-                return res
             else:
-                # Mới trả lời màn hình/phụ kiện nhưng vẫn chưa có ngân sách hay mục đích -> lưu gộp để không mất dữ kiện
+                # Mới trả lời mục đích/màn hình nhưng vẫn chưa có ngân sách -> lưu gộp để không mất dữ kiện và hỏi ngân sách
                 agent_memory.set_pending_clarification(session_id, merged_query)
-                print(f"\n🎯 [ROUTER TRIAGE] Cập nhật ngữ cảnh làm rõ: '{merged_query[:80]}' -> Nhóm: [CLARIFICATION_NEEDED]")
+                print(f"\n🎯 [ROUTER TRIAGE] Cập nhật ngữ cảnh làm rõ (còn thiếu ngân sách): '{merged_query[:80]}' -> Nhóm: [CLARIFICATION_NEEDED]")
                 return {"intent": "clarification_needed", "user_query": merged_query}
 
     # Chỉ fast-track out_of_scope (KHÔNG bỏ qua Semantic Router với clarification_needed để giải quyết đại từ trước!)
@@ -360,22 +406,6 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
                 if ac not in raw_comps:
                     raw_comps.append(ac)
         extracted["components"] = raw_comps
-
-        # Chốt chặn nhất quán: nếu khách muốn build PC quanh 1 linh kiện cụ thể (VD: "build cho tôi pc có gpu 4070 ti")
-        # mà không báo giá, LUÔN đi thẳng deep_consultation để hệ thống tự ước tính ngân sách cân bằng (không lúc hỏi lúc không).
-        if sem_intent == "clarification_needed":
-            try:
-                from src.agents.nodes.deep_lane_nodes import extract_user_build_preferences
-                _prefs_check = extract_user_build_preferences(rewritten_q)
-                _fixed_check = _prefs_check.get("fixed_components") or {}
-                if _fixed_check or extracted.get("components"):
-                    sem_intent = "deep_consultation"
-                    print(
-                        f"🎯 [ROUTER CONSISTENCY] Phát hiện linh kiện cụ thể ({list(_fixed_check.values()) or extracted.get('components')}) "
-                        "-> Chuyển thẳng [DEEP_CONSULTATION] (tự động cân đối ngân sách)"
-                    )
-            except Exception:
-                pass
 
         # Xử lý trạng thái clarification & intent shift (LƯU rewritten_q đã giải quyết đại từ thay vì query thô!)
         if sem_intent == "clarification_needed":
@@ -492,13 +522,6 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
             if saved_b and saved_b > 0 and build_ctx_early:
                 print(f"\n🎯 [ROUTER TRIAGE] Kế thừa ngân sách {saved_b:,} từ phiên trước -> [DEEP_CONSULTATION]")
                 return {"intent": "deep_consultation", "user_query": query, "budget_vnd": saved_b}
-            # Nếu khách đã chỉ định linh kiện cụ thể (VD: GPU 4070 Ti, CPU i5-13400F) dù chưa báo giá -> đi thẳng deep_consultation
-            try:
-                from src.agents.nodes.deep_lane_nodes import extract_user_build_preferences
-                if extract_user_build_preferences(query).get("fixed_components"):
-                    return {"intent": "deep_consultation", "user_query": query}
-            except Exception:
-                pass
             agent_memory.set_pending_clarification(session_id, query)
         else:
             agent_memory.flush_on_intent_shift(session_id, rule_intent)
@@ -530,13 +553,6 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     )
     if isinstance(router_res, dict):
         final_intent = router_res.get("intent", "general_qa")
-        if final_intent == "clarification_needed":
-            try:
-                from src.agents.nodes.deep_lane_nodes import extract_user_build_preferences
-                if (extract_user_build_preferences(query) or {}).get("fixed_components"):
-                    final_intent = "deep_consultation"
-            except Exception:
-                pass
         # Xóa sạch ngữ cảnh so sánh nếu chuyển đổi chủ đề (Intent Shift)
         agent_memory.flush_on_intent_shift(session_id, final_intent)
 

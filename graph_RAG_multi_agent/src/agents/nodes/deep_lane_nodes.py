@@ -42,64 +42,15 @@ from src.agents.nodes.helpers import (
 def node_analyze_workload(state: PCBuildState) -> Dict[str, Any]:
     """
     Node 0: Phân tích yêu cầu đa chiều từ user_query và xác định Adequacy Floor.
-    Nếu khách chỉ định linh kiện cụ thể (VD: GPU 4070 Ti, CPU i7-14700K) mà KHÔNG nêu ngân sách,
-    tự động ước tính ngân sách cân bằng theo giá thực tế của linh kiện đó trong Neo4j
-    thay vì ép cứng mức mặc định 25 triệu khiến linh kiện bị loại bỏ.
+    Luôn tôn trọng ngân sách thật của khách hàng (không tự ý bịa ngân sách khi thiếu —
+    việc hỏi làm rõ ngân sách đã được chốt chặn nhất quán ở Budget Gate của Router).
     """
-    user_q = state["user_query"]
-    explicit_state_budget = state.get("budget_vnd") or None
     profile = analyze_workload(
-        user_question=user_q,
-        budget_vnd=explicit_state_budget
+        user_question=state["user_query"],
+        budget_vnd=state.get("budget_vnd") or None
     )
 
     effective_budget = profile.budget_vnd
-    auto_estimated_budget = False
-    auto_budget_anchor = ""
-
-    if not profile.has_explicit_budget and not explicit_state_budget:
-        try:
-            prefs = extract_user_build_preferences(user_q)
-            fixed_comps = prefs.get("fixed_components") or {}
-            estimated = 0
-            if fixed_comps.get("GPU"):
-                gpu_name = fixed_comps["GPU"]
-                gpu_p = get_component_price(gpu_name, category="GPU")
-                if gpu_p > 0:
-                    # GPU thường chiếm ~45-50% dàn PC cân đối; với card cao cấp (>=15M) cần thêm ít nhất 15-16M cho 7 món còn lại
-                    if gpu_p >= 15_000_000:
-                        raw_est = max(int(gpu_p * 2.0), gpu_p + 16_000_000)
-                    else:
-                        raw_est = max(15_000_000, int(gpu_p * 2.3))
-                    estimated = int(round(raw_est / 1_000_000)) * 1_000_000
-                    auto_budget_anchor = f"GPU {gpu_name} ({gpu_p:,} VND)"
-            elif fixed_comps.get("CPU"):
-                cpu_name = fixed_comps["CPU"]
-                cpu_p = get_component_price(cpu_name, category="CPU")
-                if cpu_p > 0:
-                    raw_est = max(18_000_000, int(cpu_p * 4.5))
-                    estimated = int(round(raw_est / 1_000_000)) * 1_000_000
-                    auto_budget_anchor = f"CPU {cpu_name} ({cpu_p:,} VND)"
-            elif fixed_comps.get("Mainboard"):
-                mb_name = fixed_comps["Mainboard"]
-                mb_p = get_component_price(mb_name, category="Mainboard")
-                if mb_p > 0:
-                    raw_est = max(20_000_000, int(mb_p * 7.5))
-                    estimated = int(round(raw_est / 1_000_000)) * 1_000_000
-                    auto_budget_anchor = f"Mainboard {mb_name} ({mb_p:,} VND)"
-
-            if estimated > 0:
-                effective_budget = estimated
-                auto_estimated_budget = True
-                # Tính lại WorkloadProfile theo ngân sách ước tính hợp lý để Adequacy Floor / Constraints / Archetypes đồng bộ
-                profile = analyze_workload(user_question=user_q, budget_vnd=effective_budget)
-                profile.has_explicit_budget = False
-                print(
-                    f"💡 [AUTO-BUDGET] Khách không nêu ngân sách nhưng chỉ định {auto_budget_anchor} "
-                    f"-> Tự động ước tính ngân sách cân bằng: {effective_budget:,} VND"
-                )
-        except Exception as _ab_err:
-            print(f"[node_analyze_workload] Auto-budget notice: {_ab_err}")
 
     return {
         "workload_profile": {
@@ -107,8 +58,6 @@ def node_analyze_workload(state: PCBuildState) -> Dict[str, Any]:
             "workload_label": profile.workload_label,
             "budget_vnd": effective_budget,
             "has_explicit_budget": profile.has_explicit_budget,
-            "auto_estimated_budget": auto_estimated_budget,
-            "auto_budget_anchor": auto_budget_anchor,
             "parsed_req": {
                 "raw_query": profile.parsed_req.raw_query,
                 "primary_intent": profile.parsed_req.primary_intent,
@@ -186,17 +135,184 @@ def node_analyze_workload(state: PCBuildState) -> Dict[str, Any]:
 # Node 1: Candidate Generation (Multi-Archetype) & User Preference Extractor
 # ---------------------------------------------------------------------------
 
+def resolve_fixed_components_from_neo4j(
+    user_query: str,
+    brand_prefs: Optional[Dict[str, str]] = None,
+) -> Dict[str, Dict[str, Any]]:
+    """
+    Bộ giải mã linh kiện tổng quát dựa trực tiếp vào Neo4j Knowledge Graph (không hardcode danh sách mã đời máy).
+    Hoạt động đồng nhất cho mọi dòng linh kiện hiện tại và tương lai (RTX 40/50, RX 6000/7000/9000,
+    Core i / Core Ultra, Ryzen 5/7/9 X3D, Mainboard B/Z/X, RAM, SSD, PSU, Cooler, Case).
+    Trả về: {category: {"name": str, "price_vnd": int}}
+    """
+    if not user_query:
+        return {}
+
+    brand_prefs = brand_prefs or {}
+    q_low = user_query.lower()
+    valid_8 = {"CPU", "GPU", "Mainboard", "RAM", "Storage", "PSU", "Cooler", "Case"}
+    resolved: Dict[str, Dict[str, Any]] = {}
+
+    # Bước 1: Khớp trực tiếp tên đầy đủ của sản phẩm trong Neo4j (nếu khách dán nguyên tên từ kho / lượt trước)
+    try:
+        exact_q = """
+        MATCH (n)
+        WHERE (n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:Storage OR n:PSU OR n:Cooler OR n:Case)
+          AND n.name IS NOT NULL AND size(n.name) >= 6
+          AND toLower($q) CONTAINS toLower(n.name)
+        WITH n, coalesce(n.price_vnd, n.price, 0) AS price
+        RETURN labels(n) AS lbls, n.name AS name, price
+        ORDER BY size(n.name) DESC
+        LIMIT 8
+        """
+        exact_recs = neo4j_db.execute_query(exact_q, {"q": user_query})
+        for rec in (exact_recs or []):
+            lbls = rec.get("lbls") or []
+            matched_cat = next((l for l in lbls if l in valid_8), None)
+            if matched_cat and matched_cat not in resolved:
+                resolved[matched_cat] = {
+                    "name": rec["name"],
+                    "price_vnd": int(rec.get("price") or 0),
+                }
+    except Exception:
+        pass
+
+    # Bước 2: Bóc tách token mã model tổng quát (bất kỳ token chữ-số nào giống mã phần cứng, loại trừ giá tiền/độ phân giải/dung lượng chung)
+    cleaned_q = re.sub(r"\b\d+(?:[.,]\d+)?\s*(?:triệu|trieu|tr|củ|cu|m|vnd|vnđ|đ|đồng)\b", " ", q_low)
+    cleaned_q = re.sub(r"\b(?:1080p|1440p|2160p|720p|2k|4k|8k|\d+fps|\d+hz)\b", " ", cleaned_q)
+    raw_words = re.findall(r"[a-z0-9]+", cleaned_q)
+
+    # Bỏ qua các token chỉ dung lượng/công suất phổ thông không định danh được model cụ thể
+    generic_spec_re = re.compile(r"^(?:\d{1,2}|\d+gb|\d+tb|\d+w|\d+mhz|ddr[345]|pcie\d?)$")
+    modifier_words = {"ti", "super", "xt", "xtx", "gre", "pro", "ultra", "max", "plus", "mini", "slim", "oc", "wifi", "x3d"}
+
+    # Xác định gợi ý danh mục cục bộ từ từ khóa đứng gần mã model
+    cat_cues = {
+        "GPU": {"gpu", "vga", "card", "rtx", "gtx", "rx", "radeon", "geforce", "arc"},
+        "CPU": {"cpu", "chip", "intel", "core", "ryzen", "ultra", "i3", "i5", "i7", "i9", "r3", "r5", "r7", "r9"},
+        "Mainboard": {"main", "mainboard", "bo", "mạch"},
+        "RAM": {"ram"},
+        "Storage": {"ssd", "hdd", "nvme", "ổ"},
+        "PSU": {"psu", "nguồn"},
+        "Cooler": {"tản", "cooler", "aio"},
+        "Case": {"case", "vỏ", "thùng"},
+    }
+
+    model_queries: List[Dict[str, Any]] = []
+    seen_anchors = set()
+    for idx, tok in enumerate(raw_words):
+        if not any(ch.isdigit() for ch in tok):
+            continue
+        if len(tok) < 3 or generic_spec_re.match(tok):
+            continue
+        # Loại bỏ số thuần ngắn không phải mã 4 chữ số phần cứng (VD: "100", "2024", "16")
+        if tok.isdigit() and not (len(tok) == 4 and int(tok) >= 1000 and not (2020 <= int(tok) <= 2030)):
+            continue
+
+        # Gom thêm hậu tố phân hạng đi liền sau (VD: 4070 + ti + super, 7700 + xt)
+        phrase_tokens = [tok]
+        j = idx + 1
+        while j < len(raw_words) and raw_words[j] in modifier_words and len(phrase_tokens) < 3:
+            phrase_tokens.append(raw_words[j])
+            j += 1
+
+        # Gom tiền tố dòng sản phẩm đi liền trước nếu có (VD: i5 + 13400f, ryzen + 5 + 7600)
+        window_prev = raw_words[max(0, idx - 3):idx]
+        window_ctx = set(raw_words[max(0, idx - 3):min(len(raw_words), idx + 4)])
+        hint_cats = [cat for cat, kws in cat_cues.items() if window_ctx & kws]
+
+        anchor_key = "".join(phrase_tokens)
+        if anchor_key in seen_anchors:
+            continue
+        seen_anchors.add(anchor_key)
+        model_queries.append({
+            "anchor": anchor_key,
+            "tokens": phrase_tokens,
+            "hint_cats": hint_cats,
+            "prev_words": window_prev,
+        })
+
+    # Bước 3: Truy vấn Neo4j trực tiếp theo từng mã model trích được và xếp hạng tự nhiên trên dữ liệu thật
+    for mq in model_queries:
+        anchor = mq["anchor"]
+        tokens = mq["tokens"]
+        hint_cats = mq["hint_cats"]
+        want_ti = "ti" in tokens
+        want_super = "super" in tokens
+        want_xt = "xt" in tokens or "xtx" in tokens
+
+        try:
+            cypher = """
+            MATCH (n)
+            WHERE (n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:Storage OR n:PSU OR n:Cooler OR n:Case)
+              AND n.name IS NOT NULL
+              AND toLower(replace(replace(n.name, '-', ''), ' ', '')) CONTAINS $anchor
+            WITH n, labels(n) AS lbls, coalesce(n.price_vnd, n.price, 0) AS price
+            RETURN lbls, n.name AS name, price
+            LIMIT 25
+            """
+            recs = neo4j_db.execute_query(cypher, {"anchor": anchor})
+            if not recs:
+                continue
+
+            # Xếp hạng ứng viên từ Neo4j theo độ khớp ngữ cảnh + phân hạng + giá hợp lệ
+            scored = []
+            for r in recs:
+                lbls = r.get("lbls") or []
+                cat = next((l for l in lbls if l in valid_8), None)
+                if not cat or cat in resolved:
+                    continue
+                name_low = (r.get("name") or "").lower()
+                price = int(r.get("price") or 0)
+                vendor_pref = brand_prefs.get(f"{cat}_vendor") or brand_prefs.get(cat) or ""
+
+                # Phạt nếu khách không hỏi Ti/Super/XT nhưng tên sản phẩm là bản Ti/Super/XT
+                extra_tier_penalty = 0
+                if not want_ti and re.search(r"\bti\b", name_low):
+                    extra_tier_penalty += 2
+                if not want_super and "super" in name_low:
+                    extra_tier_penalty += 2
+                if not want_xt and re.search(r"\bxt(?:x)?\b", name_low):
+                    extra_tier_penalty += 2
+
+                # Ưu tiên đúng danh mục khách nhắc tới (VD: 'gpu 4070' -> GPU)
+                cat_match = 1 if (not hint_cats or cat in hint_cats) else 0
+                vendor_match = 1 if (vendor_pref and vendor_pref in name_low) else 0
+                has_price = 1 if price > 0 else 0
+
+                scored.append((
+                    cat_match,
+                    vendor_match,
+                    -extra_tier_penalty,
+                    has_price,
+                    -price if price > 0 else -10**12,
+                    -len(name_low),
+                    cat,
+                    r["name"],
+                    price,
+                ))
+
+            if scored:
+                scored.sort(reverse=True)
+                best = scored[0]
+                if best[0] == 1 or not hint_cats:
+                    resolved[best[6]] = {"name": best[7], "price_vnd": best[8]}
+        except Exception:
+            continue
+
+    return resolved
+
+
 def extract_user_build_preferences(user_query: str) -> Dict[str, Any]:
     """
     Trích xuất các yêu cầu linh kiện cố định và ưu tiên hãng từ câu hỏi của khách hàng:
-    - fixed_components: {category: component_name_in_db}
+    - fixed_components: {category: component_name_in_db} (giải mã trực tiếp từ Neo4j, không hardcode regex đời máy)
     - brand_preferences: {category: brand_name}
     """
     if not user_query:
         return {"fixed_components": {}, "brand_preferences": {}}
 
     q_low = user_query.lower()
-    fixed_comps: Dict[str, str] = {}
     brand_prefs: Dict[str, str] = {}
 
     # 1. Nhận diện ưu tiên HÃNG (Brand Preferences)
@@ -211,7 +327,7 @@ def extract_user_build_preferences(user_query: str) -> Dict[str, Any]:
         brand_prefs["GPU"] = "nvidia"
 
     # CPU: Intel vs AMD
-    has_intel_kw = any(k in q_low for k in ["intel", "core i", "i3", "i5", "i7", "i9"])
+    has_intel_kw = any(k in q_low for k in ["intel", "core i", "core ultra", "i3", "i5", "i7", "i9"])
     has_amd_kw = any(k in q_low for k in ["amd", "ryzen", "r3", "r5", "r7", "r9"])
     if not has_doi_do and not has_doi_xanh:
         if has_intel_kw and not has_amd_kw:
@@ -239,7 +355,7 @@ def extract_user_build_preferences(user_query: str) -> Dict[str, Any]:
 
     if any(k in q_low for k in ["nvidia", "geforce", "rtx", "gtx"]):
         brand_prefs["GPU"] = "nvidia"
-    elif any(k in q_low for k in ["radeon", "rx 6", "rx 7"]):
+    elif any(k in q_low for k in ["radeon", "rx 6", "rx 7", "rx 9"]):
         brand_prefs["GPU"] = "amd"
 
     # Mainboard brand:
@@ -300,116 +416,9 @@ def extract_user_build_preferences(user_query: str) -> Dict[str, Any]:
     elif any(k in q_low for k in ["case xigmatek", "vỏ xigmatek", "gaming x"]):
         brand_prefs["Case"] = "xigmatek"
 
-    # 2. Nhận diện LINH KIỆN CỐ ĐỊNH (Fixed Components):
-    # 2.0 Khớp trực tiếp tên chính xác của linh kiện trong Neo4j (bao phủ cả 8 danh mục: CPU, GPU, Mainboard, RAM, Storage, PSU, Cooler, Case)
-    try:
-        exact_q = """
-        MATCH (n)
-        WHERE (n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:Storage OR n:PSU OR n:Cooler OR n:Case)
-          AND n.name IS NOT NULL AND size(n.name) >= 6
-          AND toLower($q) CONTAINS toLower(n.name)
-        RETURN labels(n) AS lbls, n.name AS name
-        ORDER BY size(n.name) DESC
-        LIMIT 5
-        """
-        exact_recs = neo4j_db.execute_query(exact_q, {"q": user_query})
-        valid_8 = {"CPU", "GPU", "Mainboard", "RAM", "Storage", "PSU", "Cooler", "Case"}
-        for rec in (exact_recs or []):
-            lbls = rec.get("lbls") or []
-            matched_cat = next((l for l in lbls if l in valid_8), None)
-            if matched_cat and matched_cat not in fixed_comps:
-                fixed_comps[matched_cat] = rec["name"]
-    except Exception:
-        pass
-
-    # 2.1 CPU cố định:
-    cpu_tokens = re.findall(r"\b(i[3579][\s-]?\d{4,5}[a-z]*|ryzen[\s-]?[3579][\s-]?\d{4}[a-z]*|r[3579][\s-]?\d{4}[a-z]*)\b", q_low)
-    if cpu_tokens and "CPU" not in fixed_comps:
-        tok = cpu_tokens[0].replace(" ", "").replace("-", "")
-        cypher = """
-        MATCH (c:CPU)
-        WHERE toLower(replace(replace(c.name, '-', ''), ' ', '')) CONTAINS $tok
-        RETURN c.name as name
-        ORDER BY size(c.name) ASC
-        LIMIT 1
-        """
-        try:
-            records = neo4j_db.execute_query(cypher, {"tok": tok})
-            if records:
-                fixed_comps["CPU"] = records[0]["name"]
-        except Exception:
-            pass
-
-    # 2.2 GPU cố định (hỗ trợ cả dạng có tiền tố 'rtx 4070 ti' lẫn dạng rút gọn 'gpu 4070 ti', '4070 ti super', '7700 xt'):
-    gpu_tokens = re.findall(
-        r"\b("
-        r"rtx[\s-]?\d{4}(?:\s*ti(?:\s*super)?|\s*super)?"
-        r"|gtx[\s-]?\d{4}(?:\s*ti|\s*super)?"
-        r"|rx[\s-]?[5679]\d{3}(?:\s*xtx|\s*xt|\s*gre)?"
-        r"|arc[\s-]?[ab]\d{3}"
-        r"|(?:10|16|20|30|40|50)[5-9]0(?:\s*ti(?:\s*super)?|\s*super)?"
-        r"|(?:6[5-9]|7[6-9]|90)[0-9]0\s*(?:xtx|xt|gre)"
-        r")\b",
-        q_low,
-    )
-    if gpu_tokens and "GPU" not in fixed_comps:
-        raw_g_tok = gpu_tokens[0].strip()
-        g_tok = raw_g_tok.replace(" ", "").replace("-", "")
-        want_ti = "ti" in g_tok
-        want_super = "super" in g_tok
-        want_xt = "xt" in g_tok
-        vendor_req = brand_prefs.get("GPU_vendor", "")
-        cypher = """
-        MATCH (g:GPU)
-        WHERE toLower(replace(replace(g.name, '-', ''), ' ', '')) CONTAINS $tok
-          AND ($vendor = '' OR toLower(g.name) CONTAINS $vendor)
-        WITH g, coalesce(g.price_vnd, g.price, 0) AS price
-        RETURN g.name AS name, price
-        ORDER BY
-          (CASE WHEN $vendor <> '' AND toLower(g.name) CONTAINS $vendor THEN 1 ELSE 0 END) DESC,
-          (CASE WHEN NOT $want_ti AND toLower(g.name) CONTAINS ' ti' THEN 1 ELSE 0 END) ASC,
-          (CASE WHEN NOT $want_super AND toLower(g.name) CONTAINS 'super' THEN 1 ELSE 0 END) ASC,
-          (CASE WHEN NOT $want_xt AND toLower(g.name) CONTAINS ' xt' THEN 1 ELSE 0 END) ASC,
-          (CASE WHEN price > 0 THEN 0 ELSE 1 END) ASC,
-          price ASC,
-          size(g.name) ASC
-        LIMIT 1
-        """
-        try:
-            records = neo4j_db.execute_query(
-                cypher,
-                {
-                    "tok": g_tok,
-                    "vendor": vendor_req,
-                    "want_ti": want_ti,
-                    "want_super": want_super,
-                    "want_xt": want_xt,
-                },
-            )
-            if records:
-                fixed_comps["GPU"] = records[0]["name"]
-        except Exception:
-            pass
-
-    # 2.3 Mainboard cố định:
-    main_tokens = re.findall(r"\b(b760[a-z]*|b650[a-z]*|h610[a-z]*|z790[a-z]*|a520[a-z]*|x670[a-z]*|b550[a-z]*|mortar|tomahawk)\b", q_low)
-    if main_tokens and "Mainboard" not in fixed_comps:
-        m_tok = main_tokens[0].replace(" ", "").replace("-", "")
-        m_vendor = brand_prefs.get("Mainboard", "")
-        cypher = """
-        MATCH (m:Mainboard)
-        WHERE toLower(replace(replace(m.name, '-', ''), ' ', '')) CONTAINS $tok
-          AND ($vendor = '' OR toLower(m.name) CONTAINS $vendor)
-        RETURN m.name as name
-        ORDER BY (CASE WHEN $vendor <> '' AND toLower(m.name) CONTAINS $vendor THEN 1 ELSE 0 END) DESC, size(m.name) ASC
-        LIMIT 1
-        """
-        try:
-            records = neo4j_db.execute_query(cypher, {"tok": m_tok, "vendor": m_vendor})
-            if records:
-                fixed_comps["Mainboard"] = records[0]["name"]
-        except Exception:
-            pass
+    # 2. Giải mã LINH KIỆN CỐ ĐỊNH tổng quát trực tiếp từ Neo4j (bao phủ cả 8 danh mục, không hardcode đời máy)
+    resolved_map = resolve_fixed_components_from_neo4j(user_query, brand_prefs=brand_prefs)
+    fixed_comps = {cat: info["name"] for cat, info in resolved_map.items()}
 
     return {
         "fixed_components": fixed_comps,
@@ -2510,18 +2519,9 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
                 if state.get("owned_components")
                 else ""
             )
-            auto_budget_note = ""
-            if wp.get("auto_estimated_budget"):
-                anchor_lbl = wp.get("auto_budget_anchor") or "linh kiện bạn yêu cầu"
-                auto_budget_note = (
-                    f"Lưu ý quan trọng: Khách KHÔNG nêu ngân sách cụ thể, nên hệ thống đã tự động dự trù mức ngân sách cân bằng "
-                    f"khoảng {budget_ceiling:,} VND để xứng tầm với {anchor_lbl} (không cắt giảm/thay thế linh kiện khách chọn). "
-                    "Hãy giải thích ngắn gọn điều này ngay câu mở đầu hoặc nhận xét, và mời khách báo lại nếu muốn tối ưu rẻ hơn hoặc nâng cấp thêm."
-                )
-
             over_budget_note = (
                 f"Lưu ý: Ngân sách khách đặt là {budget_ceiling:,} VND nhưng cấu hình thấp nhất đạt chuẩn hiện là {winner_price:,} VND (chênh +{winner_price - budget_ceiling:,} VND)."
-                if (not wp.get("auto_estimated_budget") and budget_ceiling > 0 and winner_price > budget_ceiling * 1.10)
+                if (budget_ceiling > 0 and winner_price > budget_ceiling * 1.10)
                 else ""
             )
 
@@ -2532,8 +2532,7 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
                         "Bạn là chuyên viên tư vấn PC chuyên nghiệp của AI Build — nói chuyện tự nhiên, sắc sảo, hữu ích và dễ hiểu.\n"
                         "CẤU TRÚC PHẢN HỒI BẮT BUỘC:\n"
                         "1. Mở đầu 1–2 câu tự nhiên, đáp thẳng vào yêu cầu gốc của khách "
-                        "(nếu khách chỉ định linh kiện mà không nêu ngân sách, nói rõ mình đã tự cân đối mức tổng phù hợp để phát huy tối đa linh kiện đó; "
-                        "nếu khách không nói chơi game thì TUYỆT ĐỐI KHÔNG tự gán nhãn 'Gaming 1080p').\n"
+                        "(nếu khách không nói chơi game thì TUYỆT ĐỐI KHÔNG tự gán nhãn 'Gaming 1080p').\n"
                         "2. Dòng tiếp theo ghi chính xác token: {{BUILD_TABLE}} (hệ thống sẽ tự chèn bảng 8 linh kiện chuẩn vào vị trí này).\n"
                         "3. Bên dưới bảng, viết phần **Nhận xét chi tiết** gồm đúng 3 gạch đầu dòng rõ ràng, thực tế (tổng khoảng 110–160 từ):\n"
                         "   - **Hiệu năng & Cân bằng CPU–GPU:** Đánh giá cụ thể sức mạnh thực tế (chơi game độ phân giải nào / làm đồ họa / AI ra sao) và độ cân đối giữa CPU với GPU.\n"
@@ -2550,11 +2549,9 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
                     "role": "user",
                     "content": (
                         f"Câu hỏi gốc của khách: \"{orig_user_q}\"\n"
-                        f"Tổng giá thực tế của cấu hình: {winner_price:,} VND "
-                        f"({'Ngân sách hệ thống tự cân đối theo linh kiện' if wp.get('auto_estimated_budget') else f'Ngân sách khách đặt: {budget_ceiling:,} VND'})\n"
+                        f"Tổng giá thực tế của cấu hình: {winner_price:,} VND (Ngân sách khách đặt: {budget_ceiling:,} VND)\n"
                         f"{req_str}\n"
                         f"{owned_note}\n"
-                        f"{auto_budget_note}\n"
                         f"{over_budget_note}\n"
                         f"Cấu hình 8 linh kiện đã chốt:\n{config_text}\n\n"
                         "Hãy viết câu trả lời đầy đủ, thuyết phục có chứa {{BUILD_TABLE}} và 3 ý nhận xét kỹ thuật rõ ràng bên dưới."
@@ -2592,13 +2589,8 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
         gpu_lbl = winner_comps.get("GPU") or "đồ họa tích hợp"
         ram_lbl = winner_comps.get("RAM") or "RAM tiêu chuẩn"
         mb_lbl = winner_comps.get("Mainboard") or "Mainboard tương thích"
-        intro_line = (
-            f"Vì bạn chưa nêu mức ngân sách cụ thể, mình đã tự cân đối dàn máy tầm **{winner_price:,} VND** để phát huy trọn vẹn hiệu năng của linh kiện bạn yêu cầu:\n"
-            if wp.get("auto_estimated_budget")
-            else f"Mình đã lên sẵn cấu hình phù hợp trong tầm **{winner_price:,} VND**:\n"
-        )
         output_parts = [
-            intro_line,
+            f"Mình đã lên sẵn cấu hình phù hợp trong tầm **{winner_price:,} VND**:\n",
             deterministic_table,
             "",
             "**Nhận xét cấu hình:**",
