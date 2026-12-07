@@ -6,8 +6,9 @@ import json
 import itertools
 import os
 import re
+import threading
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -385,8 +386,10 @@ class InMemoryStore:
         self.user_vouchers: List[Dict[str, Any]] = []
         self.promotions: Dict[int, Promotion] = {}
         self._promotion_id = itertools.count(1)
+        self._persist_lock = threading.RLock()
         if not self._load_from_disk():
-            self._seed()
+            if not self._load_from_mongodb():
+                self._seed()
         self._repair_and_normalize_store()
         self.persist()
 
@@ -675,83 +678,140 @@ class InMemoryStore:
         db_dir.mkdir(parents=True, exist_ok=True)
         return db_dir / "runtime_store.json"
 
+    @staticmethod
+    def _filter_dc(cls_type, raw: Dict[str, Any]) -> Dict[str, Any]:
+        valid = {f.name for f in fields(cls_type)}
+        return {k: v for k, v in raw.items() if k in valid}
+
     def persist(self) -> None:
-        try:
-            data = {
-                "users": [u.__dict__ for u in self.users.values()],
-                "products": [p.__dict__ for p in self.products.values()],
-                "orders": [
-                    {
-                        **o.__dict__,
-                        "items": [it.__dict__ for it in o.items]
-                    }
-                    for o in self.orders.values()
-                ],
-                "reviews": [r.__dict__ for r in self.reviews.values()],
-                "coupons": [c.__dict__ for c in self.coupons.values()],
-                "support_tickets": [t.__dict__ for t in self.support_tickets.values()],
-                "preorders": [po.__dict__ for po in self.preorders.values()],
-                "appointments": [apt.__dict__ for apt in self.appointments.values()],
-                "sepay_transactions": [tx.__dict__ for tx in self.sepay_transactions.values()],
-                "payment_audit_logs": [log.__dict__ for log in self.payment_audit_logs],
-                "subscribers": self.subscribers,
-                "notifications": self.notifications,
-                "chat_sessions": list(self.chat_sessions.values()),
-                "user_memories": self.user_memories,
-                "spin_config": self.spin_config,
-                "spin_prizes": self.spin_prizes,
-                "user_vouchers": self.user_vouchers,
-                "promotions": [p.__dict__ for p in self.promotions.values()],
-            }
-            with open(self._storage_file, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
+        with self._persist_lock:
+            tmp_path = None
             try:
-                from app.services.pg_sync import trigger_postgres_sync
-                trigger_postgres_sync(data)
+                data = {
+                    "users": [u.__dict__ for u in self.users.values()],
+                    "products": [p.__dict__ for p in self.products.values()],
+                    "orders": [
+                        {
+                            **o.__dict__,
+                            "items": [it.__dict__ for it in o.items]
+                        }
+                        for o in self.orders.values()
+                    ],
+                    "reviews": [r.__dict__ for r in self.reviews.values()],
+                    "coupons": [c.__dict__ for c in self.coupons.values()],
+                    "support_tickets": [t.__dict__ for t in self.support_tickets.values()],
+                    "preorders": [po.__dict__ for po in self.preorders.values()],
+                    "appointments": [apt.__dict__ for apt in self.appointments.values()],
+                    "sepay_transactions": [tx.__dict__ for tx in self.sepay_transactions.values()],
+                    "payment_audit_logs": [log.__dict__ for log in self.payment_audit_logs],
+                    "subscribers": self.subscribers,
+                    "notifications": self.notifications,
+                    "chat_sessions": list(self.chat_sessions.values()),
+                    "user_memories": self.user_memories,
+                    "spin_config": self.spin_config,
+                    "spin_prizes": self.spin_prizes,
+                    "user_vouchers": self.user_vouchers,
+                    "promotions": [p.__dict__ for p in self.promotions.values()],
+                }
+                # Atomic write: ghi file tạm -> flush + fsync -> os.replace() chống hỏng JSON khi tắt đột ngột
+                target = self._storage_file
+                tmp_path = target.with_name(f"{target.name}.tmp.{os.getpid()}.{threading.get_ident()}")
+                with open(tmp_path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False, indent=2)
+                    f.flush()
+                    os.fsync(f.fileno())
+                os.replace(tmp_path, target)
+                tmp_path = None
+                try:
+                    from app.services.pg_sync import trigger_postgres_sync
+                    trigger_postgres_sync(data)
+                except Exception:
+                    pass
             except Exception:
-                pass
-        except Exception:
-            pass
+                if tmp_path is not None:
+                    try:
+                        if tmp_path.exists():
+                            tmp_path.unlink()
+                    except Exception:
+                        pass
 
-    def _load_from_disk(self) -> bool:
-        path = self._storage_file
-        if not path.exists():
-            return False
+    def _hydrate_from_dict(self, data: Dict[str, Any]) -> bool:
         try:
-            with open(path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-
             if not data or not data.get("users"):
                 return False
 
-            self.users = {u["id"]: User(**u) for u in data.get("users", [])}
-            self.products = {p["id"]: Product(**p) for p in data.get("products", [])}
+            self.users = {
+                int(u["id"]): User(**self._filter_dc(User, u))
+                for u in data.get("users", [])
+                if isinstance(u, dict) and u.get("id") is not None
+            }
+            self.products = {
+                int(p["id"]): Product(**self._filter_dc(Product, p))
+                for p in data.get("products", [])
+                if isinstance(p, dict) and p.get("id") is not None
+            }
             self.orders = {}
-            for o in data.get("orders", []):
-                items = [OrderItem(**it) for it in o.pop("items", [])]
+            for raw_o in data.get("orders", []):
+                if not isinstance(raw_o, dict) or raw_o.get("id") is None:
+                    continue
+                o = dict(raw_o)
+                raw_items = o.pop("items", []) or []
+                items = [
+                    OrderItem(**self._filter_dc(OrderItem, it))
+                    for it in raw_items
+                    if isinstance(it, dict)
+                ]
                 if not o.get("payment_code"):
                     o["payment_code"] = f"DH{int(o['id']):06d}"
                 if not o.get("payment_status"):
                     o["payment_status"] = "paid" if o.get("status") == "delivered" else "unpaid"
-                self.orders[o["id"]] = Order(**o, items=items)
+                self.orders[int(o["id"])] = Order(**self._filter_dc(Order, o), items=items)
 
-            self.reviews = {r["id"]: Review(**r) for r in data.get("reviews", [])}
-            self.coupons = {c["code"]: Coupon(**c) for c in data.get("coupons", [])}
-            self.support_tickets = {t["id"]: SupportTicket(**t) for t in data.get("support_tickets", [])}
-            self.preorders = {po["id"]: PreOrder(**po) for po in data.get("preorders", [])}
-            self.appointments = {apt["id"]: StoreAppointment(**apt) for apt in data.get("appointments", [])}
+            self.reviews = {
+                int(r["id"]): Review(**self._filter_dc(Review, r))
+                for r in data.get("reviews", [])
+                if isinstance(r, dict) and r.get("id") is not None
+            }
+            self.coupons = {
+                str(c["code"]): Coupon(**self._filter_dc(Coupon, c))
+                for c in data.get("coupons", [])
+                if isinstance(c, dict) and c.get("code")
+            }
+            self.support_tickets = {
+                int(t["id"]): SupportTicket(**self._filter_dc(SupportTicket, t))
+                for t in data.get("support_tickets", [])
+                if isinstance(t, dict) and t.get("id") is not None
+            }
+            self.preorders = {
+                int(po["id"]): PreOrder(**self._filter_dc(PreOrder, po))
+                for po in data.get("preorders", [])
+                if isinstance(po, dict) and po.get("id") is not None
+            }
+            self.appointments = {
+                int(apt["id"]): StoreAppointment(**self._filter_dc(StoreAppointment, apt))
+                for apt in data.get("appointments", [])
+                if isinstance(apt, dict) and apt.get("id") is not None
+            }
             self.sepay_transactions = {
-                int(tx["id"]): SepayTransaction(**tx)
+                int(tx["id"]): SepayTransaction(**self._filter_dc(SepayTransaction, tx))
                 for tx in data.get("sepay_transactions", [])
+                if isinstance(tx, dict) and tx.get("id") is not None
             }
             self.payment_audit_logs = [
-                PaymentAuditLog(**log)
+                PaymentAuditLog(**self._filter_dc(PaymentAuditLog, log))
                 for log in data.get("payment_audit_logs", [])
+                if isinstance(log, dict) and log.get("id") is not None
             ]
             self.subscribers = data.get("subscribers", [])
             self.notifications = data.get("notifications", [])
-            self.chat_sessions = {s["id"]: s for s in data.get("chat_sessions", []) if isinstance(s, dict) and "id" in s}
-            self.user_memories = {int(uid): mem for uid, mem in data.get("user_memories", {}).items() if str(uid).isdigit()}
+            self.chat_sessions = {
+                s["id"]: s for s in data.get("chat_sessions", [])
+                if isinstance(s, dict) and "id" in s
+            }
+            self.user_memories = {
+                int(uid): mem for uid, mem in (data.get("user_memories") or {}).items()
+                if str(uid).isdigit()
+            }
             if isinstance(data.get("spin_config"), dict):
                 self.spin_config = {**self.spin_config, **data["spin_config"]}
             if isinstance(data.get("spin_prizes"), list) and len(data["spin_prizes"]) > 0:
@@ -762,7 +822,7 @@ class InMemoryStore:
                 self.user_vouchers = data["user_vouchers"]
             if isinstance(data.get("promotions"), list):
                 self.promotions = {
-                    int(p["id"]): Promotion(**p)
+                    int(p["id"]): Promotion(**self._filter_dc(Promotion, p))
                     for p in data.get("promotions", [])
                     if isinstance(p, dict) and "id" in p
                 }
@@ -798,6 +858,72 @@ class InMemoryStore:
             self._promotion_id = itertools.count(max_promo + 1)
 
             return True
+        except Exception:
+            return False
+
+    def _load_from_disk(self) -> bool:
+        path = self._storage_file
+        if not path.exists():
+            return False
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            return self._hydrate_from_dict(data)
+        except Exception:
+            return False
+
+    def _load_from_mongodb(self) -> bool:
+        """
+        Khôi phục dữ liệu từ MongoDB (`techshop`) nếu `runtime_store.json` bị thiếu hoặc hỏng
+        (tránh mất dữ liệu khách hàng/đơn hàng khi khởi động lại VPS).
+        """
+        try:
+            from app.services.pg_sync import _get_mongo_client
+            client = _get_mongo_client()
+            if client is None:
+                return False
+            db = client["techshop"]
+
+            def _fetch(col_name: str) -> List[Dict[str, Any]]:
+                docs = []
+                for doc in db[col_name].find({}):
+                    d = dict(doc)
+                    d.pop("_id", None)
+                    docs.append(d)
+                return docs
+
+            users = _fetch("users")
+            if not users:
+                return False
+
+            order_items_by_order: Dict[int, List[Dict[str, Any]]] = {}
+            for it in _fetch("order_items"):
+                oid = it.get("order_id")
+                if oid is not None:
+                    order_items_by_order.setdefault(int(oid), []).append(it)
+
+            orders = _fetch("orders")
+            for o in orders:
+                if not o.get("items") and o.get("id") is not None:
+                    o["items"] = order_items_by_order.get(int(o["id"]), [])
+
+            data: Dict[str, Any] = {
+                "users": users,
+                "products": _fetch("products"),
+                "orders": orders,
+                "reviews": _fetch("reviews"),
+                "coupons": _fetch("coupons"),
+                "support_tickets": _fetch("support_tickets"),
+                "sepay_transactions": _fetch("sepay_transactions"),
+                "payment_audit_logs": _fetch("payment_audit_logs"),
+                "spin_prizes": _fetch("spin_prizes"),
+                "user_vouchers": _fetch("user_vouchers"),
+                "notifications": _fetch("notifications"),
+            }
+            if self._hydrate_from_dict(data):
+                print("[InMemoryStore] Đã khôi phục trạng thái hệ thống từ MongoDB (techshop).")
+                return True
+            return False
         except Exception:
             return False
 

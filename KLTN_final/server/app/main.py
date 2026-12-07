@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
@@ -174,13 +174,14 @@ def _mask_addr(addr: str, is_admin: bool) -> str:
 
 @app.get("/api/database/all")
 @app.get("/api/v1/database/all")
-async def get_all_database(request: Request):
+async def get_all_database(request: Request, _admin=Depends(auth.require_admin)):
     """
     Endpoint Kiểm tra đồng bộ toàn bộ 15 bảng CSDL & 21 Khóa Ngoại (PostgreSQL - MongoDB - Runtime Store):
+    - Bắt buộc quyền Quản trị viên (Admin JWT) để chống lộ dữ liệu đơn hàng, giao dịch SePay và nhật ký hệ thống.
     - Hiển thị đầy đủ các cột Khóa Ngoại (role_id, category_id, parent_id, product_id, order_id, coupon_code, prize_id, sepay_id).
-    - Tự động ẩn thông tin chủ tài khoản ngân hàng (Bảo mật cấp cao nhất) và tự động che dữ liệu nhạy cảm (PII) nếu truy cập không có token Admin.
+    - Tự động ẩn thông tin chủ tài khoản ngân hàng (Bảo mật cấp cao nhất).
     """
-    is_admin = _is_admin_request(request)
+    is_admin = True
     known_coupons = {c.code.upper() for c in store.coupons.values()}
     code_to_prize = {str(p.get("code") or "").upper(): str(p.get("id")) for p in getattr(store, "spin_prizes", []) if p.get("id")}
     sku_to_pid = {str(p.sku or "").strip(): p.id for p in store.products.values() if p.sku}
