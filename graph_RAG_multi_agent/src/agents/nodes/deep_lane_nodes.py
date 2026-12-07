@@ -2456,17 +2456,10 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
     for key, cand in proposals.items():
         scores[key] = _calculate_holistic_score(cand, wp, budget_ceiling)
 
-    # Sắp xếp chọn Winner và Runner-up
-    # Nếu khách yêu cầu không giới hạn ngân sách (unlimited / 'bất kể giá') -> ưu tiên cấu hình hiệu năng đầu bảng (performance)
-    # thay vì chọn phương án tiết kiệm giá rẻ (value) để dư 60-70% ngân sách!
-    budget_mode = ((state.get("metadata") or {}).get("budget_spec") or {}).get("mode", "")
-    if budget_mode == "unlimited" and "performance" in proposals:
-        winner_key = "performance"
-        runner_key = next((k for k in proposals.keys() if k != "performance"), "performance")
-    else:
-        sorted_candidates = sorted(scores.items(), key=lambda x: x[1], reverse=True)
-        winner_key = sorted_candidates[0][0]
-        runner_key = sorted_candidates[1][0] if len(sorted_candidates) > 1 else winner_key
+    # Sắp xếp chọn Winner và Runner-up thuần theo điểm Holistic Score thống nhất
+    sorted_candidates = sorted(scores.items(), key=lambda x: x[1], reverse=True)
+    winner_key = sorted_candidates[0][0]
+    runner_key = sorted_candidates[1][0] if len(sorted_candidates) > 1 else winner_key
 
     winner = proposals[winner_key]
     runner = proposals[runner_key]

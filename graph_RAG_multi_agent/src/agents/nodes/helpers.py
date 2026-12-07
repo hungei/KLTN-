@@ -1630,19 +1630,19 @@ def calculate_holistic_score(
     # 3. S_Value (0 - 10) - Triệt tiêu bẫy tiết kiệm giả tạo & tối ưu hóa ngân sách
     surplus = max(0, budget_ceiling - total_price) if budget_ceiling > 0 else 0
     utilization_rate = (total_price / float(budget_ceiling)) if budget_ceiling > 0 else 1.0
+    surplus_ratio = (surplus / float(budget_ceiling)) if budget_ceiling > 0 else 0.0
 
     if budget_ceiling > 0 and total_price > budget_ceiling:
         s_value = 1.0  # Vượt trần ngân sách
     elif s_workload < 8.0:
-        # Chưa đạt chuẩn tải: phạt nặng nếu thừa tiền mà cấu hình yếu
-        s_value = max(2.0, s_workload * 0.6)
+        # Chưa đạt chuẩn tải: phạt tỷ lệ thuận với phần ngân sách bị bỏ trống
+        s_value = max(1.0, s_workload * 0.6 * min(1.0, utilization_rate + 0.15))
     else:
         # Đạt chuẩn tải (s_workload >= 8.0):
-        # Đánh giá tối ưu: Nếu ngân sách >= 18 triệu mà để dư > 15% (dư > 2.7 triệu - 4 triệu)
-        # thì BỊ PHẠT vì không tận dụng hết ngân sách khách cấp để nâng cấp phần cứng!
-        if budget_ceiling >= 18_000_000 and (surplus / float(budget_ceiling)) > 0.15:
-            surplus_ratio = surplus / float(budget_ceiling)
-            s_value = max(4.0, 8.5 - (surplus_ratio - 0.15) * 8.0)
+        # Nếu ngân sách >= 18 triệu mà để dư > 15%, giảm điểm tuyến tính theo tỷ lệ bỏ phí ngân sách
+        # (không kẹp sàn ảo 4.0 để cấu hình bỏ trống 50-65% ngân sách không thể thắng cấu hình cân xứng).
+        if budget_ceiling >= 18_000_000 and surplus_ratio > 0.15:
+            s_value = max(1.0, 9.0 - (surplus_ratio - 0.15) * 14.0)
         else:
             # Tận dụng tốt ngân sách (từ 88% - 100%): điểm cao tối đa
             if 0.88 <= utilization_rate <= 1.0:
