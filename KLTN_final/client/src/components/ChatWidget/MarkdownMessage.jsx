@@ -676,7 +676,9 @@ export function ProductTableRow({ product, index, mobile = false }) {
   }
 
   const displayName = product.name
-  const displayPrice = product.price > 0 ? product.price : (realProduct?.price ?? 0)
+  const itemQty = Number(product.quantity) > 1 ? Number(product.quantity) : 1
+  const displayPrice = product.price > 0 ? product.price : (realProduct?.price ? realProduct.price * itemQty : 0)
+  const unitPrice = itemQty > 1 && displayPrice > 0 ? Math.round(displayPrice / itemQty) : displayPrice
   const typeLabel = inferProductType(displayName, realProduct?.component_type || realProduct?.category || product.type)
   const detailPath = realProduct?.id
     ? `/products/${encodeURIComponent(String(realProduct.id))}`
@@ -698,11 +700,23 @@ export function ProductTableRow({ product, index, mobile = false }) {
           >
             {displayName}
           </Link>
+          {itemQty > 1 && (
+            <span className="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold shrink-0">
+              ×{itemQty}
+            </span>
+          )}
         </div>
         <div className="flex items-center justify-between gap-2 pl-4">
-          <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-            {displayPrice > 0 ? formatPrice(displayPrice) : 'Liên hệ'}
-          </span>
+          <div className="flex flex-col">
+            <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+              {displayPrice > 0 ? formatPrice(displayPrice) : 'Liên hệ'}
+            </span>
+            {itemQty > 1 && unitPrice > 0 && (
+              <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                ({itemQty} × {formatPrice(unitPrice)})
+              </span>
+            )}
+          </div>
           <button
             onClick={handleAddToCart}
             disabled={adding}
@@ -726,17 +740,29 @@ export function ProductTableRow({ product, index, mobile = false }) {
         <span className="font-semibold text-slate-800 dark:text-slate-100">{typeLabel}</span>
       </td>
       <td className="px-2.5 py-2">
-        <Link
-          to={detailPath}
-          onClick={closeChatPopup}
-          className="font-medium text-blue-600 dark:text-cyan-400 hover:underline decoration-blue-400/70 underline-offset-2 transition-colors"
-          title="Nhấn để xem chi tiết sản phẩm"
-        >
-          {displayName}
-        </Link>
+        <div className="inline-flex items-center gap-1.5 flex-wrap">
+          <Link
+            to={detailPath}
+            onClick={closeChatPopup}
+            className="font-medium text-blue-600 dark:text-cyan-400 hover:underline decoration-blue-400/70 underline-offset-2 transition-colors"
+            title="Nhấn để xem chi tiết sản phẩm"
+          >
+            {displayName}
+          </Link>
+          {itemQty > 1 && (
+            <span className="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold whitespace-nowrap">
+              SL: {itemQty}
+            </span>
+          )}
+        </div>
       </td>
       <td className="px-2.5 py-2 text-right font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-        {displayPrice > 0 ? formatPrice(displayPrice) : 'Liên hệ'}
+        <div>{displayPrice > 0 ? formatPrice(displayPrice) : 'Liên hệ'}</div>
+        {itemQty > 1 && unitPrice > 0 && (
+          <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+            {itemQty} × {formatPrice(unitPrice)}
+          </div>
+        )}
       </td>
       <td className="px-2.5 py-2 text-center whitespace-nowrap">
         <button

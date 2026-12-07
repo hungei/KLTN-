@@ -593,73 +593,112 @@ node_out_of_scope_handler = node_out_of_scope_guardrail
 
 def node_clarification_handler(state: PCBuildState) -> Dict[str, Any]:
     """
-    Node Clarification Guardrail:
-    Khi khách muốn build PC nhưng CHƯA nêu ngân sách (dù hỏi chung chung hay đã chỉ định sẵn 1 linh kiện):
-    - KHÔNG tự ý phỏng đoán hay áp cứng 25 triệu.
-    - Nếu khách đã nêu linh kiện cụ thể (VD: GPU 4070 Ti, CPU i5-13400F...), tra giá thật trong Neo4j
-      và gợi ý khoảng ngân sách cân đối hợp lý trước khi hỏi khách chốt mức đầu tư & nhu cầu chính.
+    Node Clarification Thông Minh (Context-Aware):
+    - Phân tích đúng những gì khách ĐÃ cung cấp (nhu cầu, linh kiện cố định...) và CHỈ hỏi những thông tin
+      còn thiếu (`missing_info` từ Semantic Router), tuyệt đối không lặp lại mẫu 3 câu cứng nhắc.
+    - Nếu khách có nêu linh kiện cụ thể, tra giá thật từ Neo4j và gợi ý khoảng ngân sách cân đối.
+    - Dùng `get_fast_llm()` viết phản hồi tự nhiên, thông minh như chuyên viên tư vấn thật; chỉ fallback
+      sang câu hỏi động gọn nhẹ khi LLM không khả dụng.
     """
+    meta = state.get("metadata") or {}
+    orig_query = meta.get("original_query") or state.get("user_query", "")
     query = state.get("user_query", "")
+    missing_info = list(meta.get("missing_info") or [])
+    if "budget" not in missing_info:
+        missing_info.insert(0, "budget")
 
+    # Tra cứu linh kiện cụ thể (nếu khách có nhắc) trực tiếp từ Neo4j
     resolved_items: Dict[str, Dict[str, Any]] = {}
     try:
         from src.agents.nodes.deep_lane_nodes import resolve_fixed_components_from_neo4j
-        resolved_items = resolve_fixed_components_from_neo4j(query) or {}
+        resolved_items = resolve_fixed_components_from_neo4j(query or orig_query) or {}
     except Exception:
         resolved_items = {}
 
-    if resolved_items:
-        # Tạo dòng thông tin linh kiện thật từ Neo4j và khoảng ngân sách tham chiếu hợp lý
-        item_lines = []
-        suggested_min = 0
-        suggested_max = 0
-        for cat, info in resolved_items.items():
-            cname = info.get("name", "")
-            cprice = int(info.get("price_vnd") or 0)
-            if cprice > 0:
-                item_lines.append(f"- **{cat}:** {cname} (giá hiện tại: **{cprice:,} VND**)")
-                if cat == "GPU":
-                    low_est = max(cprice + 12_000_000, int(cprice * 1.7)) if cprice >= 15_000_000 else max(14_000_000, int(cprice * 2.0))
-                    high_est = max(cprice + 20_000_000, int(cprice * 2.2)) if cprice >= 15_000_000 else max(18_000_000, int(cprice * 2.6))
-                    suggested_min = max(suggested_min, int(round(low_est / 1_000_000)))
-                    suggested_max = max(suggested_max, int(round(high_est / 1_000_000)))
-                elif cat == "CPU":
-                    low_est = max(15_000_000, int(cprice * 3.5))
-                    high_est = max(22_000_000, int(cprice * 5.0))
-                    suggested_min = max(suggested_min, int(round(low_est / 1_000_000)))
-                    suggested_max = max(suggested_max, int(round(high_est / 1_000_000)))
-                else:
-                    low_est = max(15_000_000, cprice + 12_000_000)
-                    high_est = max(25_000_000, cprice + 22_000_000)
-                    suggested_min = max(suggested_min, int(round(low_est / 1_000_000)))
-                    suggested_max = max(suggested_max, int(round(high_est / 1_000_000)))
+    item_lines = []
+    suggested_min = 0
+    suggested_max = 0
+    for cat, info in resolved_items.items():
+        cname = info.get("name", "")
+        cprice = int(info.get("price_vnd") or 0)
+        if cprice > 0:
+            item_lines.append(f"- {cat}: {cname} (giá hiện tại tại AI Build: {cprice:,} VND)")
+            if cat == "GPU":
+                low_est = max(cprice + 12_000_000, int(cprice * 1.7)) if cprice >= 15_000_000 else max(14_000_000, int(cprice * 2.0))
+                high_est = max(cprice + 20_000_000, int(cprice * 2.2)) if cprice >= 15_000_000 else max(18_000_000, int(cprice * 2.6))
+            elif cat == "CPU":
+                low_est = max(15_000_000, int(cprice * 3.5))
+                high_est = max(22_000_000, int(cprice * 5.0))
             else:
-                item_lines.append(f"- **{cat}:** {cname}")
+                low_est = max(15_000_000, cprice + 12_000_000)
+                high_est = max(25_000_000, cprice + 22_000_000)
+            suggested_min = max(suggested_min, int(round(low_est / 1_000_000)))
+            suggested_max = max(suggested_max, int(round(high_est / 1_000_000)))
+        else:
+            item_lines.append(f"- {cat}: {cname}")
 
-        items_block = "\n".join(item_lines)
-        budget_hint = (
-            f"Để ghép dàn máy cân đối, không nghẽn cổ chai quanh linh kiện này, mức ngân sách hợp lý thường rơi vào khoảng **{suggested_min} – {suggested_max} triệu VND**."
-            if (suggested_min > 0 and suggested_max > 0)
-            else "Bạn cho mình biết mức ngân sách dự kiến để mình ghép các linh kiện còn lại cân xứng nhất nhé."
-        )
+    items_context = "\n".join(item_lines) if item_lines else "(Khách chưa chỉ định mã linh kiện cụ thể)"
+    budget_range_ctx = (
+        f"Khoảng ngân sách cân đối gợi ý quanh linh kiện này: {suggested_min} – {suggested_max} triệu VND."
+        if (suggested_min > 0 and suggested_max > 0)
+        else ""
+    )
 
-        clarification_text = (
-            "Chào bạn! Mình đã tìm thấy linh kiện bạn muốn làm trọng tâm tại AI Build:\n\n"
-            f"{items_block}\n\n"
-            f"{budget_hint}\n\n"
-            "Để mình lên cấu hình chính xác (không tự ý cắt giảm hay thay đổi linh kiện bạn đã chọn), bạn cho mình thêm 2 thông tin ngắn nhé:\n"
-            "1. **Mức ngân sách tối đa** bạn dự kiến đầu tư cho trọn bộ thùng máy?\n"
-            "2. **Mục đích sử dụng chính** (chơi game độ phân giải 1080p/2K/4K, làm đồ họa/render 3D, chạy AI hay làm việc đa nhiệm) và bạn đã có sẵn màn hình chưa?\n\n"
-            "Bạn chỉ cần nhắn ngắn gọn (ví dụ: *\"tầm 45 triệu chơi game 2K, chỉ lấy thùng máy\"*), mình sẽ lên ngay bảng cấu hình 8 linh kiện chuẩn tương thích 100% nhé!"
+    missing_labels = {
+        "budget": "Mức ngân sách dự kiến (VD: tầm 25 triệu, trên 40 triệu, hoặc không giới hạn)",
+        "purpose": "Mục đích sử dụng chính / phần mềm hoặc tựa game chủ đạo",
+        "monitor": "Đã có sẵn màn hình chưa hay cần tính riêng cho thùng máy (PC)",
+    }
+    missing_desc = [missing_labels[m] for m in missing_info if m in missing_labels]
+
+    clarification_text = ""
+    try:
+        from src.agents.definition import get_fast_llm
+        llm = get_fast_llm()
+        if llm:
+            messages = [
+                {
+                    "role": "system",
+                    "content": (
+                        "Bạn là chuyên viên tư vấn PC chuyên nghiệp, thông minh của AI Build.\n"
+                        "NHIỆM VỤ: Khách hàng muốn build PC nhưng còn thiếu một vài thông tin để chốt cấu hình chuẩn.\n"
+                        "NGUYÊN TẮC BẮT BUỘC:\n"
+                        "1. Bắt đầu bằng cách ghi nhận ĐÚNG những gì khách ĐÃ chia sẻ (ví dụ: nếu khách đã nói làm kiến trúc & mô hình 3D -> thể hiện sự am hiểu bằng 1 câu ngắn nêu trọng tâm phần cứng phù hợp như CPU đa nhân, RAM >= 32GB, GPU NVIDIA VRAM cao; nếu khách đã chỉ định linh kiện -> nêu chính xác tên & giá từ Neo4j và khoảng ngân sách cân đối gợi ý).\n"
+                        "2. CHỈ hỏi những mục nằm trong danh sách THÔNG TIN CÒN THIẾU. TUYỆT ĐỐI KHÔNG hỏi lại thông tin khách đã nói rồi (ví dụ khách đã nói mục đích sử dụng thì CẤM hỏi lại 'bạn dùng để chơi game hay văn phòng?').\n"
+                        "3. Ngắn gọn, tự nhiên, lịch sự, không dùng emoji/icon, không dài dòng."
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": (
+                        f"Câu hỏi gốc của khách: \"{orig_query}\"\n"
+                        f"Linh kiện tìm thấy trong kho Neo4j:\n{items_context}\n"
+                        f"{budget_range_ctx}\n"
+                        f"Danh sách THÔNG TIN CÒN THIẾU (chỉ hỏi các mục này):\n"
+                        + "\n".join(f"- {d}" for d in missing_desc)
+                        + "\n\nHãy viết câu phản hồi hỏi làm rõ thông minh, sát đúng ngữ cảnh trên."
+                    ),
+                },
+            ]
+            resp = llm.call(messages)
+            if resp and resp.strip():
+                clarification_text = resp.strip()
+    except Exception as e:
+        print(f"[node_clarification_handler] LLM notice: {e}")
+
+    if not clarification_text:
+        # Fallback động chỉ liệt kê đúng các mục còn thiếu (không bao giờ in thừa mục khách đã nói)
+        intro = (
+            "Chào bạn! Mình đã tìm thấy linh kiện bạn quan tâm tại AI Build:\n\n"
+            + "\n".join(f"- **{cat}:** {info['name']}" + (f" ({int(info['price_vnd']):,} VND)" if info.get("price_vnd") else "") for cat, info in resolved_items.items())
+            + (f"\n\nĐể dàn máy cân đối quanh linh kiện này, ngân sách hợp lý thường khoảng **{suggested_min} – {suggested_max} triệu VND**." if suggested_min > 0 else "")
+            if resolved_items
+            else "Chào bạn! Rất vui được hỗ trợ bạn lên cấu hình PC tại AI Build."
         )
-    else:
+        qs = "\n".join(f"{idx + 1}. **{d}**" for idx, d in enumerate(missing_desc))
         clarification_text = (
-            "Chào bạn! Rất vui được hỗ trợ bạn lên cấu hình PC tại AI Build.\n\n"
-            "Để mình tư vấn dàn máy đúng nhu cầu thực tế và tránh lãng phí chi phí, bạn chia sẻ thêm giúp mình **3 thông tin cơ bản** nhé:\n\n"
-            "1. **Mức ngân sách dự kiến:** Bạn dự định đầu tư khoảng bao nhiêu (ví dụ: tầm 15 triệu, 20–25 triệu, hay trên 30 triệu)?\n"
-            "2. **Mục đích sử dụng chính:** Bạn dùng máy để chơi game (LOL, CS2, Valorant, game AAA 2K/4K...), làm đồ họa dựng hình (Photoshop, Premiere, Blender, AutoCAD...), chạy AI hay làm việc văn phòng?\n"
-            "3. **Màn hình & phụ kiện:** Bạn đã có sẵn màn hình chưa, hay ngân sách trên cần tính riêng cho thùng máy (PC)?\n\n"
-            "Chỉ cần bạn nhắn ngắn gọn thông tin trên, mình sẽ gửi ngay cấu hình chi tiết tối ưu nhất cho bạn!"
+            f"{intro}\n\nĐể mình lên cấu hình chuẩn xác nhất, bạn chia sẻ thêm giúp mình:\n{qs}\n\n"
+            "Nhắn ngắn gọn là mình gửi ngay bảng 8 linh kiện tương thích 100% nhé!"
         )
 
     return {

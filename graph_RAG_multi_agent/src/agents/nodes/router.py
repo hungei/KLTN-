@@ -202,6 +202,7 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         current_meta["router_mode"] = "semantic_llm_v2"
         current_meta["router_confidence"] = sem_res.get("confidence", 0.9)
         current_meta["budget_spec"] = budget_spec
+        current_meta["missing_info"] = sem_res.get("missing_info") or (["budget"] if sem_intent == "clarification_needed" else [])
         current_meta["extracted_entities"] = extracted
 
         out_state: Dict[str, Any] = {

@@ -77,6 +77,7 @@ QUY TẮC VIẾT LẠI CÂU HỎI (rewritten_query) & CỜ NGỮ CẢNH:
 - Thay thế đại từ ("con này", "card đó", "con tốt hơn ở trên") bằng DUY NHẤT tên linh kiện thắng cuộc / đang bàn.
 - Chuẩn hóa tiếng lóng ("củ" -> "triệu", "chip đội xanh" -> "CPU Intel", "đội đỏ" -> "AMD", "mần" -> "build").
 - `is_modifying_previous_build`: true NẾU khách đang yêu cầu sửa, đổi linh kiện, nâng/hạ giá, chốt phương án hoặc xin phương án khác dựa trên cấu hình PC vừa tư vấn ở lượt trước; ngược lại false.
+- `missing_info`: Mảng các thông tin THỰC SỰ CÒN THIẾU khi intent = "clarification_needed" (chỉ chọn trong ["budget", "purpose", "monitor"]). Ví dụ: nếu khách đã nói rõ "làm kiến trúc và mô hình 3D" nhưng chưa báo giá -> chỉ ghi ["budget", "monitor"], TUYỆT ĐỐI KHÔNG ghi "purpose"! Nếu khách chỉ nói "build pc giúp tôi" -> ghi ["budget", "purpose", "monitor"].
 
 ĐỊNH DẠNG JSON BẮT BUỘC:
 {
@@ -84,6 +85,7 @@ QUY TẮC VIẾT LẠI CÂU HỎI (rewritten_query) & CỜ NGỮ CẢNH:
   "intent": "...",
   "confidence": 0.95,
   "is_modifying_previous_build": false,
+  "missing_info": [],
   "budget": {
     "mode": "none",
     "min_vnd": null,
@@ -216,11 +218,20 @@ def _sanitize_router_result(
     except (ValueError, TypeError):
         confidence = 0.85
 
+    raw_missing = parsed.get("missing_info")
+    valid_missing = {"budget", "purpose", "monitor"}
+    missing_info = [
+        str(m).strip().lower()
+        for m in (raw_missing if isinstance(raw_missing, list) else [])
+        if str(m).strip().lower() in valid_missing
+    ]
+
     return {
         "intent": intent,
         "rewritten_query": rewritten,
         "confidence": confidence,
         "is_modifying_previous_build": bool(parsed.get("is_modifying_previous_build", False)),
+        "missing_info": missing_info,
         "budget": {
             "mode": b_mode,
             "min_vnd": min_vnd,
