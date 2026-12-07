@@ -227,22 +227,28 @@ export function extractProductsFromMarkdown(text) {
       }
     }
 
-    // 2. Quét bảng ráp PC chuẩn (Hỗ trợ 4 cột hoặc 5 cột, có hoặc không có in đậm, có hoặc không có emoji)
-    const pcBuildRowRegex = /\|\s*\d+\s*\|\s*(?:[^\w\s]*\s*)?(?:\*{1,2})?([A-Za-z0-9\s/]+?)(?:\*{1,2})?\s*\|\s*([^|]+?)\s*\|\s*([\d.,]+)\s*(?:VND|VNĐ|đ|₫)/gi
-    let pcMatch
-    const VALID_PC_CATS = new Set(['cpu', 'mainboard', 'main', 'ram', 'gpu', 'vga', 'storage', 'ssd', 'hdd', 'psu', 'nguồn', 'case', 'cooler', 'tản'])
-    while ((pcMatch = pcBuildRowRegex.exec(safeText)) !== null) {
-      const cat = pcMatch[1].trim()
-      if (!VALID_PC_CATS.has(cat.toLowerCase())) continue
-      const rawName = pcMatch[2].replace(/\*\*/g, '').trim()
+    // 2. Quét bảng sản phẩm chuẩn dạng | STT | Loại | Tên sản phẩm | Đơn giá | (áp dụng cho cả Build PC 8 món, Laptop, Desktop PC, Màn hình, Phụ kiện...)
+    const structuredTableRowRegex = /\|\s*\d+\s*\|\s*(?:\*{1,2})?([^|\n]+?)(?:\*{1,2})?\s*\|\s*([^|\n]+?)\s*\|\s*([\d.,]+)\s*(?:VND|VNĐ|đ|₫)/gi
+    let tblMatch
+    const VALID_TABLE_CATS = new Set([
+      'cpu', 'mainboard', 'main', 'ram', 'gpu', 'vga', 'vga / gpu', 'storage', 'ssd', 'hdd', 'ổ cứng',
+      'psu', 'nguồn', 'case', 'cooler', 'tản', 'tản nhiệt',
+      'laptop', 'desktop', 'desktop pc', 'pc', 'màn hình', 'monitor',
+      'chuột', 'mouse', 'bàn phím', 'keyboard', 'tai nghe', 'âm thanh',
+      'phần mềm', 'linh kiện', 'phụ kiện'
+    ])
+    while ((tblMatch = structuredTableRowRegex.exec(safeText)) !== null) {
+      const cat = tblMatch[1].replace(/^[^\p{L}\p{N}]+/u, '').trim()
+      if (!VALID_TABLE_CATS.has(cat.toLowerCase())) continue
+      const rawName = tblMatch[2].replace(/\*\*/g, '').trim()
       const cleanName = rawName.replace(/^(?:2\s*[xX*]\s*|\(2\s*[xX*]\s*\))/, '').trim()
-      const priceNum = parseInt(pcMatch[3].replace(/[.,]/g, ''), 10) || 0
+      const priceNum = parseInt(tblMatch[3].replace(/[.,]/g, ''), 10) || 0
       addProd(cleanName, rawName, '', priceNum, cat)
     }
 
-    // Nếu đã trích xuất được bảng cấu hình PC chuẩn (>= 4 linh kiện), dừng ngay để tránh
-    // các regex bảng 4 cột / bullet phụ lục bên dưới quét trùng làm thừa linh kiện (VD: 12 món thay vì 8 món)
-    if (products.length >= 4) {
+    // Nếu đã trích xuất được bảng sản phẩm chuẩn | STT | Loại | Tên sản phẩm | Đơn giá | -> dừng ngay
+    // để tránh các regex bảng 3-4 cột cũ đọc nhầm cột Loại thành Tên sản phẩm hoặc quét trùng lặp!
+    if (products.length > 0) {
       return products
     }
 
