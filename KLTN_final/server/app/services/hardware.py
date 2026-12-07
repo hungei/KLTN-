@@ -28,6 +28,16 @@ def serialize_product(product: Product) -> dict[str, Any]:
 
     brand = product.technical_attributes.get("brand") or ""
 
+    # Tính trung bình sao & tổng số lượt đánh giá THẬT từ store.reviews để thẻ sản phẩm khớp 100% với trang chi tiết
+    pid_str = str(product.id)
+    rev_ratings = [
+        float(getattr(r, "rating", 0) or 0)
+        for r in store.reviews.values()
+        if str(getattr(r, "product_id", "")) == pid_str and float(getattr(r, "rating", 0) or 0) > 0
+    ]
+    review_count = len(rev_ratings)
+    avg_rating = round(sum(rev_ratings) / review_count, 1) if review_count > 0 else 0.0
+
     return {
         "id": product.id,
         "name": product.name,
@@ -36,6 +46,9 @@ def serialize_product(product: Product) -> dict[str, Any]:
         "category": product.category,
         "brand": brand,
         "stock": product.stock,
+        "rating": avg_rating,
+        "avgRating": avg_rating,
+        "reviewCount": review_count,
         "description": product.description,
         "productType": product.product_type,
         "componentType": product.component_type,
@@ -43,7 +56,7 @@ def serialize_product(product: Product) -> dict[str, Any]:
         "estimatedWattage": product.estimated_wattage,
         "imageUrls": product.image_urls or ["/images/laptop/1_laptop_gaming_acer_nitro_v_15_anv15_41_r2up_1.jpg"],
         "sourceUrl": "",
-        "source": "LaptopAI",
+        "source": "AI Build",
     }
 
 

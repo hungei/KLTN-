@@ -150,29 +150,25 @@ async def get_featured_products(limit: int = 4):
         has_img = 1.0 if (getattr(p, "image_urls", None) or getattr(p, "image", None)) else 0.0
         stock = int(getattr(p, "stock", 0) or 0)
 
-        score = (
-            4.0 * math.log1p(sold)
-            + 1.5 * avg_r * math.log1p(rcnt)
-            + 0.15 * min(disc_pct, 50.0)
-            + 1.2 * has_3d
-            + 0.8 * has_img
-            + (0.5 if stock >= 5 else 0.0)
-        )
+        # Xếp hạng đơn giản, minh bạch theo đánh giá thực tế của khách hàng (điểm sao trung bình & số lượt đánh giá thật),
+        # kết hợp lượt bán thực tế làm tiêu chí phụ khi bằng điểm.
+        score = round(avg_r * 10.0 + min(rcnt, 50) * 1.5 + min(sold, 50) * 0.5, 3)
 
         ser = serialize_product(p)
         ser["soldCount"] = sold
         ser["reviewCount"] = rcnt
-        ser["avgRating"] = round(avg_r, 2)
-        ser["featuredScore"] = round(score, 3)
+        ser["rating"] = round(avg_r, 1) if rcnt > 0 else 0.0
+        ser["avgRating"] = round(avg_r, 1) if rcnt > 0 else 0.0
+        ser["featuredScore"] = score
         ser["discountPercent"] = round(disc_pct, 1)
-        scored_items.append((score, sold, avg_r, stock, ser))
+        scored_items.append((rcnt > 0, avg_r, rcnt, sold, stock, ser))
 
-    scored_items.sort(key=lambda x: (x[0], x[1], x[2], x[3]), reverse=True)
+    scored_items.sort(key=lambda x: (x[0], x[1], x[2], x[3], x[4]), reverse=True)
 
-    laptops = [x[4] for x in scored_items if str(x[4].get("category", "")).lower() == "laptop"][:limit]
+    laptops = [x[5] for x in scored_items if str(x[5].get("category", "")).lower() == "laptop"][:limit]
 
     # Phần cứng nổi bật: ưu tiên đa dạng loại linh kiện (CPU, GPU, Mainboard, RAM...)
-    hw_pool = [x[4] for x in scored_items if str(x[4].get("category", "")).lower() in ("linhkien", "pc")]
+    hw_pool = [x[5] for x in scored_items if str(x[5].get("category", "")).lower() in ("linhkien", "pc")]
     components = []
     seen_types = set()
     for item in hw_pool:
@@ -191,7 +187,7 @@ async def get_featured_products(limit: int = 4):
                     break
 
     # Ưu đãi trong tuần: ưu tiên giảm giá sâu nhất (còn hàng)
-    deals_pool = [x[4] for x in scored_items if (x[4].get("discountPercent") or 0) > 0]
+    deals_pool = [x[5] for x in scored_items if (x[5].get("discountPercent") or 0) > 0]
     deals_pool.sort(key=lambda d: (d.get("discountPercent", 0), d.get("featuredScore", 0)), reverse=True)
     weekly_deals = deals_pool[:2]
 
@@ -201,7 +197,7 @@ async def get_featured_products(limit: int = 4):
     # Lấy cân đối từ các nhóm: laptop, monitor/pc, linhkien (đa dạng), phụ kiện
     def _pick_group(pred, max_n):
         picked = 0
-        for _, _, _, _, ser in scored_items:
+        for _, _, _, _, _, ser in scored_items:
             if ser.get("id") in seen_bs_ids:
                 continue
             if pred(ser):
@@ -215,14 +211,14 @@ async def get_featured_products(limit: int = 4):
     _pick_group(lambda s: str(s.get("category", "")).lower() in ("monitor", "pc") or str(s.get("componentType") or "").lower() == "monitor", 5)
     _pick_group(lambda s: str(s.get("category", "")).lower() == "linhkien" and str(s.get("componentType") or "").lower() not in ("mouse", "keyboard", "audio", "accessory"), 6)
     _pick_group(lambda s: str(s.get("category", "")).lower() in ("accessory", "phukien", "mouse", "keyboard", "audio") or str(s.get("componentType") or "").lower() in ("mouse", "keyboard", "audio", "accessory"), 5)
-    bestsellers_all.sort(key=lambda d: (d.get("featuredScore", 0), d.get("soldCount", 0)), reverse=True)
+    bestsellers_all.sort(key=lambda d: (d.get("reviewCount", 0) > 0, d.get("rating", 0), d.get("reviewCount", 0), d.get("soldCount", 0)), reverse=True)
 
     return {
         "laptops": laptops,
         "components": components,
         "weeklyDeals": weekly_deals,
         "bestsellers": bestsellers_all,
-        "algorithm": "WeightedPopularityScore(sales=4.0*ln(1+sold), rating=1.5*avg*ln(1+reviews), discount=0.15*pct, 3d=1.2)",
+        "algorithm": "CustomerRatingFirst(avg_rating, review_count, sold_count)",
     }
 
 

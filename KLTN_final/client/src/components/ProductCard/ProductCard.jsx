@@ -59,16 +59,14 @@ export default function ProductCard({ p }) {
   const isFav = has(p.id)
   const isCompared = Boolean(compareItems?.find(i => i.id === p.id))
 
-  // Realistic deterministic rating & review count from product ID (Reference Image 2 & 6)
+  // Đồng bộ 100% số sao & số lượt đánh giá THẬT từ Backend (khớp hoàn toàn với trang Chi tiết sản phẩm)
   const { ratingValue, reviewCount, originalPrice, discountPct } = useMemo(() => {
-    const seed = Number(String(p.id).replace(/\D/g, '') || 17)
-    const rVal = (4.6 + ((seed % 4) * 0.1)).toFixed(1)
-    const rCount = 12 + ((seed * 7) % 85)
+    const rCount = Number(p.reviewCount ?? p.review_count ?? 0) || 0
+    const rValNum = Number(p.rating ?? p.avgRating ?? 0) || 0
+    const rVal = rCount > 0 ? rValNum.toFixed(1) : '0.0'
     const priceNum = Number(p.price || 0)
     const orig = p.original_price && Number(p.original_price) > priceNum
       ? Number(p.original_price)
-      : priceNum > 0
-      ? Math.round((priceNum * (1 + (0.08 + ((seed % 3) * 0.04)))) / 10000) * 10000
       : 0
     const disc = p.discount > 0
       ? p.discount
@@ -76,7 +74,7 @@ export default function ProductCard({ p }) {
       ? Math.round(((orig - priceNum) / orig) * 100)
       : 0
     return { ratingValue: rVal, reviewCount: rCount, originalPrice: orig, discountPct: disc }
-  }, [p.id, p.price, p.original_price, p.discount])
+  }, [p.id, p.rating, p.avgRating, p.reviewCount, p.review_count, p.price, p.original_price, p.discount])
 
   const handleAddToCart = (e) => {
     e.preventDefault()
@@ -209,14 +207,23 @@ export default function ProductCard({ p }) {
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
             {badgeLabel}
           </span>
-          <div className="flex items-center gap-1" title={`${ratingValue}/5 (${reviewCount} đánh giá)`}>
-            <div className="flex items-center text-amber-400">
-              {[...Array(5)].map((_, idx) => (
-                <Star key={idx} className="h-3 w-3 fill-amber-400 text-amber-400" />
-              ))}
+          <div
+            className="flex items-center gap-1"
+            title={reviewCount > 0 ? `${ratingValue}/5 (${reviewCount} đánh giá)` : 'Chưa có đánh giá'}
+          >
+            <div className="flex items-center">
+              {[...Array(5)].map((_, idx) => {
+                const filled = reviewCount > 0 && idx < Math.round(Number(ratingValue))
+                return (
+                  <Star
+                    key={idx}
+                    className={`h-3 w-3 ${filled ? 'fill-amber-400 text-amber-400' : 'text-slate-300 dark:text-slate-600'}`}
+                  />
+                )
+              })}
             </div>
             <span className="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400">
-              ({reviewCount})
+              {reviewCount > 0 ? `${ratingValue} (${reviewCount})` : '(0)'}
             </span>
           </div>
         </div>

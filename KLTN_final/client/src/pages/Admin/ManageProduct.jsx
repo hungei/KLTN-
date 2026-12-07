@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Package, Search, Plus, Pencil, Trash2, AlertTriangle,
@@ -316,14 +317,14 @@ function ProductModal({ product, onClose, onSaved }) {
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-4">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 20 }}
         transition={{ duration: 0.22, ease: EASE_PREMIUM }}
-        className="w-full max-w-2xl max-h-[90dvh] card flex flex-col overflow-hidden shadow-2xl"
+        className="w-full max-w-2xl max-h-[88dvh] card flex flex-col overflow-hidden shadow-2xl"
       >
         {/* Fixed Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-surface-200 dark:border-slate-800 shrink-0">
@@ -533,7 +534,8 @@ function ProductModal({ product, onClose, onSaved }) {
           </div>
         </form>
       </motion.div>
-    </div>
+    </div>,
+    document.body
   )
 }
 
