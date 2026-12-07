@@ -22,6 +22,8 @@ def normalize_vietnamese_slang(text: str) -> str:
         return text
     out = text
     out = re.sub(r"\b(\d+(?:[.,]\d+)?)\s*(?:củ\s*khoai|củ)\b", r"\1 triệu VNĐ", out, flags=re.IGNORECASE)
+    out = re.sub(r"\b(?:chip|cpu)\s+đội\s+xanh\b", "CPU Intel", out, flags=re.IGNORECASE)
+    out = re.sub(r"\b(?:chip|cpu)\s+đội\s+đỏ\b", "CPU AMD", out, flags=re.IGNORECASE)
     out = re.sub(r"\bđội\s+xanh\b", "NVIDIA", out, flags=re.IGNORECASE)
     out = re.sub(r"\bđội\s+đỏ\b", "AMD", out, flags=re.IGNORECASE)
     out = re.sub(r"(?<!main)\bmain\b(?!board)", "Mainboard", out, flags=re.IGNORECASE)
@@ -449,6 +451,12 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
 
     if rule_intent in ("basic_compatibility", "troubleshoot", "upgrade_consultation", "clarification_needed"):
         if rule_intent == "clarification_needed":
+            # Nếu phiên đã có cấu hình & ngân sách từ lượt trước (VD: "cũng với điều kiện như vậy cho bộ cấu hình khác"),
+            # KHÔNG hỏi lại 3 câu làm rõ mà kế thừa ngân sách cũ để build phương án khác!
+            saved_b = agent_memory.get_last_budget(session_id)
+            if saved_b and saved_b > 0 and build_ctx_early:
+                print(f"\n🎯 [ROUTER TRIAGE] Kế thừa ngân sách {saved_b:,} từ phiên trước -> [DEEP_CONSULTATION]")
+                return {"intent": "deep_consultation", "user_query": query, "budget_vnd": saved_b}
             agent_memory.set_pending_clarification(session_id, query)
         else:
             agent_memory.flush_on_intent_shift(session_id, rule_intent)

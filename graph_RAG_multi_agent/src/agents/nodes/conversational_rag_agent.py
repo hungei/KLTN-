@@ -450,7 +450,7 @@ def node_add_to_cart_handler(state: PCBuildState) -> Dict[str, Any]:
     reply = (
         f"Dạ mình đã thêm **{total_qty} sản phẩm** ({names_preview}) vào giỏ hàng giúp bạn rồi nhé! "
         f"Bạn có thể nhấn [Xem giỏ hàng](/cart) hoặc [Thanh toán ngay](/checkout) bất cứ lúc nào ạ.\n"
-        f"[[CART_ACTION:{action_payload}]]"
+        f"<<<CART_ACTION:{action_payload}>>>"
     )
     return {
         "final_output": reply,

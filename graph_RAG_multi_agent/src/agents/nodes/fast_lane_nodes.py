@@ -1835,8 +1835,11 @@ def node_crewai_deep_consultation_handler(state: PCBuildState) -> Dict[str, Any]
     session_id = state.get("session_id", "default_user")
 
     # 0.1 Kiểm tra làm rõ thông tin nếu câu hỏi quá ngắn hoặc thiếu dữ kiện cốt lõi (Clarification First)
+    # Nếu phiên đã có ngân sách kế thừa từ lượt build trước -> KHÔNG hỏi lại 3 câu làm rõ!
     from src.services.workload_analyzer import is_vague_pc_request, format_clarification_advisory
-    if is_vague_pc_request(query, budget_vnd=budget):
+    from src.agents.memory import agent_memory as _mem_check
+    has_prior_build_ctx = bool((_mem_check.get_build_context(session_id) or {}).get("components")) or bool(budget and budget > 0)
+    if not has_prior_build_ctx and is_vague_pc_request(query, budget_vnd=budget):
         clarification_output = format_clarification_advisory()
         try:
             from src.agents.memory import agent_memory

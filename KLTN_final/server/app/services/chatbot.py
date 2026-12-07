@@ -221,47 +221,62 @@ class ChatEngine:
         active_session = session_id or (f"user_{user_id}" if user_id else "techshop_client")
 
         if settings.ai_advisor_url:
-            try:
-                async with httpx.AsyncClient(timeout=180.0) as client:
-                    resp = await client.post(
-                        f"{settings.ai_advisor_url.rstrip('/')}/api/v1/chat",
-                        json={
-                            "user_question": question,
-                            "framework": "hybrid",
-                            "user_id": str(user_id) if user_id else None,
-                            "session_id": active_session,
-                            "image_base64": image
-                        }
-                    )
-                    if resp.status_code == 200:
-                        data = resp.json()
-                        comps = data.get("metadata", {}).get("components", [])
+            import asyncio
+            last_err = None
+            for attempt in range(2):
+                try:
+                    async with httpx.AsyncClient(timeout=180.0) as client:
+                        resp = await client.post(
+                            f"{settings.ai_advisor_url.rstrip('/')}/api/v1/chat",
+                            json={
+                                "user_question": question,
+                                "framework": "hybrid",
+                                "user_id": str(user_id) if user_id else None,
+                                "session_id": active_session,
+                                "image_base64": image
+                            }
+                        )
+                        if resp.status_code == 200:
+                            data = resp.json()
+                            comps = data.get("metadata", {}).get("components", [])
 
-                        # Tự động cập nhật ý chính vào User Memory Profile nếu có user_id
-                        if user_id and str(user_id).isdigit():
-                            try:
-                                uid = int(user_id)
-                                mem = store.get_user_memory(uid)
-                                existing_insights = mem.get("key_insights", [])
-                                new_insight = {
-                                    "query": question,
-                                    "components": comps[:6],
-                                    "intent": data.get("metadata", {}).get("intent", "advisory"),
-                                    "time": datetime.now().isoformat()
-                                }
-                                store.update_user_memory(uid, {
-                                    "key_insights": (existing_insights + [new_insight])[-10:]
-                                })
-                            except Exception:
-                                pass
+                            if user_id and str(user_id).isdigit():
+                                try:
+                                    uid = int(user_id)
+                                    mem = store.get_user_memory(uid)
+                                    existing_insights = mem.get("key_insights", [])
+                                    new_insight = {
+                                        "query": question,
+                                        "components": comps[:6],
+                                        "intent": data.get("metadata", {}).get("intent", "advisory"),
+                                        "time": datetime.now().isoformat()
+                                    }
+                                    store.update_user_memory(uid, {
+                                        "key_insights": (existing_insights + [new_insight])[-10:]
+                                    })
+                                except Exception:
+                                    pass
 
-                        return {
-                            "answer": _sanitize_bot_text(data.get("answer", "")),
-                            "sources": comps,
-                            "metadata": data.get("metadata", {})
-                        }
-            except Exception as e:
-                print(f"[ChatEngine] Warning: AI Advisor service ({settings.ai_advisor_url}) unreachable ({e}). Using internal fallback.")
+                            return {
+                                "answer": _sanitize_bot_text(data.get("answer", "")),
+                                "sources": comps,
+                                "metadata": data.get("metadata", {})
+                            }
+                        last_err = f"HTTP {resp.status_code}"
+                except Exception as e:
+                    last_err = str(e)
+                if attempt == 0:
+                    await asyncio.sleep(2.0)
+
+            print(f"[ChatEngine] Warning: AI Advisor service ({settings.ai_advisor_url}) unreachable after retry ({last_err}).")
+            return {
+                "answer": (
+                    "Dạ hệ thống **AI Build Advisor** vừa đang cập nhật hoặc khởi động lại trong giây lát nên tạm gián đoạn kết nối. "
+                    "Bạn vui lòng gửi lại câu hỏi sau **5–10 giây** để mình tư vấn chính xác cấu hình và dữ liệu mới nhất nhé!"
+                ),
+                "sources": [],
+                "metadata": {"intent": "service_restarting", "execution_route": "ai_advisor_retry_exhausted"},
+            }
 
         # 2. Fallback nội bộ nếu AI Advisor chưa khởi động
         if image:

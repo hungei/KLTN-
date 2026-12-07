@@ -12,11 +12,11 @@ import { useCart } from './CartContext.jsx'
 import { useToast } from './ToastContext.jsx'
 import { searchProductSmart } from '../components/ChatWidget/MarkdownMessage.jsx'
 
-const CART_ACTION_REGEX = /\[\[CART_ACTION:([\s\S]*?)\]\]/
+const CART_ACTION_REGEX = /<<<CART_ACTION:([\s\S]*?)>>>/
 
 function stripCartActionMarker(text) {
   if (!text) return ''
-  return text.replace(/\[\[CART_ACTION:[\s\S]*?(?:\]\]|$)/g, '').trimEnd()
+  return text.replace(/<<<CART_ACTION:[\s\S]*?(?:>>>|$)/g, '').trimEnd()
 }
 
 const ChatContext = createContext(null)
