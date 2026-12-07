@@ -42,16 +42,18 @@ def parse_vietnamese_budget(text: str) -> Optional[int]:
     if not text:
         return None
     q = text.lower().strip()
+    # Loại bỏ ký hiệu độ phân giải màn hình (2k, 4k, 8k) để không bao giờ nhận nhầm "4k" thành 4,000 VND!
+    q_no_res = re.sub(r'\b(?:2k|4k|8k)\b', ' ', q)
 
     # 1. Trường hợp số tiền đầy đủ có dấu chấm/phẩy (e.g. '20.000.000', '20,000,000', '20000000')
-    full_money = re.search(r'\b(\d{1,3}(?:[.,]\d{3}){1,3})\s*(?:vnd|đ|dong|đồng)?\b', q)
+    full_money = re.search(r'\b(\d{1,3}(?:[.,]\d{3}){1,3})\s*(?:vnd|đ|dong|đồng)?\b', q_no_res)
     if full_money:
         clean_num = re.sub(r'[.,]', '', full_money.group(1))
         if clean_num.isdigit() and int(clean_num) >= 10000:
             return int(clean_num)
 
     # 2. Đặc biệt 'chục'
-    chuc_pattern = re.search(r'(\d+)\s*chục\s*(?:củ|triệu|tr)\b', q)
+    chuc_pattern = re.search(r'(\d+)\s*chục\s*(?:củ|triệu|tr)\b', q_no_res)
     if chuc_pattern:
         num = int(chuc_pattern.group(1))
         if num == 20:  # Khẩu ngữ phổ biến nói nhầm giữa 20 củ và 2 chục củ
@@ -61,7 +63,7 @@ def parse_vietnamese_budget(text: str) -> Optional[int]:
         else:
             return num * 10_000_000
 
-    chuc_words = re.search(r'\b(một|hai|ba|bốn|năm|sáu|bảy|tám|chín)?\s*chục\s*(?:củ|triệu|tr)\b', q)
+    chuc_words = re.search(r'\b(một|hai|ba|bốn|năm|sáu|bảy|tám|chín)?\s*chục\s*(?:củ|triệu|tr)\b', q_no_res)
     if chuc_words:
         word_map = {'một': 1, 'hai': 2, 'ba': 3, 'bốn': 4, 'năm': 5, 'sáu': 6, 'bảy': 7, 'tám': 8, 'chín': 9}
         w = chuc_words.group(1)
@@ -69,17 +71,17 @@ def parse_vietnamese_budget(text: str) -> Optional[int]:
         return mult * 10_000_000
 
     # 3. củ rưỡi / triệu rưỡi / X củ rưỡi / cu ruoi / trieu ruoi
-    ruoi_pattern = re.search(r'(\d+)?\s*(?:củ|cu|triệu|trieu|tr)\s*(?:rưỡi|ruoi)\b', q)
+    ruoi_pattern = re.search(r'(\d+)?\s*(?:củ|cu|triệu|trieu|tr)\s*(?:rưỡi|ruoi)\b', q_no_res)
     if ruoi_pattern:
         base = int(ruoi_pattern.group(1)) if ruoi_pattern.group(1) else 1
         return int(base * 1_000_000 + 500_000)
 
     # 4. nửa củ / nửa triệu / nua cu / nua trieu -> 500,000
-    if re.search(r'\b(?:nửa|nua)\s*(?:củ|cu|triệu|trieu|tr)\b', q):
+    if re.search(r'\b(?:nửa|nua)\s*(?:củ|cu|triệu|trieu|tr)\b', q_no_res):
         return 500_000
 
     # 5. Dạng XtrY (15tr5, 15 củ 5, 20tr5, 1trieu5, 1cu5)
-    compound_pattern = re.search(r'(\d+)\s*(?:tr|củ|cu|triệu|trieu)\s*(\d+)\b', q)
+    compound_pattern = re.search(r'(\d+)\s*(?:tr|củ|cu|triệu|trieu)\s*(\d+)\b', q_no_res)
     if compound_pattern:
         p1 = int(compound_pattern.group(1))
         p2_str = compound_pattern.group(2)
@@ -93,16 +95,23 @@ def parse_vietnamese_budget(text: str) -> Optional[int]:
             p2 = int(p2_str)
         return p1 * 1_000_000 + p2
 
-    # 6. Dạng số đơn vị (20 triệu, 20trieu, 20 củ, 20cu, 20tr, 20m, 500k, 800 nghìn, 800 nghin, 4 tram k)
+    # 6. Dạng số đơn vị: ưu tiên đơn vị triệu (triệu/tr/củ/m) trước nghìn/k; với 'k' chỉ nhận >= 50k
     # Lưu ý: (?<![a-zA-Z0-9]) để tránh bẫy hậu tố model linh kiện như b760m, h610m, b650m
-    unit_pattern = re.search(r'(?<![a-zA-Z0-9])(\d+(?:[.,]\d+)?)\s*(triệu|trieu|tr|củ|cu|m|k|nghìn|nghin|ngàn|ngan|tram k|trăm k|trăm nghìn|tram nghin|tram|trăm|vnd|đ)\b', q)
+    million_pattern = re.search(r'(?<![a-zA-Z0-9])(\d+(?:[.,]\d+)?)\s*(triệu|trieu|tr|củ|cu|m)\b', q_no_res)
+    if million_pattern:
+        val = float(million_pattern.group(1).replace(',', '.'))
+        if val >= 1:
+            return int(val * 1_000_000)
+
+    unit_pattern = re.search(r'(?<![a-zA-Z0-9])(\d+(?:[.,]\d+)?)\s*(tram k|trăm k|trăm nghìn|tram nghin|tram|trăm|k|nghìn|nghin|ngàn|ngan|vnd|đ)\b', q_no_res)
     if unit_pattern:
         val = float(unit_pattern.group(1).replace(',', '.'))
         u = unit_pattern.group(2).lower()
         if any(x in u for x in ['tram k', 'trăm k', 'trăm nghìn', 'tram nghin']):
             return int(val * 100_000)
         elif any(x in u for x in ['k', 'nghìn', 'nghin', 'ngàn', 'ngan']):
-            return int(val * 1_000)
+            if val >= 50:
+                return int(val * 1_000)
         elif u in ['tram', 'trăm']:
             return int(val * 100_000)
         elif u in ['vnd', 'đ']:
@@ -110,8 +119,6 @@ def parse_vietnamese_budget(text: str) -> Optional[int]:
                 return int(val)
             elif val <= 200:
                 return int(val * 1_000_000)
-        else:
-            return int(val * 1_000_000)
 
     # 7. Khoảng giá (15 - 20 triệu, tầm 15 đến 20 củ, 1-2tr, 28–30 triệu) -> lấy cận trên
     range_pattern = re.search(r'(?<![a-zA-Z0-9])(\d+(?:[.,]\d+)?)\s*(?:[-–—~]|đến|tới|den|toi)\s*(\d+(?:[.,]\d+)?)\s*(triệu|trieu|tr|củ|cu|m|k)\b', q)

@@ -315,14 +315,13 @@ def parse_user_requirements(user_query: str, explicit_budget: Optional[int] = No
     Không tự suy diễn các yêu cầu không có căn cứ.
     """
     q = user_query.lower()
-    # Ưu tiên 1: Trích xuất ngân sách trực tiếp từ câu hỏi người dùng
-    extracted_b = _extract_budget(user_query)
-    if extracted_b and extracted_b > 0:
-        budget = extracted_b
-    elif explicit_budget and explicit_budget > 0:
+    # Ưu tiên 1: Tôn trọng explicit_budget đã phân giải từ Semantic Router / Caller trước;
+    # chỉ parse từ chuỗi câu hỏi khi chưa có explicit_budget.
+    if explicit_budget and explicit_budget > 0:
         budget = explicit_budget
     else:
-        budget = None
+        extracted_b = _extract_budget(user_query)
+        budget = extracted_b if (extracted_b and extracted_b > 0) else None
     has_explicit_budget = budget is not None
 
     # Phát hiện các ứng dụng/tựa game được chỉ định cụ thể
