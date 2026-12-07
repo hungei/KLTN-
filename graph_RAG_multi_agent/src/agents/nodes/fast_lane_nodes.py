@@ -660,12 +660,14 @@ def node_clarification_handler(state: PCBuildState) -> Dict[str, Any]:
                 {
                     "role": "system",
                     "content": (
-                        "Bạn là chuyên viên tư vấn PC chuyên nghiệp, thông minh của AI Build.\n"
-                        "NHIỆM VỤ: Khách hàng muốn build PC nhưng còn thiếu một vài thông tin để chốt cấu hình chuẩn.\n"
+                        "Bạn là chuyên viên tư vấn công nghệ chuyên nghiệp, thông minh của AI Build.\n"
+                        "NHIỆM VỤ: Khách hàng đang cần tư vấn chọn mua sản phẩm (Build PC, Laptop, PC lắp sẵn, Màn hình, Gaming Gear hoặc linh kiện) nhưng còn thiếu thông tin để lọc đúng mẫu tối ưu nhất.\n"
                         "NGUYÊN TẮC BẮT BUỘC:\n"
-                        "1. Bắt đầu bằng cách ghi nhận ĐÚNG những gì khách ĐÃ chia sẻ (ví dụ: nếu khách đã nói làm kiến trúc & mô hình 3D -> thể hiện sự am hiểu bằng 1 câu ngắn nêu trọng tâm phần cứng phù hợp như CPU đa nhân, RAM >= 32GB, GPU NVIDIA VRAM cao; nếu khách đã chỉ định linh kiện -> nêu chính xác tên & giá từ Neo4j và khoảng ngân sách cân đối gợi ý).\n"
-                        "2. CHỈ hỏi những mục nằm trong danh sách THÔNG TIN CÒN THIẾU. TUYỆT ĐỐI KHÔNG hỏi lại thông tin khách đã nói rồi (ví dụ khách đã nói mục đích sử dụng thì CẤM hỏi lại 'bạn dùng để chơi game hay văn phòng?').\n"
-                        "3. Ngắn gọn, tự nhiên, lịch sự, không dùng emoji/icon, không dài dòng."
+                        "1. Ghi nhận ĐÚNG sản phẩm và nhu cầu khách ĐÃ chia sẻ bằng 1 câu thể hiện chuyên môn thực tế "
+                        "(VD: sinh viên mua laptop học lập trình -> ưu tiên RAM >= 16GB, CPU đa nhân tốt, bàn phím gõ thoải mái, mỏng nhẹ dễ mang đi học; "
+                        "làm kiến trúc 3D -> ưu tiên CPU đa nhân, RAM >= 32GB, GPU VRAM cao; nếu có linh kiện trong Neo4j -> nêu tên, giá thật và khoảng ngân sách cân đối).\n"
+                        "2. CHỈ hỏi những mục nằm trong danh sách THÔNG TIN CÒN THIẾU. TUYỆT ĐỐI KHÔNG hỏi lại mục đích nếu khách đã nêu rõ; KHÔNG hỏi về màn hình nếu khách đang hỏi mua Laptop/Chuột/Bàn phím/Tai nghe.\n"
+                        "3. Ngắn gọn (2–4 câu), tự nhiên, lịch sự, không dùng emoji/icon, không dùng mẫu cứng."
                     ),
                 },
                 {
@@ -2231,26 +2233,25 @@ def node_laptop_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
         sort_by="price_asc" if is_cheapest_laptop else "price_desc"
     )
 
-    # 5. Nếu có LLM, tổng hợp lời khuyên chuyên gia ngắn gọn
-    from src.agents.definition import get_default_llm
-    llm = get_default_llm()
+    # 5. Nếu có LLM, tổng hợp lời khuyên chuyên gia ngắn gọn (dùng get_fast_llm nhanh & không icon)
+    from src.agents.definition import get_fast_llm
+    llm = get_fast_llm()
     expert_advice = ""
     if llm and laptops:
         try:
             laptop_summaries = []
             for idx, lp in enumerate(laptops, 1):
                 laptop_summaries.append(
-                    f"{idx}. {lp.get('name')} | Giá: {lp.get('price_vnd', 0):,} VNĐ | SKU: {lp.get('sku')} | "
-                    f"CPU: {lp.get('cpu')} | GPU: {lp.get('gpu')} | RAM: {lp.get('ram')} | Trọng lượng: {lp.get('weight')} | "
-                    f"Điểm: {lp.get('expert_score')}/10 | Ưu điểm: {lp.get('professional_pros')} | Lưu ý: {lp.get('technical_cons')}"
+                    f"{idx}. {lp.get('name')} | Giá: {lp.get('price_vnd', 0):,} VND | "
+                    f"CPU: {lp.get('cpu')} | GPU: {lp.get('gpu')} | RAM: {lp.get('ram')} | SSD: {lp.get('storage')} | Màn hình: {lp.get('display')} | Trọng lượng: {lp.get('weight')}"
                 )
             prompt = (
                 f"Khách hàng cần tư vấn: '{query}'\n"
-                f"Ngân sách: {budget:,} VNĐ\n\n"
-                f"Danh sách laptop shop đang CÒN HÀNG phù hợp nhất trong kho:\n"
+                f"Ngân sách: {budget:,} VND\n\n"
+                f"Các mẫu Laptop sẵn hàng tại AI Build:\n"
                 + "\n".join(laptop_summaries) + "\n\n"
-                f"Đóng vai trò Chuyên gia tư vấn Laptop cao cấp, hãy viết một đoạn nhận xét/lời khuyên ngắn (khoảng 3-4 câu) "
-                f"phân tích sự khác biệt nổi bật và khuyên khách nên chốt máy nào nhất theo đúng nhu cầu của họ. Trả lời trực tiếp, thân thiện, trung thực."
+                f"Viết 3 gạch đầu dòng nhận xét ngắn gọn, sắc sảo (không dùng icon/emoji, không tự vẽ lại bảng): "
+                f"so sánh điểm mạnh từng máy theo đúng nhu cầu khách, gợi ý chốt mẫu tối ưu nhất và kết bằng 1 câu hỏi mở tự nhiên."
             )
             resp = llm.call([{"role": "user", "content": prompt}])
             if resp:
@@ -2314,26 +2315,25 @@ def node_desktop_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
         limit=3
     )
 
-    # 5. Nếu có LLM, tổng hợp lời khuyên chuyên gia ngắn gọn
-    from src.agents.definition import get_default_llm
-    llm = get_default_llm()
+    # 5. Nếu có LLM, tổng hợp lời khuyên chuyên gia ngắn gọn (dùng get_fast_llm nhanh & không icon)
+    from src.agents.definition import get_fast_llm
+    llm = get_fast_llm()
     expert_advice = ""
     if llm and desktops:
         try:
             desktop_summaries = []
             for idx, dt in enumerate(desktops, 1):
                 desktop_summaries.append(
-                    f"{idx}. {dt.get('name')} | Giá: {dt.get('price_vnd', 0):,} VNĐ | SKU: {dt.get('sku')} | "
-                    f"CPU: {dt.get('cpu')} | GPU: {dt.get('gpu')} | RAM: {dt.get('ram')} | Lưu trữ: {dt.get('storage')} | "
-                    f"HĐH: {dt.get('os')} | Điểm: {dt.get('expert_score')}/10 | Ưu điểm: {dt.get('professional_pros')} | Lưu ý: {dt.get('technical_cons')}"
+                    f"{idx}. {dt.get('name')} | Giá: {dt.get('price_vnd', 0):,} VND | "
+                    f"CPU: {dt.get('cpu')} | GPU: {dt.get('gpu')} | RAM: {dt.get('ram')} | SSD: {dt.get('storage')}"
                 )
             prompt = (
                 f"Khách hàng cần tư vấn: '{query}'\n"
-                f"Ngân sách: {budget:,} VNĐ\n\n"
-                f"Danh sách máy tính để bàn (PC lắp sẵn/đồng bộ) shop đang CÒN HÀNG phù hợp nhất trong kho:\n"
+                f"Ngân sách: {budget:,} VND\n\n"
+                f"Các bộ PC lắp sẵn/đồng bộ sẵn hàng tại AI Build:\n"
                 + "\n".join(desktop_summaries) + "\n\n"
-                f"Đóng vai trò Chuyên gia tư vấn PC nguyên bộ của cửa hàng TechShop/LaptopAI, hãy viết một đoạn nhận xét/lời khuyên ngắn (khoảng 3-4 câu) "
-                f"phân tích sự khác biệt nổi bật và khuyên khách nên chọn bộ PC nào nhất theo đúng nhu cầu của họ. Trả lời trực tiếp, thân thiện, trung thực."
+                f"Viết 3 gạch đầu dòng nhận xét ngắn gọn, sắc sảo (không dùng icon/emoji, không tự vẽ lại bảng): "
+                f"so sánh điểm mạnh từng bộ theo đúng nhu cầu khách, gợi ý chốt bộ phù hợp nhất và kết bằng 1 câu hỏi mở tự nhiên."
             )
             resp = llm.call([{"role": "user", "content": prompt}])
             if resp:
@@ -3286,50 +3286,52 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
             query = state.get("user_query", "")
             return {
                 "final_output": (
-                    f"### 🔍 TƯ VẤN LAPTOP CHÍNH HÃNG\n\n"
-                    f"Rất tiếc, hệ thống chưa tìm thấy mẫu Laptop nào đang còn hàng khớp hoàn toàn với yêu cầu: **'{query}'**.\n\n"
-                    f"💡 **Gợi ý:** Bạn có thể mở rộng khoảng ngân sách hoặc cho biết thương hiệu ưa thích (Asus, Acer, Dell, HP, Lenovo, MSI, LG) để mình hỗ trợ lọc sản phẩm phù hợp nhất nhé!"
+                    f"Hiện tại AI Build chưa tìm thấy mẫu Laptop nào còn hàng khớp hoàn toàn với yêu cầu **\"{query}\"**.\n\n"
+                    f"Bạn có thể cho mình biết thêm khoảng ngân sách linh hoạt hơn hoặc thương hiệu ưa thích (Asus, Acer, Dell, HP, Lenovo, MSI, MacBook...) để mình lọc các mẫu gần nhất nhé!"
                 )
             }
 
-        budget_str = f" với ngân sách khoảng **{budget:,} VNĐ**" if budget > 0 else ""
-        blocks = [
-            f"Dạ chào bạn, dựa trên nhu cầu của bạn{budget_str}, đây là các mẫu **Laptop chính hãng sẵn hàng tại kho** được hệ thống đề xuất tối ưu nhất:\n"
+        budget_str = f" trong tầm **{budget:,} VND**" if budget > 0 else ""
+        table_lines = [
+            "| STT | Loại | Tên sản phẩm | Đơn giá |",
+            "| :---: | :--- | :--- | ---: |",
         ]
-
+        spec_lines = []
         for idx, lp in enumerate(laptops, 1):
-            score_str = f"- ⭐ **Điểm chuyên gia:** `{lp.get('expert_score')}/10`\n" if lp.get('expert_score') else ""
-            card = (
-                f"### 💻 Lựa chọn #{idx}: {lp.get('name')}\n"
-                f"- 🏷️ **Mã SKU:** `{lp.get('sku')}` | 📦 **Tình trạng:** `{lp.get('stock_status', 'Còn hàng')}`\n"
-                f"- 💰 **Giá niêm yết:** **{lp.get('price_vnd', 0):,} VNĐ**\n"
-                f"{score_str}"
-                f"- ⚙️ **Cấu hình:**\n"
-                f"  + **CPU:** {lp.get('cpu')}\n"
-                f"  + **Card đồ họa:** {lp.get('gpu')}\n"
-                f"  + **RAM:** {lp.get('ram')}\n"
-                f"  + **Ổ cứng:** {lp.get('storage')}\n"
-                f"  + **Màn hình:** {lp.get('display')}\n"
-                f"  + **Trọng lượng:** {lp.get('weight')}\n"
-                f"- ✅ **Điểm nổi bật (Ưu điểm):** {lp.get('professional_pros', 'Vận hành ổn định, thiết kế hiện đại')}\n"
-                f"- ⚠️ **Lưu ý kỹ thuật:** {lp.get('technical_cons', 'Kiểm tra dung lượng lưu trữ theo nhu cầu')}"
+            p_vnd = int(lp.get("price_vnd") or 0)
+            p_str = f"{p_vnd:,} VND" if p_vnd > 0 else "Liên hệ"
+            table_lines.append(f"| {idx} | Laptop | {lp.get('name')} | {p_str} |")
+            specs_brief = " | ".join(
+                s for s in [
+                    f"CPU: {lp.get('cpu')}" if lp.get("cpu") else "",
+                    f"GPU: {lp.get('gpu')}" if lp.get("gpu") else "",
+                    f"RAM: {lp.get('ram')}" if lp.get("ram") else "",
+                    f"SSD: {lp.get('storage')}" if lp.get("storage") else "",
+                    f"Màn: {lp.get('display')}" if lp.get("display") else "",
+                    f"Nặng: {lp.get('weight')}" if lp.get("weight") else "",
+                ] if s
             )
-            blocks.append(card)
+            spec_lines.append(f"- **{lp.get('name')}:** {specs_brief}")
 
+        parts = [
+            f"Dưới đây là các mẫu **Laptop chính hãng sẵn hàng** tại AI Build phù hợp nhất với nhu cầu của bạn{budget_str}:",
+            "\n".join(table_lines),
+            "**Thông số nhanh:**\n" + "\n".join(spec_lines),
+        ]
         if advice:
-            blocks.append(f"#### 💡 Nhận xét từ Chuyên viên Tư vấn:\n{advice}")
+            parts.append(f"**Nhận xét chi tiết:**\n{advice}")
+        else:
+            parts.append("Bạn muốn mình so sánh sâu hơn mẫu nào hoặc thêm vào giỏ hàng giúp bạn không?")
 
-        blocks.append(
-            "> 📌 **Chính sách hỗ trợ:** Toàn bộ máy được hưởng chính sách bảo hành chính hãng, bao test 1 đổi 1 trong 30 ngày và hỗ trợ trả góp 0% tại shop. Bạn cần so sánh sâu hơn hoặc xem thêm mẫu nào khác không ạ?"
-        )
-        output = "\n\n---\n\n".join(blocks)
+        output = "\n\n".join(parts)
 
         try:
             from src.agents.memory import agent_memory
             session_id = state.get("session_id", "default_user")
             l_names = [lp["name"] for lp in laptops if lp.get("name")]
             if l_names:
-                agent_memory.update_build_context(session_id, {"recent_components": l_names})
+                agent_memory.set_recent_components(session_id, l_names)
+                agent_memory.update_build_context(session_id, {"last_cart_items": l_names})
         except Exception:
             pass
 
@@ -3345,50 +3347,50 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
             query = state.get("user_query", "")
             return {
                 "final_output": (
-                    f"### 🖥️ TƯ VẤN MÁY TÍNH ĐỂ BÀN (PC LẮP SẴN / ĐỒNG BỘ)\n\n"
-                    f"Rất tiếc, hệ thống chưa tìm thấy bộ máy tính để bàn nào đang còn hàng khớp hoàn toàn với yêu cầu: **'{query}'**.\n\n"
-                    f"💡 **Gợi ý:** Bạn có thể mở rộng khoảng ngân sách hoặc cho biết nhu cầu cụ thể (văn phòng hay gaming) để mình lọc các cấu hình PC đồng bộ phù hợp nhất, hoặc shop có thể hỗ trợ tư vấn **tự ráp cấu hình linh kiện tối ưu** riêng cho bạn nhé!"
+                    f"Hiện tại AI Build chưa tìm thấy bộ PC lắp sẵn/đồng bộ nào khớp hoàn toàn với yêu cầu **\"{query}\"**.\n\n"
+                    f"Bạn có thể mở rộng khoảng ngân sách hoặc chuyển sang **build PC tùy chỉnh theo linh kiện** để mình tối ưu sát nhu cầu nhất nhé!"
                 )
             }
 
-        budget_str = f" với ngân sách khoảng **{budget:,} VNĐ**" if budget > 0 else ""
-        blocks = [
-            f"Dạ chào bạn, dựa trên nhu cầu của bạn{budget_str}, đây là các bộ **Máy tính để bàn (PC lắp sẵn / đồng bộ chính hãng)** đang sẵn hàng tại kho được đề xuất tối ưu nhất:\n"
+        budget_str = f" trong tầm **{budget:,} VND**" if budget > 0 else ""
+        table_lines = [
+            "| STT | Loại | Tên sản phẩm | Đơn giá |",
+            "| :---: | :--- | :--- | ---: |",
         ]
-
+        spec_lines = []
         for idx, dt in enumerate(desktops, 1):
-            score_str = f"- ⭐ **Điểm chuyên gia:** `{dt.get('expert_score')}/10`\n" if dt.get('expert_score') else ""
-            card = (
-                f"### 🖥️ Lựa chọn #{idx}: {dt.get('name')}\n"
-                f"- 🏷️ **Mã SKU:** `{dt.get('sku')}` | 📦 **Tình trạng:** `{dt.get('stock_status', 'Còn hàng')}` (Kho: {dt.get('stock', 10)} bộ)\n"
-                f"- 💰 **Giá niêm yết:** **{dt.get('price_vnd', 0):,} VNĐ**\n"
-                f"{score_str}"
-                f"- ⚙️ **Thông số kỹ thuật:**\n"
-                f"  + **CPU:** {dt.get('cpu')}\n"
-                f"  + **Card đồ họa (VGA):** {dt.get('gpu')}\n"
-                f"  + **RAM:** {dt.get('ram')}\n"
-                f"  + **Ổ cứng:** {dt.get('storage')}\n"
-                f"  + **Hệ điều hành:** {dt.get('os', 'Windows 11')}\n"
-                f"  + **Bảo hành:** {dt.get('warranty', 'Bảo hành chính hãng')}\n"
-                f"- ✅ **Ưu điểm nổi bật:** {dt.get('professional_pros', 'Đồng bộ chính hãng, hoạt động bền bỉ, nhận máy cắm điện dùng ngay.')}\n"
-                f"- ⚠️ **Lưu ý nâng cấp:** {dt.get('technical_cons', 'Kiểm tra khả năng nâng cấp RAM/VGA về sau tùy nhu cầu.')}"
+            p_vnd = int(dt.get("price_vnd") or 0)
+            p_str = f"{p_vnd:,} VND" if p_vnd > 0 else "Liên hệ"
+            table_lines.append(f"| {idx} | Desktop PC | {dt.get('name')} | {p_str} |")
+            specs_brief = " | ".join(
+                s for s in [
+                    f"CPU: {dt.get('cpu')}" if dt.get("cpu") else "",
+                    f"GPU: {dt.get('gpu')}" if dt.get("gpu") else "",
+                    f"RAM: {dt.get('ram')}" if dt.get("ram") else "",
+                    f"SSD: {dt.get('storage')}" if dt.get("storage") else "",
+                ] if s
             )
-            blocks.append(card)
+            spec_lines.append(f"- **{dt.get('name')}:** {specs_brief}")
 
+        parts = [
+            f"Dưới đây là các bộ **PC lắp sẵn / đồng bộ chính hãng** tại AI Build phù hợp nhất với nhu cầu của bạn{budget_str}:",
+            "\n".join(table_lines),
+            "**Thông số nhanh:**\n" + "\n".join(spec_lines),
+        ]
         if advice:
-            blocks.append(f"#### 💡 Nhận xét từ Chuyên viên Tư vấn PC:\n{advice}")
+            parts.append(f"**Nhận xét chi tiết:**\n{advice}")
+        else:
+            parts.append("Bạn muốn mình so sánh sâu hơn bộ nào, chuyển sang tự build linh kiện hay thêm vào giỏ hàng giúp bạn không?")
 
-        blocks.append(
-            "> 📌 **Chính sách hỗ trợ:** Toàn bộ dàn máy để bàn được hưởng chính sách bảo hành chính hãng tận nơi / tại shop, tặng gói vệ sinh tra keo tản nhiệt miễn phí trọn đời và hỗ trợ trả góp 0%. Bạn cần so sánh chi tiết hơn hoặc xem thêm mẫu nào khác không ạ?"
-        )
-        output = "\n\n---\n\n".join(blocks)
+        output = "\n\n".join(parts)
 
         try:
             from src.agents.memory import agent_memory
             session_id = state.get("session_id", "default_user")
             dt_names = [dt["name"] for dt in desktops if dt.get("name")]
             if dt_names:
-                agent_memory.update_build_context(session_id, {"recent_components": dt_names})
+                agent_memory.set_recent_components(session_id, dt_names)
+                agent_memory.update_build_context(session_id, {"last_cart_items": dt_names})
         except Exception:
             pass
 

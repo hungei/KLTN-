@@ -175,21 +175,22 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         if sem_intent == "store_policy":
             sem_intent = "conversational_rag"
 
-        # 5. SINGLE BUDGET GATE: Bảo đảm 100% nhất quán cho mọi nhánh build PC
+        # 5. SINGLE BUDGET GATE: Bảo đảm 100% nhất quán cho mọi luồng tư vấn chọn mua (Build PC, Laptop, PC lắp sẵn)
         resolved_budget = state.get("budget_vnd") or _resolve_budget_from_spec(budget_spec, rewritten_q)
-        if sem_intent == "deep_consultation":
-            if resolved_budget <= 0:
+        is_extreme_lookup = any(k in raw_query.lower() for k in ["rẻ nhất", "đắt nhất", "mới nhất", "cao cấp nhất"])
+        if sem_intent in ("deep_consultation", "laptop_consultation", "desktop_consultation"):
+            if resolved_budget <= 0 and not is_extreme_lookup:
                 saved_b = agent_memory.get_last_budget(session_id) or build_ctx.get("budget_vnd") or 0
-                if is_modifying_prev and saved_b > 0:
+                if sem_intent == "deep_consultation" and is_modifying_prev and saved_b > 0:
                     resolved_budget = int(saved_b)
                     print(f"🎯 [BUDGET GATE] Kế thừa ngân sách {resolved_budget:,} VND cho cấu hình đang chỉnh sửa.")
-                else:
+                elif sem_intent == "deep_consultation" or not extracted.get("components"):
                     sem_intent = "clarification_needed"
-                    print(f"🎯 [BUDGET GATE] Build PC chưa có ngân sách -> [CLARIFICATION_NEEDED]")
+                    print(f"🎯 [BUDGET GATE] Yêu cầu tư vấn chưa có ngân sách -> [CLARIFICATION_NEEDED]")
 
         if sem_intent == "clarification_needed":
             agent_memory.set_pending_clarification(session_id, rewritten_q)
-        elif sem_intent == "deep_consultation":
+        elif sem_intent in ("deep_consultation", "laptop_consultation", "desktop_consultation", "upgrade_consultation", "component_inquiry"):
             agent_memory.clear_pending_clarification(session_id)
             if resolved_budget > 0:
                 agent_memory.set_last_budget(session_id, int(resolved_budget))
@@ -210,7 +211,7 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
             "user_query": rewritten_q,
             "metadata": current_meta,
         }
-        if sem_intent == "deep_consultation" and resolved_budget > 0:
+        if resolved_budget > 0:
             out_state["budget_vnd"] = int(resolved_budget)
 
         print(
