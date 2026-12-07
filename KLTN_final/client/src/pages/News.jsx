@@ -38,13 +38,13 @@ export default function News() {
   const initialCat = searchParams.get('category') || 'all'
   const [activeCategory, setActiveCategory] = useState(initialCat)
   const [searchQuery, setSearchQuery] = useState('')
-  const [articles, setArticles] = useState(GEARVN_NEWS)
-  const [loading, setLoading] = useState(false)
+  const [articles, setArticles] = useState([])
+  const [loading, setLoading] = useState(true)
   const [lastRefreshedAt, setLastRefreshedAt] = useState(() => new Date())
   const [currentPage, setCurrentPage] = useState(1)
   const PAGE_SIZE = 8
 
-  // Tự động tải và làm mới tin tức định kỳ mỗi 5 phút (300.000ms) mà không cần nút bấm đồng bộ thủ công
+  // Tải tin tức đồng bộ 1 nguồn ổn định từ Backend (không khởi tạo seed local lệch số trang 1/5 -> 1/9)
   useEffect(() => {
     let mounted = true
 
@@ -62,30 +62,30 @@ export default function News() {
       return clean
     }
 
-    const autoRefreshNews = async (isInitial = false) => {
+    const loadNews = async (isInitial = false) => {
       if (isInitial) setLoading(true)
       try {
-        const synced = await syncGearvnNews().catch(() => null)
-        if (mounted && synced?.items?.length) {
-          setArticles(deduplicateArticles(synced.items))
-          setLastRefreshedAt(new Date())
-          return
-        }
-        const list = await getNewsList({ category: 'all', limit: 50 })
+        const list = await getNewsList({ category: 'all', limit: 120 })
         if (mounted && Array.isArray(list) && list.length > 0) {
           setArticles(deduplicateArticles(list))
           setLastRefreshedAt(new Date())
+          return
+        }
+        if (mounted && isInitial) {
+          setArticles(deduplicateArticles(GEARVN_NEWS))
         }
       } catch {
-        // Giữ nguyên danh sách tin tức hiện có nếu mạng gián đoạn
+        if (mounted && isInitial) {
+          setArticles(deduplicateArticles(GEARVN_NEWS))
+        }
       } finally {
         if (mounted && isInitial) setLoading(false)
       }
     }
 
-    autoRefreshNews(true)
+    loadNews(true)
     const intervalId = setInterval(() => {
-      autoRefreshNews(false)
+      loadNews(false)
     }, 5 * 60 * 1000)
 
     return () => {

@@ -781,7 +781,7 @@ export default function ManageDatabase() {
       {/* Raw JSON Record Inspector Modal */}
       <AnimatePresence>
         {selectedRow && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedRow(null)}>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedRow(null)}>
             <motion.div
               initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}

@@ -160,9 +160,59 @@ const COMPONENT_TYPE_OPTIONS = [
   { value: 'accessory',   label: 'Gear & Phụ kiện (Chuột/Phím/Tai nghe)' },
 ]
 
+const SPEC_FIELDS_BY_TYPE = {
+  cpu: [
+    { key: 'socket', label: 'Socket', placeholder: 'VD: LGA1700, AM4, AM5' },
+    { key: 'ram_type', label: 'Hỗ trợ RAM', placeholder: 'VD: DDR4, DDR5' },
+    { key: 'cores', label: 'Số nhân (Cores)', placeholder: 'VD: 10', type: 'number' },
+    { key: 'threads', label: 'Số luồng (Threads)', placeholder: 'VD: 16', type: 'number' },
+    { key: 'max_tdp', label: 'TDP tối đa (W)', placeholder: 'VD: 148', type: 'number' },
+  ],
+  motherboard: [
+    { key: 'socket', label: 'Socket CPU', placeholder: 'VD: LGA1700, AM5' },
+    { key: 'chipset', label: 'Chipset', placeholder: 'VD: B760, B650, Z790' },
+    { key: 'ram_type', label: 'Chuẩn RAM', placeholder: 'VD: DDR4 hoặc DDR5' },
+    { key: 'form_factor', label: 'Kích thước (Form Factor)', placeholder: 'VD: Micro-ATX, ATX, Mini-ITX' },
+  ],
+  gpu: [
+    { key: 'gpu_manufacturer', label: 'Hãng Chipset GPU', placeholder: 'VD: NVIDIA, AMD, Intel' },
+    { key: 'vram_gb', label: 'Dung lượng VRAM (GB)', placeholder: 'VD: 8, 12, 16', type: 'number' },
+    { key: 'recommended_psu_w', label: 'Nguồn khuyến nghị (W)', placeholder: 'VD: 550, 650, 750', type: 'number' },
+    { key: 'pcie_ver', label: 'Chuẩn PCIe', placeholder: 'VD: PCIe 4.0, PCIe 5.0' },
+  ],
+  ram: [
+    { key: 'ram_type', label: 'Chuẩn DDR', placeholder: 'VD: DDR4, DDR5' },
+    { key: 'capacity_gb', label: 'Dung lượng (GB)', placeholder: 'VD: 16, 32', type: 'number' },
+    { key: 'bus_mhz', label: 'Tốc độ Bus (MHz)', placeholder: 'VD: 3200, 5600, 6000', type: 'number' },
+    { key: 'form_factor', label: 'Form Factor', placeholder: 'VD: DIMM, SO-DIMM' },
+  ],
+  storage: [
+    { key: 'interface', label: 'Chuẩn giao tiếp', placeholder: 'VD: NVMe PCIe 4.0, SATA III' },
+    { key: 'capacity_gb', label: 'Dung lượng (GB)', placeholder: 'VD: 512, 1000, 2000', type: 'number' },
+    { key: 'form_factor', label: 'Kích thước', placeholder: 'VD: M.2 2280, 2.5 inch, 3.5 inch' },
+  ],
+  psu: [
+    { key: 'wattage_w', label: 'Công suất thực (W)', placeholder: 'VD: 650, 750, 850', type: 'number' },
+    { key: 'efficiency_rating', label: 'Chuẩn hiệu suất', placeholder: 'VD: 80 Plus Bronze, 80 Plus Gold' },
+    { key: 'form_factor', label: 'Form Factor', placeholder: 'VD: ATX, SFX' },
+  ],
+  case: [
+    { key: 'form_factor', label: 'Hỗ trợ Mainboard', placeholder: 'VD: ATX, Micro-ATX, Mini-ITX' },
+    { key: 'max_cpu_cooler_height_mm', label: 'Chiều cao tản khí tối đa (mm)', placeholder: 'VD: 160, 165', type: 'number' },
+    { key: 'max_radiator_mm', label: 'Radiator AIO tối đa (mm)', placeholder: 'VD: 240, 360', type: 'number' },
+  ],
+  cooler: [
+    { key: 'cooler_type', label: 'Loại tản nhiệt', placeholder: 'VD: AIR_COOLING hoặc LIQUID_COOLING' },
+    { key: 'cooling_capacity_w', label: 'Công suất tản (W)', placeholder: 'VD: 180, 250', type: 'number' },
+    { key: 'height_mm', label: 'Chiều cao / Radiator (mm)', placeholder: 'VD: 154 (khí) hoặc 240/360 (AIO)', type: 'number' },
+    { key: 'supported_sockets', label: 'Socket hỗ trợ', placeholder: 'VD: LGA1700, AM4, AM5' },
+  ],
+}
+
 // ─── Add/Edit product modal ───
 function ProductModal({ product, onClose, onSaved }) {
   const isEdit = !!product
+  const existingAttrs = product?.technicalAttributes || product?.technical_attributes || {}
   const [form, setForm] = useState({
     name: product?.name || '',
     sku: product?.sku || '',
@@ -173,14 +223,18 @@ function ProductModal({ product, onClose, onSaved }) {
     productType: product?.productType || product?.product_type || (product?.category === 'linhkien' ? 'component' : product?.category || 'laptop'),
     componentType: product?.componentType || product?.component_type || '',
     estimatedWattage: product?.estimatedWattage ?? product?.estimated_wattage ?? 0,
-    brand: product?.brand || product?.technicalAttributes?.brand || '',
+    brand: product?.brand || existingAttrs?.brand || '',
     imageUrl: product?.imageUrls?.[0] || product?.image_urls?.[0] || '',
   })
+  const [specs, setSpecs] = useState(() => ({ ...existingAttrs }))
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)
   const [uploadingImage, setUploadingImage] = useState(false)
   const fileInputRef = useRef(null)
+
+  const activeSpecFields = SPEC_FIELDS_BY_TYPE[(form.componentType || '').toLowerCase()] || []
+  const setSpec = (key, val) => setSpecs(prev => ({ ...prev, [key]: val }))
 
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0]
@@ -228,6 +282,13 @@ function ProductModal({ product, onClose, onSaved }) {
     setLoading(true)
     setMsg(null)
     try {
+      const cleanSpecs = {}
+      for (const f of activeSpecFields) {
+        const rawV = specs[f.key]
+        if (rawV !== undefined && rawV !== null && String(rawV).trim() !== '') {
+          cleanSpecs[f.key] = f.type === 'number' ? Number(rawV) : String(rawV).trim()
+        }
+      }
       const payload = {
         name: form.name.trim(),
         sku: form.sku.trim(),
@@ -240,6 +301,7 @@ function ProductModal({ product, onClose, onSaved }) {
         estimatedWattage: Number(form.estimatedWattage || 0),
         brand: form.brand.trim() || null,
         imageUrl: form.imageUrl.trim() || null,
+        technicalAttributes: Object.keys(cleanSpecs).length > 0 ? cleanSpecs : null,
       }
       if (isEdit) {
         await updateAdminProduct(product.id, payload)
@@ -255,31 +317,33 @@ function ProductModal({ product, onClose, onSaved }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-4">
       <motion.div
-        initial={{ opacity: 0, y: 30 }}
+        initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 30 }}
-        transition={{ duration: 0.25, ease: EASE_PREMIUM }}
-        className="w-full max-w-lg card p-6 my-4"
+        exit={{ opacity: 0, y: 20 }}
+        transition={{ duration: 0.22, ease: EASE_PREMIUM }}
+        className="w-full max-w-2xl max-h-[90dvh] card flex flex-col overflow-hidden shadow-2xl"
       >
-        <div className="flex items-center justify-between mb-5">
+        {/* Fixed Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-surface-200 dark:border-slate-800 shrink-0">
           <h3 className="text-lg font-bold text-ink">
             {isEdit ? 'Sửa sản phẩm' : 'Thêm sản phẩm mới'}
           </h3>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-ink-faint hover:bg-surface-100 hover:text-ink transition-colors">
+          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-ink-faint hover:bg-surface-100 hover:text-ink transition-colors">
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {msg && (
-          <div className="mb-4 flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            {msg}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          {/* Scrollable Body — tương thích mọi tỷ lệ màn hình 16:10, 16:9, mobile */}
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+            {msg && (
+              <div className="flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                {msg}
+              </div>
+            )}
           {/* Name */}
           <div>
             <label className="label-xs">Tên sản phẩm *</label>
@@ -419,6 +483,34 @@ function ProductModal({ product, onClose, onSaved }) {
             </div>
           </div>
 
+          {/* Dynamic Technical Specs for Neo4j Knowledge Graph Sync */}
+          {activeSpecFields.length > 0 && (
+            <div className="rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/50 dark:bg-indigo-950/20 p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                  Thông số kỹ thuật (Đồng bộ Neo4j Knowledge Graph)
+                </span>
+                <span className="text-[10px] font-semibold text-indigo-500 dark:text-indigo-400">
+                  Tự tạo cạnh tương thích
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {activeSpecFields.map((f) => (
+                  <div key={f.key}>
+                    <label className="label-xs">{f.label}</label>
+                    <input
+                      type={f.type || 'text'}
+                      className="input mt-1 text-xs"
+                      value={specs[f.key] ?? ''}
+                      onChange={(e) => setSpec(f.key, e.target.value)}
+                      placeholder={f.placeholder}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Description */}
           <div>
             <label className="label-xs">Mô tả *</label>
@@ -427,8 +519,10 @@ function ProductModal({ product, onClose, onSaved }) {
               onChange={e => set('description', e.target.value)} placeholder="Mô tả sản phẩm..." />
             {errors.description && <p className="mt-1 text-xs text-red-600">{errors.description}</p>}
           </div>
+          </div>
 
-          <div className="flex gap-3 pt-2">
+          {/* Fixed Footer — luôn nhìn thấy nút Lưu/Hủy trên mọi màn hình */}
+          <div className="flex gap-3 px-5 py-3.5 border-t border-surface-200 dark:border-slate-800 bg-surface-50/70 dark:bg-slate-900/60 shrink-0">
             <button type="button" onClick={onClose} className="btn btn-ghost flex-1 justify-center" disabled={loading}>
               Hủy
             </button>

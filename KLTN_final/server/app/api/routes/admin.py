@@ -38,6 +38,7 @@ class CreateProductRequest(BaseModel):
     imageUrl: Optional[str] = None
     imageUrls: Optional[list[str]] = None
     brand: Optional[str] = None
+    technicalAttributes: Optional[dict] = None
 
 
 class UpdateProductRequest(BaseModel):
@@ -52,6 +53,7 @@ class UpdateProductRequest(BaseModel):
     imageUrl: Optional[str] = None
     imageUrls: Optional[list[str]] = None
     brand: Optional[str] = None
+    technicalAttributes: Optional[dict] = None
 
 
 class UpdateUserRoleRequest(BaseModel):
@@ -261,6 +263,10 @@ async def create_product(payload: CreateProductRequest, background_tasks: Backgr
     if payload.imageUrl and payload.imageUrl.strip() and payload.imageUrl.strip() not in imgs:
         imgs.insert(0, payload.imageUrl.strip())
     tech_attrs = {}
+    if isinstance(payload.technicalAttributes, dict):
+        for k, v in payload.technicalAttributes.items():
+            if v is not None and str(v).strip() != "":
+                tech_attrs[k] = v
     if payload.brand and payload.brand.strip():
         tech_attrs["brand"] = payload.brand.strip()
 
@@ -315,8 +321,14 @@ async def update_product(product_id: int, payload: UpdateProductRequest, backgro
     elif payload.imageUrl is not None:
         imgs = [payload.imageUrl.strip()] if payload.imageUrl.strip() else []
     tech_attrs = None
-    if payload.brand is not None:
-        tech_attrs = {"brand": payload.brand.strip()}
+    if isinstance(payload.technicalAttributes, dict) or payload.brand is not None:
+        tech_attrs = {}
+        if isinstance(payload.technicalAttributes, dict):
+            for k, v in payload.technicalAttributes.items():
+                if v is not None and str(v).strip() != "":
+                    tech_attrs[k] = v
+        if payload.brand is not None and payload.brand.strip():
+            tech_attrs["brand"] = payload.brand.strip()
     product = store.update_product(
         product_id,
         name=payload.name,
