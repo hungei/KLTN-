@@ -5,7 +5,7 @@ import {
   TrendingUp, ArrowUpRight, ArrowDownRight, CheckCircle2,
   XCircle, AlertCircle, DollarSign, BarChart3, ChevronRight,
   Database, AlertTriangle, Layers, Plus, Calendar,
-  MapPin, Tag, Star, Headphones, Sparkles, RefreshCw, Megaphone, Bell, Menu, X
+  MapPin, Tag, Star, Headphones, Sparkles, RefreshCw, Megaphone, Bell, Menu, X, Activity
 } from 'lucide-react'
 import { getAdminOrders, getAdminUsers } from '../../services/admin.service.js'
 import { getProducts } from '../../services/product.service.js'
@@ -18,6 +18,7 @@ const NAV_GROUPS = [
     group: 'TỔNG QUAN',
     items: [
       { to: '/admin', label: 'Dashboard', icon: LayoutDashboard },
+      { to: '/admin/ai-observatory', label: 'AI Observatory', icon: Activity },
     ],
   },
   {
