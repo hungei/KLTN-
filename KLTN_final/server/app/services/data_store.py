@@ -936,8 +936,18 @@ class InMemoryStore:
                 p.image_urls = [pool[int(p.id) % len(pool)]]
                 changed = True
 
-        # Khử trùng lặp ảnh placeholder cục bộ (/images/linhkien/*.jpg, /images/pc/1_pc_gaming.jpg)
-        # và sửa các URL bị sai chéo danh mục (Case dùng ảnh PSU, Bàn phím dùng ảnh tản nhiệt AIO)
+        # 0. Xóa các sản phẩm rác test tạo trong quá trình thử nghiệm (nếu tồn tại)
+        junk_names = {"aaaa", "1", "test prod", "test admin prod", "99999", "hungne"}
+        junk_ids = [
+            pid for pid, prod in self.products.items()
+            if (prod.name or "").strip().lower() in junk_names
+        ]
+        for jid in junk_ids:
+            self.products.pop(jid, None)
+            changed = True
+
+        # Khử trùng lặp ảnh placeholder cục bộ (/images/linhkien/*.jpg, /images/pc/1_pc_gaming.jpg),
+        # sửa các URL bị sai chéo danh mục và các URL bị trùng chéo hãng do fallback modulo cũ
         cross_cat_bad_prefixes = (
             "https://lh3.googleusercontent.com/W2dVMV3LXhhdiIDF9djc_dvemAayc9zKyWHs0KDle",
             "https://lh3.googleusercontent.com/vGUV7SfNBYDSc5JPQ6Gx7NGJ618vVD4pj5mRI4tHD",
@@ -949,6 +959,7 @@ class InMemoryStore:
             "intel", "amd", "ryzen", "radeon", "sapphire", "nvidia", "rtx", "deepcool",
             "thermalright", "cooler master", "nzxt", "lian li", "montech", "xigmatek",
             "mik", "seasonic", "antec", "thermaltake", "royal kludge", "logitech", "razer",
+            "hp", "dell", "lenovo", "acer", "apple", "macbook",
         )
 
         def _norm_ct(prod: Product) -> str:
@@ -957,7 +968,7 @@ class InMemoryStore:
                 return "storage"
             if ct in ("vga", "gpu"):
                 return "gpu"
-            if ct in ("mobo", "mainboard"):
+            if ct in ("mobo", "mainboard", "motherboard"):
                 return "mainboard"
             return ct
 
@@ -967,10 +978,32 @@ class InMemoryStore:
             w = set(re.findall(r"[a-z0-9]{3,}", low))
             return b, w
 
+        def _primary_brand(text: str) -> str:
+            low = (text or "").lower()
+            for br in known_brands:
+                if br in low:
+                    return br
+            return ""
+
+        # Tìm các URL ngoài đang bị dùng chung bởi >= 2 hãng khác nhau (hậu quả của fallback modulo cũ)
+        url_brands: Dict[str, set] = {}
+        for p in self.products.values():
+            u = (p.image_urls or [""])[0] if isinstance(p.image_urls, list) else ""
+            if u.startswith("http"):
+                pb = _primary_brand(p.name or "")
+                if pb:
+                    url_brands.setdefault(u, set()).add(pb)
+        cross_brand_urls = {u for u, bs in url_brands.items() if len(bs) > 1}
+
         pool_by_ct: Dict[str, List[tuple]] = {}
         for p in self.products.values():
             first_u = (p.image_urls or [""])[0] if isinstance(p.image_urls, list) else ""
-            if not first_u or first_u.startswith("/images/") or first_u.startswith(cross_cat_bad_prefixes):
+            if (
+                not first_u
+                or first_u.startswith("/images/")
+                or first_u.startswith(cross_cat_bad_prefixes)
+                or first_u in cross_brand_urls
+            ):
                 continue
             ct = _norm_ct(p)
             cat = (p.category or "").lower()
@@ -987,7 +1020,20 @@ class InMemoryStore:
                 (p.id == 624 and first_u.startswith(cross_cat_bad_prefixes[0]))
                 or (p.id in (814, 815, 829, 826) and first_u.startswith(cross_cat_bad_prefixes[1:]))
             )
-            if not (is_placeholder or is_cross_bad):
+            is_cross_brand = first_u in cross_brand_urls
+
+            if not (is_placeholder or is_cross_bad or is_cross_brand):
+                continue
+
+            # Nếu là PC bị gán nhầm ảnh chéo hãng (VD: Dell dính ảnh Lenovo, HP dính ảnh ASUS) -> dùng ảnh studio Workstation/PC sạch
+            if (p.category or "").lower() == "pc" and is_cross_brand:
+                low_n = (p.name or "").lower()
+                if any(k in low_n for k in ("gaming", "rtx", "infinite", "rog", "legion", "omen")):
+                    pool = studio_pools["apollo"]
+                else:
+                    pool = studio_pools["workstation"]
+                p.image_urls = [pool[int(p.id) % len(pool)]]
+                changed = True
                 continue
 
             if is_cross_bad:
@@ -1005,7 +1051,7 @@ class InMemoryStore:
             best_score = -10**9
             for cand_u, cand_name in candidates:
                 c_b, c_w = _toks(cand_name)
-                score = len(p_b & c_b) * 15 + len(p_w & c_w) * 3
+                score = len(p_b & c_b) * 20 + len(p_w & c_w) * 3
                 if cand_u in assigned_urls:
                     score -= 100
                 if score > best_score:
