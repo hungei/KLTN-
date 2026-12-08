@@ -150,7 +150,7 @@ export default function Footer() {
       <div className="border-t border-slate-700">
         <div className="page-container py-5 flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-slate-400">
-            © {new Date().getFullYear()} LAPTOPAI — Hệ thống bán lẻ Laptop & PC Gaming chính hãng.
+            © {new Date().getFullYear()} AI BUILD — Hệ thống bán lẻ Laptop & PC Gaming chính hãng.
           </p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-300">
             <Link to="/policy/doi-tra" className="hover:text-brand-300 transition-colors font-medium">Đổi trả 30 ngày</Link>

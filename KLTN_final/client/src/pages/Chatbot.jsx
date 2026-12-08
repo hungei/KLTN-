@@ -23,7 +23,7 @@ import {
 const QUICK_PROMPTS = [
   { label: 'Tư vấn PC Gaming 20 triệu', icon: Cpu, query: 'Tư vấn cấu hình PC gaming khoảng 20 triệu chơi mượt GTA V, Valorant, Cyberpunk' },
   { label: 'Laptop sinh viên IT dưới 18 triệu', icon: Laptop, query: 'Gợi ý laptop phù hợp cho sinh viên Công nghệ thông tin tầm giá 15 - 18 triệu' },
-  { label: 'Chính sách bảo hành & 1 đổi 1', icon: ShieldCheck, query: 'Chính sách bảo hành và điều kiện 1 đổi 1 tại LAPTOPAI như thế nào?' },
+  { label: 'Chính sách bảo hành & 1 đổi 1', icon: ShieldCheck, query: 'Chính sách bảo hành và điều kiện 1 đổi 1 tại AI BUILD như thế nào?' },
   { label: 'Cấu hình đồ họa & Render 3D', icon: Sparkles, query: 'Tư vấn cấu hình máy tính làm thiết kế đồ họa 3D, Premiere và Blender tầm 30 triệu' },
 ]
 
@@ -287,7 +287,7 @@ export default function Chatbot() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-black text-ink dark:text-white">LAPTOPAI Copilot</h1>
+              <h1 className="text-xl font-black text-ink dark:text-white">AI BUILD Copilot</h1>
               <span className="badge badge-success text-[10px]">Trực tuyến 24/7</span>
             </div>
             <p className="text-xs text-ink-muted dark:text-slate-400">Trí tuệ nhân tạo tư vấn phần cứng, tương thích và chính sách bán hàng</p>
@@ -689,7 +689,7 @@ export default function Chatbot() {
           </form>
           <div className="flex items-center justify-between text-[11px] text-ink-faint dark:text-slate-400 mt-2 px-1">
             <span>Mẹo: Nhấn Enter để gửi câu hỏi, Shift + Enter để xuống dòng</span>
-            <span>LAPTOPAI Engine v2.0</span>
+            <span>AI BUILD Engine v2.0</span>
           </div>
         </div>
       </div>

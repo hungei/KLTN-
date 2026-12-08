@@ -26,7 +26,7 @@ const POLICIES = {
       {
         id: 'dieu-kien-1-doi-1',
         title: '1. Quy định 1 Đổi 1 Miễn Phí Trong 30 Ngày',
-        content: `Khách hàng mua bất kỳ sản phẩm Laptop, PC Build sẵn hoặc Linh kiện máy tính tại LAPTOPAI, nếu phát sinh lỗi kỹ thuật phần cứng do nhà sản xuất trong vòng 30 ngày kể từ ngày nhận hàng, sẽ được áp dụng chính sách 1 ĐỔI 1 NGAY LẬP TỨC.`,
+        content: `Khách hàng mua bất kỳ sản phẩm Laptop, PC Build sẵn hoặc Linh kiện máy tính tại AI BUILD, nếu phát sinh lỗi kỹ thuật phần cứng do nhà sản xuất trong vòng 30 ngày kể từ ngày nhận hàng, sẽ được áp dụng chính sách 1 ĐỔI 1 NGAY LẬP TỨC.`,
         bullets: [
           'Sản phẩm được đổi sang máy mới 100% nguyên seal cùng model.',
           'Trường hợp sản phẩm đã hết hàng hoặc ngừng kinh doanh, quý khách có thể chọn đổi sang sản phẩm khác tương đương (bù hoặc nhận lại phần chênh lệch) HOẶC nhận lại 100% tiền mua hàng.',
@@ -37,7 +37,7 @@ const POLICIES = {
       {
         id: 'doi-tra-theo-nhu-cau',
         title: '2. Chính sách Đổi trả theo nhu cầu (Sản phẩm không lỗi)',
-        content: `Nhằm mang lại trải nghiệm mua sắm thoải mái nhất, LAPTOPAI hỗ trợ khách hàng đổi trả sản phẩm khi thay đổi nhu cầu sử dụng trong vòng 15 ngày kể từ ngày nhận hàng:`,
+        content: `Nhằm mang lại trải nghiệm mua sắm thoải mái nhất, AI BUILD hỗ trợ khách hàng đổi trả sản phẩm khi thay đổi nhu cầu sử dụng trong vòng 15 ngày kể từ ngày nhận hàng:`,
         bullets: [
           'Từ ngày 1 đến ngày 7: Thu phí khấu hao 10% giá trị trên hóa đơn thanh toán.',
           'Từ ngày 8 đến ngày 15: Thu phí khấu hao 15% giá trị trên hóa đơn thanh toán.',
@@ -62,7 +62,7 @@ const POLICIES = {
           {
             step: 'Bước 3',
             title: 'Kiểm tra kỹ thuật',
-            desc: 'Đội ngũ kỹ sư LAPTOPAI test và xác nhận tình trạng máy trong vòng 4 - 24 giờ.'
+            desc: 'Đội ngũ kỹ sư AI BUILD test và xác nhận tình trạng máy trong vòng 4 - 24 giờ.'
           },
           {
             step: 'Bước 4',
@@ -79,18 +79,18 @@ const POLICIES = {
           'Chuyển khoản ngân hàng (Vietcombank, MB, BIDV, Techcombank...): Hoàn tất trong 24 giờ làm việc.',
           'Ví điện tử MoMo, VNPay, ZaloPay: Nhận tiền ngay trong ngày.',
           'Thẻ tín dụng / Thẻ ghi nợ quốc tế (Visa, Mastercard, JCB): 3 - 7 ngày làm việc tùy thuộc vào ngân hàng phát hành thẻ.',
-          'Tiền mặt: Nhận trực tiếp ngay tại quầy thanh toán của chuỗi Showroom LAPTOPAI.'
+          'Tiền mặt: Nhận trực tiếp ngay tại quầy thanh toán của chuỗi Showroom AI BUILD.'
         ]
       },
       {
         id: 'truong-hop-tu-choi',
         title: '5. Các trường hợp Từ chối Đổi trả',
-        content: `LAPTOPAI xin phép từ chối áp dụng đổi trả đối với các trường hợp vi phạm quy định sử dụng sau:`,
+        content: `AI BUILD xin phép từ chối áp dụng đổi trả đối với các trường hợp vi phạm quy định sử dụng sau:`,
         bullets: [
           'Sản phẩm bị biến dạng cơ học, rơi vỡ, nứt móp, trầy xước vỏ do va đập ngoại lực từ phía khách hàng.',
           'Sản phẩm bị dính chất lỏng, ẩm mốc rỉ sét, chập cháy điện do thiên tai hoặc sử dụng nguồn điện sai quy cách.',
           'Tem niêm phong, tem bảo hành chính hãng bị rách, chắp vá, hoặc số Serial / Service Tag bị cạo sửa, mờ mất số.',
-          'Sản phẩm đã bị can thiệp phần cứng hoặc tự ý sửa chữa tại các cơ sở bên ngoài không thuộc ủy quyền của LAPTOPAI.',
+          'Sản phẩm đã bị can thiệp phần cứng hoặc tự ý sửa chữa tại các cơ sở bên ngoài không thuộc ủy quyền của AI BUILD.',
           'Lỗi phát sinh do cài đặt phần mềm độc hại, virus, can thiệp BIOS/firmware không đúng hướng dẫn.'
         ]
       }
@@ -114,11 +114,11 @@ const POLICIES = {
       {
         id: 'thoi-han-bao-hanh',
         title: '1. Thời Hạn Bảo Hành Chuẩn Từng Danh Mục',
-        content: `Tất cả sản phẩm bán ra tại LAPTOPAI đều có hóa đơn VAT điện tử và được bảo hành chính hãng toàn quốc:`,
+        content: `Tất cả sản phẩm bán ra tại AI BUILD đều có hóa đơn VAT điện tử và được bảo hành chính hãng toàn quốc:`,
         table: [
           { category: 'Laptop Gaming & Đồ Họa (ASUS ROG, Acer Predator, Lenovo Legion, MSI)', period: '24 tháng', note: 'Bảo hành tận nơi / VIP Care theo hãng' },
           { category: 'Laptop Văn Phòng, Mỏng Nhẹ (Zenbook, Swift, ThinkBook, XPS, Inspiron)', period: '12 - 24 tháng', note: '1 đổi 1 30 ngày đầu' },
-          { category: 'PC Build & Máy Trạm Workstation LAPTOPAI', period: '12 - 36 tháng', note: 'Bảo hành linh kiện rời + Vệ sinh trọn đời' },
+          { category: 'PC Build & Máy Trạm Workstation AI BUILD', period: '12 - 36 tháng', note: 'Bảo hành linh kiện rời + Vệ sinh trọn đời' },
           { category: 'CPU Intel / AMD', period: '36 tháng', note: '1 đổi 1 mới' },
           { category: 'VGA Card Đồ Họa (NVIDIA RTX, AMD Radeon)', period: '36 tháng', note: 'Cam kết không dùng hàng cày coin' },
           { category: 'Mainboard & Nguồn (PSU)', period: '36 tháng', note: 'Chuẩn 80 Plus chính hãng' },
@@ -128,11 +128,11 @@ const POLICIES = {
       },
       {
         id: 'cam-ket-dac-biet',
-        title: '2. Đặc Quyền Bảo Hành Vàng LAPTOPAI',
+        title: '2. Đặc Quyền Bảo Hành Vàng AI BUILD',
         bullets: [
           'Hỗ trợ cho mượn máy thay thế: Khách hàng được cấp laptop có cấu hình tương đương sử dụng hoàn toàn miễn phí nếu sản phẩm gửi bảo hành hãng quá 7 ngày làm việc.',
           'Bảo hành tận nơi (On-site Warranty): Miễn phí dịch vụ bảo hành tại nhà trong 12 tháng đầu với các dòng Laptop Doanh nghiệp và PC Workstation tại Hà Nội & TP.HCM.',
-          'Vệ sinh & Nâng cấp miễn phí: Khách hàng mua PC hoặc Laptop tại LAPTOPAI được vệ sinh bụi bẩn, tra keo tản nhiệt cao cấp (Arctic MX-4/Thermal Grizzly) miễn phí trọn đời sản phẩm.',
+          'Vệ sinh & Nâng cấp miễn phí: Khách hàng mua PC hoặc Laptop tại AI BUILD được vệ sinh bụi bẩn, tra keo tản nhiệt cao cấp (Arctic MX-4/Thermal Grizzly) miễn phí trọn đời sản phẩm.',
           'Hỗ trợ cài đặt phần mềm & tối ưu hệ điều hành trọn đời máy.'
         ]
       },
@@ -171,7 +171,7 @@ const POLICIES = {
   'chinh-sach-bao-mat': {
     slug: 'chinh-sach-bao-mat',
     title: 'Chính sách Bảo mật Thông tin',
-    subtitle: 'Bảo vệ an toàn dữ liệu cá nhân của bạn là ưu tiên hàng đầu tại LAPTOPAI.',
+    subtitle: 'Bảo vệ an toàn dữ liệu cá nhân của bạn là ưu tiên hàng đầu tại AI BUILD.',
     badge: 'Bảo mật SSL 256-bit',
     badgeClass: 'bg-purple-50 text-purple-600 border-purple-200',
     icon: Shield,
@@ -185,7 +185,7 @@ const POLICIES = {
       {
         id: 'thu-thap',
         title: '1. Thu thập thông tin cá nhân',
-        content: `Chúng tôi thu thập các thông tin cần thiết (Họ tên, Email, Số điện thoại, Địa chỉ giao hàng) khi quý khách đăng ký tài khoản hoặc đặt đơn hàng trên website LAPTOPAI. Toàn bộ dữ liệu được lưu trữ trên máy chủ an toàn với chứng chỉ mã hóa SSL 256-bit.`
+        content: `Chúng tôi thu thập các thông tin cần thiết (Họ tên, Email, Số điện thoại, Địa chỉ giao hàng) khi quý khách đăng ký tài khoản hoặc đặt đơn hàng trên website AI BUILD. Toàn bộ dữ liệu được lưu trữ trên máy chủ an toàn với chứng chỉ mã hóa SSL 256-bit.`
       },
       {
         id: 'su-dung',
@@ -195,7 +195,7 @@ const POLICIES = {
       {
         id: 'bao-ve',
         title: '3. Cam kết bảo mật dữ liệu',
-        content: `LAPTOPAI cam kết không bán, không cho thuê và không chia sẻ thông tin cá nhân của quý khách cho bất kỳ bên thứ ba nào, ngoại trừ đơn vị vận chuyển (Viettel Post, GHTK, GHN) để phục vụ cho việc giao nhận hàng hóa.`
+        content: `AI BUILD cam kết không bán, không cho thuê và không chia sẻ thông tin cá nhân của quý khách cho bất kỳ bên thứ ba nào, ngoại trừ đơn vị vận chuyển (Viettel Post, GHTK, GHN) để phục vụ cho việc giao nhận hàng hóa.`
       },
       {
         id: 'quyen-khach-hang',
@@ -208,7 +208,7 @@ const POLICIES = {
   'dieu-khoan': {
     slug: 'dieu-khoan',
     title: 'Điều khoản Dịch vụ & Mua hàng',
-    subtitle: 'Các quy định chung về giao kết hợp đồng và quyền lợi khi mua sắm tại LAPTOPAI.',
+    subtitle: 'Các quy định chung về giao kết hợp đồng và quyền lợi khi mua sắm tại AI BUILD.',
     badge: 'Điều khoản pháp lý',
     badgeClass: 'bg-amber-50 text-amber-600 border-amber-200',
     icon: FileText,
@@ -222,7 +222,7 @@ const POLICIES = {
       {
         id: 'dieu-kien-su-dung',
         title: '1. Quy định chung khi sử dụng dịch vụ',
-        content: `Khi truy cập và mua hàng trên website LAPTOPAI, khách hàng đồng ý tuân thủ các quy định được nêu tại đây. LAPTOPAI bảo lưu quyền thay đổi, chỉnh sửa các điều khoản để phù hợp với quy định pháp luật hiện hành mà không cần thông báo trước.`
+        content: `Khi truy cập và mua hàng trên website AI BUILD, khách hàng đồng ý tuân thủ các quy định được nêu tại đây. AI BUILD bảo lưu quyền thay đổi, chỉnh sửa các điều khoản để phù hợp với quy định pháp luật hiện hành mà không cần thông báo trước.`
       },
       {
         id: 'tai-khoan',
@@ -490,7 +490,7 @@ export default function Policy() {
         <div className="space-y-2 text-center md:text-left">
           <h3 className="text-lg md:text-xl font-black text-white">Bạn cần hỗ trợ chi tiết về trường hợp của mình?</h3>
           <p className="text-xs md:text-sm text-surface-300 max-w-xl">
-            Đội ngũ tư vấn viên và chuyên viên kỹ thuật của LAPTOPAI luôn sẵn sàng lắng nghe và giải quyết quyền lợi của bạn nhanh chóng.
+            Đội ngũ tư vấn viên và chuyên viên kỹ thuật của AI BUILD luôn sẵn sàng lắng nghe và giải quyết quyền lợi của bạn nhanh chóng.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 shrink-0">

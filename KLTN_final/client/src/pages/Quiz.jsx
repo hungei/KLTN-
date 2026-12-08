@@ -189,7 +189,7 @@ export default function Quiz() {
           <div className="space-y-2">
             <h2 className="text-xl font-bold text-slate-900 dark:text-white">Đang phân tích và đối chiếu cấu hình...</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-              Đang đối chiếu mức ngân sách, hiệu năng CPU/GPU, màn hình và chính sách bảo hành chính hãng tại LAPTOPAI
+              Đang đối chiếu mức ngân sách, hiệu năng CPU/GPU, màn hình và chính sách bảo hành chính hãng tại AI BUILD
             </p>
           </div>
           <div className="flex justify-center gap-2">

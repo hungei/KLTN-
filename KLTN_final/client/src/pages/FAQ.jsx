@@ -20,14 +20,14 @@ const FAQS_DATA = [
   {
     id: 1,
     cat: 'payment',
-    question: 'LaptopAI hỗ trợ những phương thức thanh toán nào?',
-    answer: 'LaptopAI hỗ trợ đa dạng phương thức thanh toán linh hoạt và an toàn: 1) Thanh toán tiền mặt khi nhận hàng (COD) toàn quốc; 2) Thanh toán qua cổng VNPAY-QR (quét mã qua app ngân hàng hoặc ví điện tử); 3) Chuyển khoản ngân hàng trực tiếp; 4) Thanh toán bằng thẻ ATM, Visa, MasterCard qua cổng bảo mật.'
+    question: 'AI Build hỗ trợ những phương thức thanh toán nào?',
+    answer: 'AI Build hỗ trợ đa dạng phương thức thanh toán linh hoạt và an toàn: 1) Thanh toán tiền mặt khi nhận hàng (COD) toàn quốc; 2) Thanh toán qua cổng VNPAY-QR (quét mã qua app ngân hàng hoặc ví điện tử); 3) Chuyển khoản ngân hàng trực tiếp; 4) Thanh toán bằng thẻ ATM, Visa, MasterCard qua cổng bảo mật.'
   },
   {
     id: 2,
     cat: 'payment',
     question: 'Tôi có thể mua trả góp 0% lãi suất không?',
-    answer: 'Có! LaptopAI liên kết với hơn 25 ngân hàng lớn (Vietcombank, Techcombank, MB, VPBank,...) hỗ trợ trả góp 0% lãi suất qua thẻ tín dụng với kỳ hạn linh hoạt 3, 6, 9, 12 tháng. Ngoài ra, bạn cũng có thể chọn hình thức trả góp qua công ty tài chính với thủ tục duyệt hồ sơ trực tuyến chỉ trong 15 phút.'
+    answer: 'Có! AI Build liên kết với hơn 25 ngân hàng lớn (Vietcombank, Techcombank, MB, VPBank,...) hỗ trợ trả góp 0% lãi suất qua thẻ tín dụng với kỳ hạn linh hoạt 3, 6, 9, 12 tháng. Ngoài ra, bạn cũng có thể chọn hình thức trả góp qua công ty tài chính với thủ tục duyệt hồ sơ trực tuyến chỉ trong 15 phút.'
   },
   {
     id: 3,
@@ -38,44 +38,44 @@ const FAQS_DATA = [
   {
     id: 4,
     cat: 'shipping',
-    question: 'Thời gian và chi phí giao hàng tại LaptopAI là bao lâu?',
+    question: 'Thời gian và chi phí giao hàng tại AI Build là bao lâu?',
     answer: '1) Giao hàng hỏa tốc trong 2 giờ tại khu vực nội thành TP.HCM và Hà Nội. 2) Giao tiêu chuẩn từ 2 - 3 ngày làm việc đối với các tỉnh thành khác. Toàn bộ đơn hàng từ 5.000.000đ hoặc khách hàng thành viên VIP đều được MIỄN PHÍ vận chuyển toàn quốc.'
   },
   {
     id: 5,
     cat: 'shipping',
     question: 'Tôi có được kiểm tra máy trước khi thanh toán không?',
-    answer: 'Hoàn toàn ĐƯỢC! LaptopAI áp dụng chính sách đồng kiểm: quý khách được mở thùng hàng kiểm tra đúng model, màu sắc, nguyên vẹn tem seal của hãng sản xuất và đầy đủ phụ kiện đi kèm trước khi thanh toán tiền cho nhân viên giao vận.'
+    answer: 'Hoàn toàn ĐƯỢC! AI Build áp dụng chính sách đồng kiểm: quý khách được mở thùng hàng kiểm tra đúng model, màu sắc, nguyên vẹn tem seal của hãng sản xuất và đầy đủ phụ kiện đi kèm trước khi thanh toán tiền cho nhân viên giao vận.'
   },
   {
     id: 6,
     cat: 'warranty',
     question: 'Chính sách "1 đổi 1 trong 30 ngày" quy định thế nào?',
-    answer: 'Trong vòng 30 ngày kể từ ngày nhận hàng, nếu sản phẩm gặp lỗi phần cứng do nhà sản xuất (như lỗi mainboard, màn hình sọc, chết nguồn, bàn phím lỗi...), LaptopAI sẽ đổi ngay một sản phẩm mới 100% nguyên hộp cho quý khách mà không mất thêm bất kỳ chi phí nào.'
+    answer: 'Trong vòng 30 ngày kể từ ngày nhận hàng, nếu sản phẩm gặp lỗi phần cứng do nhà sản xuất (như lỗi mainboard, màn hình sọc, chết nguồn, bàn phím lỗi...), AI Build sẽ đổi ngay một sản phẩm mới 100% nguyên hộp cho quý khách mà không mất thêm bất kỳ chi phí nào.'
   },
   {
     id: 7,
     cat: 'warranty',
     question: 'Thời hạn bảo hành chính hãng là bao lâu và tra cứu ở đâu?',
-    answer: 'Mọi laptop phân phối tại LaptopAI đều có thời gian bảo hành từ 12 đến 24 tháng theo đúng tiêu chuẩn của Asus, Dell, Apple, Lenovo, MSI, Acer. Quý khách có thể tra cứu hạn bảo hành điện tử 24/7 tại mục "Tra Cứu Bảo Hành" bằng Số điện thoại hoặc Mã đơn hàng.'
+    answer: 'Mọi laptop phân phối tại AI Build đều có thời gian bảo hành từ 12 đến 24 tháng theo đúng tiêu chuẩn của Asus, Dell, Apple, Lenovo, MSI, Acer. Quý khách có thể tra cứu hạn bảo hành điện tử 24/7 tại mục "Tra Cứu Bảo Hành" bằng Số điện thoại hoặc Mã đơn hàng.'
   },
   {
     id: 8,
     cat: 'warranty',
     question: 'Nếu ở tỉnh xa thì thủ tục bảo hành thực hiện thế nào?',
-    answer: 'Quý khách chỉ cần tạo phiếu tại trang "Trung Tâm Hỗ Trợ" hoặc gọi hotline 1900 1234. LaptopAI sẽ điều phối bưu tá đến tận nhà lấy máy gửi về trung tâm bảo hành, đồng thời hỗ trợ 100% chi phí vận chuyển 2 chiều cho quý khách.'
+    answer: 'Quý khách chỉ cần tạo phiếu tại trang "Trung Tâm Hỗ Trợ" hoặc gọi hotline 1900 1234. AI Build sẽ điều phối bưu tá đến tận nhà lấy máy gửi về trung tâm bảo hành, đồng thời hỗ trợ 100% chi phí vận chuyển 2 chiều cho quý khách.'
   },
   {
     id: 9,
     cat: 'tech',
-    question: 'Trợ lý LaptopAI thông minh giúp ích gì cho tôi khi chọn máy?',
-    answer: 'Trợ lý AI của LaptopAI được huấn luyện chuyên sâu trên dữ liệu thông số kỹ thuật hàng trăm dòng laptop và linh kiện phần cứng. AI có khả năng lắng nghe nhu cầu học tập, đồ họa, lập trình hay chiến game cùng mức ngân sách của bạn để đề xuất 3 cấu hình chuẩn xác nhất, phân tích ưu nhược điểm khách quan.'
+    question: 'Trợ lý AI Build thông minh giúp ích gì cho tôi khi chọn máy?',
+    answer: 'Trợ lý AI của AI Build được huấn luyện chuyên sâu trên dữ liệu thông số kỹ thuật hàng trăm dòng laptop và linh kiện phần cứng. AI có khả năng lắng nghe nhu cầu học tập, đồ họa, lập trình hay chiến game cùng mức ngân sách của bạn để đề xuất 3 cấu hình chuẩn xác nhất, phân tích ưu nhược điểm khách quan.'
   },
   {
     id: 10,
     cat: 'tech',
     question: 'Cửa hàng có hỗ trợ cài đặt hệ điều hành và vệ sinh máy không?',
-    answer: 'Khách hàng mua laptop tại LaptopAI được miễn phí 100% dịch vụ cài đặt Windows/macOS bản quyền, bộ ứng dụng văn phòng cơ bản, cài đặt driver tối ưu và dịch vụ vệ sinh máy tra keo tản nhiệt định kỳ trọn đời máy.'
+    answer: 'Khách hàng mua laptop tại AI Build được miễn phí 100% dịch vụ cài đặt Windows/macOS bản quyền, bộ ứng dụng văn phòng cơ bản, cài đặt driver tối ưu và dịch vụ vệ sinh máy tra keo tản nhiệt định kỳ trọn đời máy.'
   }
 ]
 
@@ -118,7 +118,7 @@ export default function FAQ() {
           Câu Hỏi Thường Gặp (FAQ)
         </h1>
         <p className="text-sm md:text-base text-ink-muted dark:text-slate-300 max-w-xl mx-auto leading-relaxed">
-          Tìm kiếm câu trả lời nhanh chóng cho các thắc mắc về đơn hàng, chính sách đổi trả, bảo hành và công nghệ AI tại LaptopAI.
+          Tìm kiếm câu trả lời nhanh chóng cho các thắc mắc về đơn hàng, chính sách đổi trả, bảo hành và công nghệ AI tại AI Build.
         </p>
 
         {/* Search bar */}
@@ -239,7 +239,7 @@ export default function FAQ() {
           </div>
           <h3 className="text-xl font-bold text-ink dark:text-white">Bạn vẫn chưa tìm được câu trả lời?</h3>
           <p className="text-xs md:text-sm text-ink-muted dark:text-slate-300 max-w-md">
-            Đội ngũ tư vấn viên cùng Trợ lý AI LaptopAI luôn túc trực để hỗ trợ giải đáp mọi thắc mắc của bạn nhanh nhất.
+            Đội ngũ tư vấn viên cùng Trợ lý AI Build luôn túc trực để hỗ trợ giải đáp mọi thắc mắc của bạn nhanh nhất.
           </p>
         </div>
 

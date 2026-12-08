@@ -108,7 +108,7 @@ export default function Register() {
             <div className="max-w-sm mx-auto w-full">
               <div className="flex items-center gap-2 mb-8 lg:hidden">
                 <div className="h-8 w-8 bg-indigo-600 rounded-lg flex items-center justify-center font-black text-white text-sm">LA</div>
-                <span className="font-black text-slate-900 dark:text-white">LAPTOPAI</span>
+                <span className="font-black text-slate-900 dark:text-white">AI BUILD</span>
               </div>
 
               <h1 className="text-2xl font-black text-slate-900 dark:text-white mb-1">Đăng ký tài khoản</h1>

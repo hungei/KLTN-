@@ -439,7 +439,7 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
                       ✓ Tự động điền {formatPrice(amountToTransfer)} & "{transferContent}"
                     </span>
                     <p className="text-[11px] font-semibold text-slate-500 pt-0.5">
-                      Cổng Thanh Toán Định Danh Bảo Mật SePay • LAPTOPAI
+                      Cổng Thanh Toán Định Danh Bảo Mật SePay • AI BUILD
                     </p>
                   </div>
                 </div>

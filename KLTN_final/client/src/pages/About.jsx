@@ -87,7 +87,7 @@ export default function About() {
             </h1>
 
             <p className="text-slate-300 text-sm md:text-base leading-relaxed max-w-2xl">
-              Tại AI BUILD (LAPTOPAI), chúng tôi không chỉ bán máy tính. Chúng tôi kiến tạo cầu nối thông minh nhất giữa nhu cầu của bạn và dàn máy tính lý tưởng — hỗ trợ bởi phòng máy mô phỏng 3D tỉ lệ 1:1, chuyên trang tin tức công nghệ GearVN và trợ lý tư vấn AI chính xác.
+              Tại AI BUILD, chúng tôi không chỉ bán máy tính. Chúng tôi kiến tạo cầu nối thông minh nhất giữa nhu cầu của bạn và dàn máy tính lý tưởng — hỗ trợ bởi phòng máy mô phỏng 3D tỉ lệ 1:1, chuyên trang tin tức công nghệ GearVN và trợ lý tư vấn AI chính xác.
             </p>
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -164,7 +164,7 @@ export default function About() {
       <section className="space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-2">
           <p className="text-xs font-bold uppercase tracking-wider text-brand dark:text-brand-300">Giá trị cốt lõi</p>
-          <h2 className="text-2xl md:text-3xl font-black text-ink dark:text-white">Vì sao bạn nên chọn LaptopAI?</h2>
+          <h2 className="text-2xl md:text-3xl font-black text-ink dark:text-white">Vì sao bạn nên chọn AI Build?</h2>
           <p className="text-sm text-ink-muted dark:text-slate-300">
             Những nguyên tắc vận hành bền bỉ định hình chất lượng dịch vụ của chúng tôi mỗi ngày.
           </p>

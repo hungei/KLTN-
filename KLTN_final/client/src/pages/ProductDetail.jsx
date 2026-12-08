@@ -473,7 +473,7 @@ export default function ProductDetail() {
                       <div className="flex flex-wrap items-center gap-2 mt-0.5">
                         <p className="text-xs text-slate-400 dark:text-slate-500">{new Date(r.createdAt).toLocaleDateString('vi-VN')}</p>
                         <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full flex items-center gap-1 border border-emerald-200 dark:border-emerald-800/60">
-                          <CheckCircle2 className="h-3 w-3 text-emerald-500"/> Đã mua hàng tại LAPTOPAI
+                          <CheckCircle2 className="h-3 w-3 text-emerald-500"/> Đã mua hàng tại AI BUILD
                         </span>
                       </div>
                     </div>

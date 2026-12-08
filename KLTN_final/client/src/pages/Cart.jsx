@@ -98,7 +98,7 @@ export default function Cart() {
           </div>
           <h2 className="text-2xl font-black text-slate-900 dark:text-white">Giỏ hàng của bạn đang trống</h2>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            Hãy khám phá các mẫu laptop chính hãng, linh kiện PC và phụ kiện công nghệ tại LAPTOPAI.
+            Hãy khám phá các mẫu laptop chính hãng, linh kiện PC và phụ kiện công nghệ tại AI BUILD.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link to="/products" className="btn btn-primary inline-flex items-center gap-2 shadow-lg shadow-indigo-500/20">

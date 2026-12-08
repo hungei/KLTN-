@@ -94,7 +94,7 @@ export default function Login() {
             <div className="relative z-10 mt-8">
               <div className="flex items-center gap-2 text-white/70 dark:text-slate-400 text-xs">
                 <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                Hệ thống bán lẻ thiết bị công nghệ chính hãng LAPTOPAI
+                Hệ thống bán lẻ thiết bị công nghệ chính hãng AI BUILD
               </div>
             </div>
           </div>
@@ -110,7 +110,7 @@ export default function Login() {
               {/* Mobile logo */}
               <div className="flex items-center gap-2 mb-8 lg:hidden">
                 <div className="h-8 w-8 bg-indigo-600 rounded-lg flex items-center justify-center font-black text-white text-sm">LA</div>
-                <span className="font-black text-slate-900 dark:text-white">LAPTOPAI</span>
+                <span className="font-black text-slate-900 dark:text-white">AI BUILD</span>
               </div>
 
               <h1 className="text-2xl font-black text-slate-900 dark:text-white mb-1">Đăng nhập tài khoản</h1>

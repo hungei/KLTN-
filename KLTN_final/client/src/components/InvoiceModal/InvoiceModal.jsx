@@ -98,7 +98,7 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
   const formattedTime = `${String(orderDate.getHours()).padStart(2, '0')}:${String(orderDate.getMinutes()).padStart(2, '0')}`
 
   const invoiceNumber = `HD-${orderDate.getFullYear()}-${String(order.id || 1).padStart(6, '0')}`
-  const customerName = order.customerName || currentUser?.fullName || currentUser?.username || 'Khách hàng LAPTOPAI'
+  const customerName = order.customerName || currentUser?.fullName || currentUser?.username || 'Khách hàng AI BUILD'
   const items = order.items || order.orderItems || []
   const totalPrice = Number(order.totalPrice || order.total_price || 0)
   const itemsSubtotal = items.reduce((acc, it) => {
@@ -405,7 +405,7 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
               <div className="sig-title">Đại Diện AI Build</div>
               <div className="sig-sub">(Ký, đóng dấu điện tử)</div>
               
-              {/* Mô phỏng con dấu mộc đỏ điện tử của LAPTOPAI */}
+              {/* Mô phỏng con dấu mộc đỏ điện tử của AI BUILD */}
               <div className="stamp-wrapper">
                 <div className="company-stamp">
                   <div className="stamp-circle-outer">

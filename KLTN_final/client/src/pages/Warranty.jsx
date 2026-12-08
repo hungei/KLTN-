@@ -19,13 +19,13 @@ const BRAND_WARRANTY = [
   { brand: 'Lenovo (Legion, ThinkPad, LOQ)', time: '24 – 36 Tháng', detail: 'Gói bảo hành Premium Care tận nhà 24/7. Hỗ trợ phần cứng và phần mềm chuyên sâu.' },
   { brand: 'Dell (Alienware, XPS, Inspiron)', time: '12 – 24 Tháng', detail: 'Dịch vụ ProSupport Onsite: Kỹ thuật viên Dell tới tận nhà hỗ trợ trong 24 - 48h.' },
   { brand: 'Apple (MacBook Pro / Air)', time: '12 Tháng', detail: 'Bảo hành chính hãng tại các trung tâm ủy quyền Apple AASP (CareS, Thakral One...).' },
-  { brand: 'PC Build & Linh kiện LAPTOPAI', time: '12 – 36 Tháng', detail: 'Bảo hành theo linh kiện từ 1 đến 3 năm. Miễn phí vệ sinh tra keo tản nhiệt trọn đời máy.' },
+  { brand: 'PC Build & Linh kiện AI BUILD', time: '12 – 36 Tháng', detail: 'Bảo hành theo linh kiện từ 1 đến 3 năm. Miễn phí vệ sinh tra keo tản nhiệt trọn đời máy.' },
 ]
 
 const WARRANTY_CENTERS = [
-  { city: 'TP. Hồ Chí Minh', name: 'Trung Tâm Bảo Hành LAPTOPAI Q.1', address: '123 Lê Lợi, Phường Bến Thành, Quận 1', phone: '028 7777 1234', time: '8:00 - 21:00 (T2 - CN)' },
-  { city: 'Hà Nội', name: 'Trung Tâm Bảo Hành LAPTOPAI Cầu Giấy', address: '456 Xuân Thủy, Dịch Vọng Hậu, Cầu Giấy', phone: '024 7777 1234', time: '8:00 - 21:00 (T2 - CN)' },
-  { city: 'Đà Nẵng', name: 'Showroom Tiếp Nhận LAPTOPAI Hải Châu', address: '78 Nguyễn Văn Linh, Nam Dương, Hải Châu', phone: '0236 777 1234', time: '8:00 - 20:30 (T2 - CN)' },
+  { city: 'TP. Hồ Chí Minh', name: 'Trung Tâm Bảo Hành AI BUILD Q.1', address: '123 Lê Lợi, Phường Bến Thành, Quận 1', phone: '028 7777 1234', time: '8:00 - 21:00 (T2 - CN)' },
+  { city: 'Hà Nội', name: 'Trung Tâm Bảo Hành AI BUILD Cầu Giấy', address: '456 Xuân Thủy, Dịch Vọng Hậu, Cầu Giấy', phone: '024 7777 1234', time: '8:00 - 21:00 (T2 - CN)' },
+  { city: 'Đà Nẵng', name: 'Showroom Tiếp Nhận AI BUILD Hải Châu', address: '78 Nguyễn Văn Linh, Nam Dương, Hải Châu', phone: '0236 777 1234', time: '8:00 - 20:30 (T2 - CN)' },
 ]
 
 const GOLDEN_BENEFITS = [
@@ -51,8 +51,8 @@ const GOLDEN_BENEFITS = [
     badge: 'Zero-Downtime Guarantee',
     desc: 'Cấp laptop tương đương miễn phí nếu thời gian bảo hành vượt quá 7 ngày',
     details: [
-      'Chính sách độc quyền Zero-Downtime duy nhất tại LAPTOPAI.',
-      'Nếu thiết bị của quý khách cần gửi về hãng thẩm định hoặc thời gian bảo hành vượt quá 7 ngày làm việc, LAPTOPAI sẽ cấp 01 laptop có cấu hình tương đương để bạn làm việc, học tập.',
+      'Chính sách độc quyền Zero-Downtime duy nhất tại AI BUILD.',
+      'Nếu thiết bị của quý khách cần gửi về hãng thẩm định hoặc thời gian bảo hành vượt quá 7 ngày làm việc, AI BUILD sẽ cấp 01 laptop có cấu hình tương đương để bạn làm việc, học tập.',
       'Kỹ thuật viên hỗ trợ chuyển dữ liệu quan trọng sang máy tạm để công việc không bị gián đoạn.',
       'Hoàn trả máy mượn khi thiết bị chính của bạn đã hoàn tất bảo hành và sẵn sàng bàn giao.',
     ],
@@ -66,7 +66,7 @@ const GOLDEN_BENEFITS = [
     badge: 'Miễn phí Trọn đời',
     desc: 'Tra keo tản nhiệt cao cấp định kỳ miễn phí trọn đời sản phẩm',
     details: [
-      'Áp dụng cho toàn bộ Laptop & máy tính PC mua tại LAPTOPAI trong suốt vòng đời sử dụng.',
+      'Áp dụng cho toàn bộ Laptop & máy tính PC mua tại AI BUILD trong suốt vòng đời sử dụng.',
       'Bao gồm: Thổi sạch bụi bẩn quạt tản nhiệt, vệ sinh khe thoát nhiệt, làm sạch phím và màn hình chuyên dụng.',
       'Đặc biệt: Miễn phí tra keo tản nhiệt cao cấp chính hãng (Thermal Grizzly / Arctic MX-4) giúp máy mát hơn 5 - 15°C.',
       'Thời gian thực hiện chỉ 30 - 45 phút, quý khách có thể ngồi đợi lấy ngay tại Showroom.',
@@ -367,7 +367,7 @@ export default function Warranty() {
                     <AlertCircle className="h-10 w-10 text-amber-500 mx-auto mb-2" />
                     <h4 className="font-bold text-slate-900 dark:text-white">Không tìm thấy thông tin bảo hành</h4>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-                      Vui lòng kiểm tra lại số điện thoại hoặc mã đơn hàng chính xác lúc bạn đặt mua tại LAPTOPAI.
+                      Vui lòng kiểm tra lại số điện thoại hoặc mã đơn hàng chính xác lúc bạn đặt mua tại AI BUILD.
                       Nếu bạn vừa mua tại cửa hàng, dữ liệu có thể cần 2 - 4 tiếng để đồng bộ.
                     </p>
                     <div className="mt-4 flex justify-center gap-3">
@@ -434,7 +434,7 @@ export default function Warranty() {
                           <div className="space-y-1.5 text-xs text-ink-muted dark:text-slate-400 pt-1">
                             <p className="flex items-center justify-between">
                               <span>Khách hàng:</span>
-                              <span className="font-semibold text-ink dark:text-slate-200">{item.customer_name || 'Khách hàng LAPTOPAI'}</span>
+                              <span className="font-semibold text-ink dark:text-slate-200">{item.customer_name || 'Khách hàng AI BUILD'}</span>
                             </p>
                             <p className="flex items-center justify-between">
                               <span>Số điện thoại:</span>
@@ -492,7 +492,7 @@ export default function Warranty() {
           <div className="warranty-surface p-5 md:p-8">
             <h2 className="text-xl font-black text-slate-900 dark:text-white mb-2">Thời Hạn Bảo Hành Tiêu Chuẩn Các Hãng</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-              LAPTOPAI là đại lý ủy quyền chính thức của các thương hiệu máy tính hàng đầu thế giới. Mọi sản phẩm đều được hưởng chế độ bảo hành chuẩn hãng.
+              AI BUILD là đại lý ủy quyền chính thức của các thương hiệu máy tính hàng đầu thế giới. Mọi sản phẩm đều được hưởng chế độ bảo hành chuẩn hãng.
             </p>
 
             <div className="grid gap-4 md:grid-cols-2">
@@ -512,7 +512,7 @@ export default function Warranty() {
               <div className="text-xs md:text-sm text-slate-600 dark:text-slate-300 space-y-1">
                 <p className="font-bold text-brand dark:text-indigo-400">Đặc quyền Bảo Dưỡng Miễn Phí Trọn Đời</p>
                 <p className="leading-relaxed">
-                  Tất cả khách hàng mua Laptop hoặc PC tại LAPTOPAI đều được hỗ trợ vệ sinh linh kiện, hút bụi, thổi bụi và tra keo tản nhiệt cao cấp hoàn toàn miễn phí trọn đời sản phẩm.
+                  Tất cả khách hàng mua Laptop hoặc PC tại AI BUILD đều được hỗ trợ vệ sinh linh kiện, hút bụi, thổi bụi và tra keo tản nhiệt cao cấp hoàn toàn miễn phí trọn đời sản phẩm.
                 </p>
               </div>
             </div>
@@ -538,7 +538,7 @@ export default function Warranty() {
             <div>
               <h2 className="text-xl font-black text-slate-900 dark:text-white mb-1">Mạng Lưới Tiếp Nhận & Trung Tâm Bảo Hành</h2>
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                Quý khách có thể mang trực tiếp thiết bị đến các Showroom và Trung tâm kỹ thuật của LAPTOPAI dưới đây để được hỗ trợ kiểm tra nhanh:
+                Quý khách có thể mang trực tiếp thiết bị đến các Showroom và Trung tâm kỹ thuật của AI BUILD dưới đây để được hỗ trợ kiểm tra nhanh:
               </p>
             </div>
 
@@ -579,7 +579,7 @@ export default function Warranty() {
               <div className="space-y-1 text-center sm:text-left">
                 <h4 className="font-bold text-sm text-slate-900 dark:text-white">Bạn ở xa hoặc bận công việc không thể đến trực tiếp?</h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  LAPTOPAI hỗ trợ nhân viên giao nhận đến tận nơi lấy máy bảo hành miễn phí trên phạm vi toàn quốc.
+                  AI BUILD hỗ trợ nhân viên giao nhận đến tận nơi lấy máy bảo hành miễn phí trên phạm vi toàn quốc.
                 </p>
               </div>
               <button
@@ -606,7 +606,7 @@ export default function Warranty() {
           <div>
             <h2 className="text-xl font-black text-slate-900 dark:text-white mb-1">Dịch Vụ Hỗ Trợ</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Điền thông tin sự cố bên dưới. Bộ phận kỹ thuật LAPTOPAI sẽ tiếp nhận và phản hồi xử lý trong vòng 2 giờ.
+              Điền thông tin sự cố bên dưới. Bộ phận kỹ thuật AI BUILD sẽ tiếp nhận và phản hồi xử lý trong vòng 2 giờ.
             </p>
           </div>
 
@@ -713,9 +713,9 @@ export default function Warranty() {
         </h2>
         <div className="grid items-start gap-3 text-sm leading-relaxed md:grid-cols-2">
           <details className="warranty-faq"><summary>Bảo hành mất bao lâu thời gian?</summary><p>Thông thường các lỗi linh kiện cơ bản xử lý trong 24 - 48 giờ. Nếu phải gửi hãng thẩm định chuyên sâu, thời gian từ 3 - 7 ngày làm việc.</p></details>
-          <details className="warranty-faq"><summary>Máy xách tay có được bảo hành không?</summary><p>LAPTOPAI chỉ kinh doanh sản phẩm phân phối chính hãng 100% đầy đủ hóa đơn VAT, được bảo hành tại tất cả TTBH ủy quyền tại Việt Nam.</p></details>
-          <details className="warranty-faq"><summary>Mất phiếu mua hàng có được bảo hành không?</summary><p>Có. LAPTOPAI áp dụng bảo hành điện tử theo Số điện thoại và Số Serial Number (Service Tag) lưu trên hệ thống, không bắt buộc giữ hóa đơn giấy.</p></details>
-          <details className="warranty-faq"><summary>Tôi có được mượn máy khác dùng không?</summary><p>Có. Với cam kết Zero-Downtime, nếu sản phẩm cần gửi bảo hành hãng quá 7 ngày, LAPTOPAI cung cấp máy tương đương để bạn làm việc.</p></details>
+          <details className="warranty-faq"><summary>Máy xách tay có được bảo hành không?</summary><p>AI BUILD chỉ kinh doanh sản phẩm phân phối chính hãng 100% đầy đủ hóa đơn VAT, được bảo hành tại tất cả TTBH ủy quyền tại Việt Nam.</p></details>
+          <details className="warranty-faq"><summary>Mất phiếu mua hàng có được bảo hành không?</summary><p>Có. AI BUILD áp dụng bảo hành điện tử theo Số điện thoại và Số Serial Number (Service Tag) lưu trên hệ thống, không bắt buộc giữ hóa đơn giấy.</p></details>
+          <details className="warranty-faq"><summary>Tôi có được mượn máy khác dùng không?</summary><p>Có. Với cam kết Zero-Downtime, nếu sản phẩm cần gửi bảo hành hãng quá 7 ngày, AI BUILD cung cấp máy tương đương để bạn làm việc.</p></details>
         </div>
       </div>
     </div>

@@ -875,7 +875,7 @@ export function getPanoramicAioTexture(theme, temp = 27) {
   // Top Title Bar
   ctx.fillStyle = '#ffffff'
   ctx.font = 'black 28px sans-serif'
-  ctx.fillText('LAPTOPAI • ULTRA LIQUID COOLING', 65, 80)
+  ctx.fillText('AI BUILD • ULTRA LIQUID COOLING', 65, 80)
 
   const texture = new THREE.CanvasTexture(canvas)
   texture.anisotropy = 16

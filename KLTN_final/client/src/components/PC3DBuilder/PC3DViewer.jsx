@@ -924,7 +924,7 @@ export default function PC3DViewer({
     if (!canvas) return
     const a = document.createElement('a')
     a.href = canvas.toDataURL('image/png')
-    a.download = `laptopai-pc-build-${Date.now()}.png`
+    a.download = `aibuild-pc-build-${Date.now()}.png`
     a.click()
   }
 

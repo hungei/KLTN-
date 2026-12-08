@@ -712,7 +712,7 @@ export default function ProductList() {
                             <img src={imageUrl} alt={p.name} className="max-h-full max-w-full object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105" />
                           </Link>
                           <div>
-                            <span className="text-[10px] font-bold text-indigo-600 dark:text-cyan-400 uppercase tracking-wider block">{p.brand || 'LAPTOPAI'}</span>
+                            <span className="text-[10px] font-bold text-indigo-600 dark:text-cyan-400 uppercase tracking-wider block">{p.brand || 'AI BUILD'}</span>
                             <Link to={`/products/${p.id}`} className="text-sm font-bold text-slate-900 dark:text-white hover:text-indigo-600 line-clamp-1">
                               {p.name}
                             </Link>

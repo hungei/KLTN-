@@ -11,7 +11,7 @@ import { fadeSlideUp, staggerContainer, EASE_PREMIUM } from '../utils/motion.js'
 const STORES = [
   {
     id: 1,
-    name: 'LAPTOPAI Flagship Quận 1',
+    name: 'AI BUILD Flagship Quận 1',
     address: '123 Lê Lợi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
     phone: '028.3822.8899',
     hours: '08:30 - 21:30 (Thứ 2 - Chủ Nhật)',
@@ -20,7 +20,7 @@ const STORES = [
   },
   {
     id: 2,
-    name: 'LAPTOPAI Cầu Giấy — Hà Nội',
+    name: 'AI BUILD Cầu Giấy — Hà Nội',
     address: '456 Xuân Thủy, Phường Dịch Vọng Hậu, Cầu Giấy, Hà Nội',
     phone: '024.3754.6688',
     hours: '08:30 - 21:30 (Thứ 2 - Chủ Nhật)',
@@ -29,7 +29,7 @@ const STORES = [
   },
   {
     id: 3,
-    name: 'LAPTOPAI Hải Châu — Đà Nẵng',
+    name: 'AI BUILD Hải Châu — Đà Nẵng',
     address: '78 Nguyễn Văn Linh, Quận Hải Châu, TP. Đà Nẵng',
     phone: '0236.3688.999',
     hours: '08:30 - 21:00 (Thứ 2 - Chủ Nhật)',
@@ -69,7 +69,7 @@ export default function Stores() {
         time: formData.time
       })
 
-      addToast('Đặt lịch trải nghiệm thành công! Chuyên viên LAPTOPAI sẽ liên hệ xác nhận trong 15 phút.', 'success')
+      addToast('Đặt lịch trải nghiệm thành công! Chuyên viên AI BUILD sẽ liên hệ xác nhận trong 15 phút.', 'success')
       setSubmittedApt(res.data?.appointment || { ...formData, store_location: selectedStore.name })
       setFormData({ name: '', phone: '', storeId: STORES[0].id, date: '', time: '' })
     } catch (err) {
@@ -93,7 +93,7 @@ export default function Stores() {
         </div>
         <h1 className="text-3xl sm:text-4xl font-black text-ink dark:text-white tracking-tight">Hệ Thống Showroom & Trải Nghiệm</h1>
         <p className="text-ink-muted dark:text-slate-400 text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">
-          Ghé thăm showroom của LAPTOPAI để trực tiếp trải nghiệm thực tế các dòng máy mới nhất, tự do test game, thử đồ họa và nhận tư vấn 1-1 từ chuyên gia.
+          Ghé thăm showroom của AI BUILD để trực tiếp trải nghiệm thực tế các dòng máy mới nhất, tự do test game, thử đồ họa và nhận tư vấn 1-1 từ chuyên gia.
         </p>
       </motion.div>
 

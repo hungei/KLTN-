@@ -263,7 +263,7 @@ export default function Support() {
               </p>
               <p className="flex items-center gap-2 bg-white/10 rounded-xl p-2.5">
                 <Mail className="h-4 w-4 text-cyan-300" />
-                <span>Email hỗ trợ: <strong className="text-white">support@laptopai.vn</strong></span>
+                <span>Email hỗ trợ: <strong className="text-white">support@aibuild.ap.vn</strong></span>
               </p>
               <p className="flex items-center gap-2 bg-white/10 rounded-xl p-2.5">
                 <Clock className="h-4 w-4 text-amber-300" />
