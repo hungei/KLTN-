@@ -74,6 +74,8 @@ scratch/
 .git_backup/
 sepay_final_audit_results.json
 server/uploads/
+KLTN_final/database/runtime_store.json
+KLTN_final/database/sync_postgres.sql
 
 # ==========================================
 # 6. BÁO CÁO WORD, BIỂU ĐỒ, ĐÁNH GIÁ & KIỂM THỬ (KHÔNG ĐẨY LÊN GITHUB)

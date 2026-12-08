@@ -936,6 +936,86 @@ class InMemoryStore:
                 p.image_urls = [pool[int(p.id) % len(pool)]]
                 changed = True
 
+        # Khử trùng lặp ảnh placeholder cục bộ (/images/linhkien/*.jpg, /images/pc/1_pc_gaming.jpg)
+        # và sửa các URL bị sai chéo danh mục (Case dùng ảnh PSU, Bàn phím dùng ảnh tản nhiệt AIO)
+        cross_cat_bad_prefixes = (
+            "https://lh3.googleusercontent.com/W2dVMV3LXhhdiIDF9djc_dvemAayc9zKyWHs0KDle",
+            "https://lh3.googleusercontent.com/vGUV7SfNBYDSc5JPQ6Gx7NGJ618vVD4pj5mRI4tHD",
+            "https://lh3.googleusercontent.com/iI8ifShh8dE1VMTgiytTgjWqN0_g6_IyDYD8xS-cD",
+        )
+        known_brands = (
+            "asus", "msi", "gigabyte", "asrock", "corsair", "kingston", "g.skill", "gskill",
+            "crucial", "samsung", "western digital", "wd", "seagate", "lexar", "kioxia",
+            "intel", "amd", "ryzen", "radeon", "sapphire", "nvidia", "rtx", "deepcool",
+            "thermalright", "cooler master", "nzxt", "lian li", "montech", "xigmatek",
+            "mik", "seasonic", "antec", "thermaltake", "royal kludge", "logitech", "razer",
+        )
+
+        def _norm_ct(prod: Product) -> str:
+            ct = (prod.component_type or "").lower().strip()
+            if ct in ("ssd", "hdd", "storage"):
+                return "storage"
+            if ct in ("vga", "gpu"):
+                return "gpu"
+            if ct in ("mobo", "mainboard"):
+                return "mainboard"
+            return ct
+
+        def _toks(text: str):
+            low = (text or "").lower()
+            b = {br for br in known_brands if br in low}
+            w = set(re.findall(r"[a-z0-9]{3,}", low))
+            return b, w
+
+        pool_by_ct: Dict[str, List[tuple]] = {}
+        for p in self.products.values():
+            first_u = (p.image_urls or [""])[0] if isinstance(p.image_urls, list) else ""
+            if not first_u or first_u.startswith("/images/") or first_u.startswith(cross_cat_bad_prefixes):
+                continue
+            ct = _norm_ct(p)
+            cat = (p.category or "").lower()
+            if cat == "linhkien" and ct:
+                pool_by_ct.setdefault(ct, []).append((first_u, p.name or ""))
+            elif cat == "accessory" and ct:
+                pool_by_ct.setdefault(f"acc_{ct}", []).append((first_u, p.name or ""))
+
+        assigned_urls = set()
+        for p in self.products.values():
+            first_u = (p.image_urls or [""])[0] if isinstance(p.image_urls, list) else ""
+            is_placeholder = first_u.startswith("/images/linhkien/") or first_u == "/images/pc/1_pc_gaming.jpg"
+            is_cross_bad = (
+                (p.id == 624 and first_u.startswith(cross_cat_bad_prefixes[0]))
+                or (p.id in (814, 815, 829, 826) and first_u.startswith(cross_cat_bad_prefixes[1:]))
+            )
+            if not (is_placeholder or is_cross_bad):
+                continue
+
+            if is_cross_bad:
+                pool_key = "case" if p.id == 624 else "acc_keyboard"
+            elif first_u == "/images/pc/1_pc_gaming.jpg":
+                pool_key = "case"
+            else:
+                pool_key = _norm_ct(p)
+
+            candidates = pool_by_ct.get(pool_key, [])
+            if not candidates:
+                continue
+            p_b, p_w = _toks(p.name or "")
+            best_u = None
+            best_score = -10**9
+            for cand_u, cand_name in candidates:
+                c_b, c_w = _toks(cand_name)
+                score = len(p_b & c_b) * 15 + len(p_w & c_w) * 3
+                if cand_u in assigned_urls:
+                    score -= 100
+                if score > best_score:
+                    best_score = score
+                    best_u = cand_u
+            if best_u and best_u != first_u:
+                p.image_urls = [best_u]
+                assigned_urls.add(best_u)
+                changed = True
+
         return changed
 
     def _load_from_disk(self) -> bool:
