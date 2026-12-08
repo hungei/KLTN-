@@ -322,8 +322,13 @@ def enrich_advisor_response(
         "upgrade_consultation",
         "component_comparison",
     }
+    is_no_product_advisory = (
+        execution_route == "budget_infeasible_advisory"
+        or any(k in enriched.lower() for k in ["không tìm được cấu hình", "chưa thể tìm được cấu hình", "chưa tìm được cấu hình"])
+    )
     if (
         intent in product_intents
+        and not is_no_product_advisory
         and re.search(r"\b\d{1,3}(?:[.,]\d{3})+\s*(?:VND|VNĐ|vnd|vnđ|đ|₫)\b", enriched)
         and "giỏ hàng" not in enriched.lower()
     ):

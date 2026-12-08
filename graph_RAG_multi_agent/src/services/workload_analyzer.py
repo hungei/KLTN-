@@ -894,6 +894,44 @@ def check_workload_budget_feasibility(user_question: str, budget_vnd: Optional[i
             "description": floor["description"],
         }
 
+    # Kiểm tra tính khả thi theo LINH KIỆN CỐ ĐỊNH khách yêu cầu (chặn thảm họa nghẽn cổ chai / quá nhiệt
+    # khi riêng 1 linh kiện cao cấp như i9-14900 (17.2M) hoặc RTX 4070 Ti (25M) đã chiếm >55% ngân sách!)
+    if not has_owned:
+        try:
+            from src.agents.nodes.deep_lane_nodes import resolve_fixed_components_from_neo4j
+            fixed_map = resolve_fixed_components_from_neo4j(user_question) or {}
+            for f_cat, f_info in fixed_map.items():
+                f_name = f_info.get("name", "")
+                f_price = int(f_info.get("price_vnd") or 0)
+                if f_price <= 0:
+                    continue
+                if f_cat == "CPU":
+                    # CPU đầu bảng (>=10M, TDP cao) cần main VRM tốt, tản nước/tháp đôi, SSD NVMe, nguồn chuẩn & GPU cân xứng
+                    min_for_fixed = max(int(f_price * 2.4), f_price + 18_000_000) if f_price >= 10_000_000 else max(12_000_000, f_price + 9_000_000)
+                elif f_cat == "GPU":
+                    min_for_fixed = max(int(f_price * 1.65), f_price + 13_000_000)
+                else:
+                    min_for_fixed = f_price + 10_000_000
+
+                min_for_fixed = int(round(min_for_fixed / 1_000_000)) * 1_000_000
+                if user_budget < min_for_fixed:
+                    return {
+                        "is_feasible": False,
+                        "infeasible_reason": "fixed_component_budget_insufficient",
+                        "fixed_category": f_cat,
+                        "fixed_component_name": f_name,
+                        "fixed_component_price": f_price,
+                        "workload_type": req.workload_type,
+                        "workload_label": req.workload_label,
+                        "budget_vnd": user_budget,
+                        "min_budget": min_for_fixed,
+                        "shortage": min_for_fixed - user_budget,
+                        "required_hardware": f"{f_cat} {f_name} kèm tản nhiệt, bo mạch, SSD NVMe và nguồn/GPU cân xứng",
+                        "description": f"ghép cấu hình cân đối và an toàn quanh {f_name}",
+                    }
+        except Exception:
+            pass
+
     return {
         "is_feasible": True,
         "workload_type": req.workload_type,
@@ -991,19 +1029,34 @@ def format_infeasible_budget_advisory(feasibility: Dict[str, Any], reference_bui
     required_hw = feasibility.get("required_hardware", "Phần cứng chuyên dụng đạt chuẩn")
     desc = feasibility.get("description", "đảm bảo hiệu năng ổn định")
 
+    if feasibility.get("infeasible_reason") == "fixed_component_budget_insufficient":
+        f_name = feasibility.get("fixed_component_name", "linh kiện bạn yêu cầu")
+        f_price = int(feasibility.get("fixed_component_price") or 0)
+        pct = int(round((f_price / float(budget_vnd)) * 100)) if budget_vnd > 0 else 0
+        lines = [
+            f"Hiện tại AI Build **chưa thể tìm được cấu hình phù hợp và cân đối** cho **{f_name}** trong tầm ngân sách **{budget_vnd:,} VND**.",
+            "",
+            f"- **Nguyên nhân:** Riêng **{f_name}** đã có giá **{f_price:,} VND** (chiếm khoảng **{pct}%** tổng ngân sách). Nếu cố ép đủ 8 linh kiện trong phần tiền còn lại (**{max(0, budget_vnd - f_price):,} VND**), hệ thống sẽ buộc phải cắt giảm quá mức xuống tản nhiệt yếu (dễ quá nhiệt/giảm xung), ổ cứng chậm hoặc card đồ họa yếu gây **nghẽn cổ chai nặng** — dùng thực tế sẽ rất kém ổn định.",
+            f"- **Mức ngân sách tối thiểu khuyến nghị:** Khoảng từ **{min_budget:,} VND** (cần thêm khoảng **{shortage:,} VND**) để ghép bo mạch, tản nhiệt, SSD NVMe, nguồn và card đồ họa xứng tầm với **{f_name}**.",
+            "",
+            "**Gợi ý 2 hướng xử lý cho bạn:**",
+            f"1. **Nâng ngân sách:** Bạn có thể nâng ngân sách lên khoảng **{min_budget:,} VND** để mình lên trọn bộ 8 linh kiện chạy mát, ổn định và phát huy hết sức mạnh của **{f_name}** không?",
+            f"2. **Giữ nguyên mức {budget_vnd:,} VND:** Nếu muốn chốt cứng trong tầm **{budget_vnd:,} VND**, mình có thể gợi ý đổi sang linh kiện cân bằng hơn để tổng thể dàn máy đạt hiệu năng thực tế cao nhất và không bị nghẽn cổ chai.",
+        ]
+        return "\n".join(lines)
+
     lines = [
-        "### 💡 LỜI KHUYÊN KỸ THUẬT: CÂN ĐỐI LẠI NGÂN SÁCH CHO CẤU HÌNH",
+        "### CÂN ĐỐI LẠI NGÂN SÁCH CHO CẤU HÌNH",
         "",
-        f"Dạ chào bạn, TechShop đã ghi nhận nhu cầu xây dựng cấu hình cho mục đích: **{workload_label}** với mức ngân sách dự kiến **{budget_vnd:,} VNĐ**.",
+        f"Chào bạn, AI Build đã ghi nhận nhu cầu xây dựng cấu hình cho mục đích **{workload_label}** với mức ngân sách dự kiến **{budget_vnd:,} VND**.",
         "",
-        f"Tuy nhiên, với mức ngân sách này hiện **hơi sát / chưa đủ** để đảm bảo ngưỡng linh kiện tối thiểu cho mục tiêu {desc}.",
-        f"Để dàn máy vận hành ổn định, không bị sụt nguồn hay giật lag khi tải nặng, mức ngân sách sàn thực tế cho linh kiện mới 100% trong kho cần khoảng từ **{min_budget:,} VNĐ** (chênh lệch khoảng {shortage:,} VNĐ).",
-        f"- **Yêu cầu phần cứng khuyến nghị tối thiểu:** {required_hw}.",
+        f"Tuy nhiên, hiện tại **chưa tìm được cấu hình phù hợp** trong tầm giá này để đáp ứng ổn định mục tiêu {desc}.",
+        f"Để dàn máy vận hành mát mẻ, bền bỉ và không bị nghẽn cổ chai, mức ngân sách tối thiểu thực tế cho linh kiện mới 100% cần khoảng từ **{min_budget:,} VND** (chênh lệch khoảng **{shortage:,} VND**).",
+        f"- **Yêu cầu phần cứng tối thiểu:** {required_hw}.",
         "",
-        "#### 💡 GỢI Ý CÁC PHƯƠNG ÁN TỐI ƯU DÀNH CHO BẠN:",
-        f"1. **Cân nhắc nâng nhẹ ngân sách:** Nếu có thể, bạn cân nhắc nâng ngân sách lên khoảng **{min_budget:,} VNĐ** để có trọn bộ linh kiện chính hãng mới 100% bảo hành 36 tháng.",
-        "2. **Tận dụng đồ họa tích hợp (iGPU) hoặc game nhẹ trước:** Nếu ngân sách cố định, bạn có thể chọn cấu hình dùng iGPU trước để tiết kiệm chi phí card đồ họa rời, sau này khi có thêm tài chính sẽ gắn thêm card sau.",
-        f"3. **Tư vấn linh kiện tối ưu chi phí (P/P):** Bạn có thể trao đổi thêm với shop để điều chỉnh nhẹ một vài linh kiện phụ (vỏ case, tản nhiệt) nhằm dồn tối đa tiền vào phần cứng cốt lõi.",
+        "**Gợi ý phương án cho bạn:**",
+        f"1. **Nâng ngân sách:** Bạn có thể nâng ngân sách lên khoảng **{min_budget:,} VND** để mình lên ngay cấu hình 8 linh kiện đạt chuẩn không?",
+        f"2. **Tối ưu theo mức {budget_vnd:,} VND:** Nếu giữ cố định ngân sách, bạn cho mình biết có thể hạ nhẹ yêu cầu (hoặc dùng đồ họa tích hợp trước rồi nâng cấp card rời sau) để mình ghép cấu hình phù hợp nhất nhé.",
     ]
 
     if reference_build and isinstance(reference_build, list) and len(reference_build) > 0:

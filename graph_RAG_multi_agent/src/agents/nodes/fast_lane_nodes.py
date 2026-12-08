@@ -1437,10 +1437,21 @@ def node_component_comparison_handler(state: PCBuildState) -> Dict[str, Any]:
         import re
         parts = re.split(r"\s+(?:và|va|vs|versus|hay|hoặc|với)\s+", query, flags=re.IGNORECASE)
         if len(parts) >= 2:
+            tail_strip_re = re.compile(
+                r"\s*(?:có\s+gì\s+khác\s+nhau|khác\s+gì\s+nhau|khác\s+nhau\s+(?:gì|ở\s+đâu|chỗ\s+nào|như\s+thế\s+nào)|"
+                r"nên\s+(?:chọn|mua|lấy)\s+(?:con|cái)\s+nào|(?:con|cái)\s+nào\s+(?:tốt|ngon|mạnh)\s+hơn|"
+                r"thì\s+sao|thế\s+nào|hơn|nhỉ|ạ|vậy|\?)\s*$",
+                flags=re.IGNORECASE,
+            )
+            head_strip_re = re.compile(
+                r"^(?:so\s+sánh|giữa|cho\s+(?:tôi|mình|em)\s+(?:hỏi|biết|so\s+sánh)|hỏi\s+về)\s+",
+                flags=re.IGNORECASE,
+            )
             for part in parts[:3]:
                 clean_p = part.replace("**", "").replace("*", "").replace("`", "").strip()
-                clean_p = re.sub(r"\s*(?:thì\s+sao|thế\s+nào|hơn|nhỉ|ạ|\?)\s*$", "", clean_p, flags=re.IGNORECASE).strip()
-                if clean_p.lower() not in noise_tokens:
+                clean_p = head_strip_re.sub("", clean_p).strip()
+                clean_p = tail_strip_re.sub("", clean_p).strip()
+                if clean_p and clean_p.lower() not in noise_tokens:
                     sub_comp = get_component_by_name(clean_p)
                     if sub_comp and not any(existing.get("name") == sub_comp.get("name") for existing in query_comps):
                         query_comps.append(sub_comp)
@@ -2914,37 +2925,63 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
             rows.append(tdp_row)
 
         comp_names_str = " vs ".join([c.get("name", "") for c in comps])
-        intro_text = f"Dạ chào bạn, dưới đây là bảng so sánh trực diện các thông số kỹ thuật và hiệu năng giữa **{comp_names_str}**:\n\n"
-        output = intro_text + f"### ⚖️ BẢNG SO SÁNH TRỰC DIỆN THÔNG SỐ VÀ HIỆU NĂNG CHI TIẾT\n\n" + "".join(rows)
+        intro_text = f"Dưới đây là bảng so sánh trực diện giữa **{comp_names_str}** tại AI Build:\n\n"
+        output = intro_text + "".join(rows)
 
-        # Phân tích ưu nhược điểm từng lựa chọn
-        output += "\n#### 🔍 Phân tích chi tiết từng lựa chọn:\n"
-        for c in comps:
-            pros = c.get("pros") or c.get("professional_pros") or "Hiệu năng ổn định, đáp ứng tốt nhu cầu."
-            cons = c.get("cons") or c.get("technical_cons") or "Cần lưu ý nguồn và khả năng tản nhiệt."
-            output += f"- **{c.get('name')}:**\n"
-            output += f"  + **Ưu điểm:** {pros}\n"
-            output += f"  + **Nhược điểm:** {cons}\n\n"
-
-        # Đánh giá và Lời khuyên dựa trên câu hỏi người dùng (đặc biệt là nhu cầu chơi game)
-        output += "#### 💡 Lời khuyên lựa chọn & Đánh giá (Verdict):\n"
-
-        # Tìm linh kiện có điểm chuyên gia cao nhất
+        # Tìm linh kiện có điểm chuyên gia cao nhất để lưu ngữ cảnh cho lượt sau
         sorted_by_score = sorted(comps, key=lambda x: (x.get("expert_score") or 0), reverse=True)
         best_comp = sorted_by_score[0]
         runner_up = sorted_by_score[1] if len(sorted_by_score) > 1 else None
 
-        is_gaming_focus = any(kw in q_user for kw in ["game", "chơi game", "gaming", "fps", "đồ họa"])
-        if is_gaming_focus:
-            output += f"- 🎮 **Khuyên dùng chơi game tốt nhất:** **{best_comp.get('name')}** (Điểm chuyên gia: `{best_comp.get('expert_score')}/10`).\n"
-            output += f"  + Đây là linh kiện có sức mạnh đồ họa và độ ổn định khung hình cao nhất trong danh sách, hỗ trợ các công nghệ dựng hình tiên tiến giúp chơi mượt mà các tựa game hiện đại.\n"
-            if runner_up:
-                p_best = best_comp.get('price_vnd') or 0
-                p_run = runner_up.get('price_vnd') or 0
-                if p_run and p_best and p_run < p_best:
-                    output += f"- 💰 **Phương án tối ưu chi phí (P/P):** **{runner_up.get('name')}** là lựa chọn kinh tế hơn, chênh lệch giá tốt nếu bạn muốn tiết kiệm ngân sách.\n"
+        # Dùng get_fast_llm() viết phần giải thích ưu/nhược điểm và điểm khác biệt bằng ngôn ngữ đời thường, dễ hiểu
+        # cho người dùng phổ thông (thay vì in nguyên chuỗi thông số thô PL2 253W / 24C/32T / UHD 770).
+        plain_analysis = ""
+        try:
+            from src.agents.definition import get_fast_llm
+            llm = get_fast_llm()
+            if llm:
+                comp_facts = []
+                for c in comps:
+                    comp_facts.append(
+                        f"- {c.get('name')} | Giá: {int(c.get('price_vnd') or 0):,} VND | "
+                        f"Cores/Threads: {c.get('cores')}/{c.get('threads')} | Boost: {c.get('boost_clock_ghz') or c.get('boost_clock_mhz')} | "
+                        f"VRAM: {c.get('vram_gb')} | TDP: {c.get('tdp_w') or c.get('base_tdp')} | "
+                        f"Ghi chú kỹ thuật kho: {c.get('pros') or c.get('professional_pros') or ''} / {c.get('cons') or c.get('technical_cons') or ''}"
+                    )
+                cmp_msgs = [
+                    {
+                        "role": "system",
+                        "content": (
+                            "Bạn là chuyên viên tư vấn phần cứng của AI Build — giải thích DỄ HIỂU cho người dùng phổ thông, không hàn lâm.\n"
+                            "NHIỆM VỤ: Từ bảng thông số thật của các sản phẩm đang so sánh, hãy viết ngắn gọn (~120-160 từ) theo đúng 3 phần:\n"
+                            "1. **Điểm khác biệt chính:** Nêu thẳng 1-2 điểm khác nhau thực tế nhất (VD: bản đuôi F không có đồ họa tích hợp nên bắt buộc gắn card rời, còn bản thường có sẵn để xuất hình khi chưa có card rời hoặc dùng dự phòng khi card lỗi; chênh lệch giá và sức mạnh thực tế).\n"
+                            "2. **Ưu & nhược điểm dễ hiểu:** Tóm tắt theo trải nghiệm sử dụng thật (mượt tác vụ nào, có nóng không, cần tản nhiệt/nguồn loại gì) — TUYỆT ĐỐI KHÔNG chép nguyên thuật ngữ khó hiểu kiểu 'PL2 253W', '24C/32T Raptor Lake', 'UHD 770', 'Cache 36MB' mà phải diễn giải ra ý nghĩa thực tế.\n"
+                            "3. **Nên chọn con nào:** Gợi ý rõ ràng ai nên chọn mẫu 1, ai nên chọn mẫu 2, kết bằng 1 câu hỏi mở ngắn.\n"
+                            "QUY TẮC: Không dùng icon/emoji, không vẽ lại bảng."
+                        ),
+                    },
+                    {
+                        "role": "user",
+                        "content": (
+                            f"Câu hỏi của khách: \"{state.get('user_query', '')}\"\n"
+                            f"Dữ liệu thật từ kho Neo4j:\n" + "\n".join(comp_facts)
+                        ),
+                    },
+                ]
+                resp = llm.call(cmp_msgs)
+                if resp and resp.strip():
+                    plain_analysis = resp.strip()
+        except Exception as _cmp_err:
+            print(f"[component_comparison] LLM plain analysis notice: {_cmp_err}")
+
+        if plain_analysis:
+            output += "\n" + plain_analysis + "\n"
         else:
-            output += f"- 🏆 **Lựa chọn hiệu năng cao nhất:** **{best_comp.get('name')}** là lựa chọn số 1 về hiệu năng tổng thể và công nghệ mới.\n"
+            output += "\n**Nhận xét nhanh:**\n"
+            output += f"- **{best_comp.get('name')}** đang là lựa chọn nhỉnh hơn về hiệu năng tổng thể."
+            if runner_up:
+                output += f" Nếu muốn tối ưu chi phí hơn, bạn có thể cân nhắc **{runner_up.get('name')}**."
+            output += "\n"
 
         if comps:
             try:

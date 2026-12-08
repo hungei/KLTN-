@@ -225,8 +225,9 @@ def resolve_fixed_components_from_neo4j(
             continue
         if len(tok) < 3 or generic_spec_re.match(tok):
             continue
-        # Loại bỏ số thuần ngắn không phải mã 4 chữ số phần cứng (VD: "100", "2024", "16")
-        if tok.isdigit() and not (len(tok) == 4 and int(tok) >= 1000 and not (2020 <= int(tok) <= 2030)):
+        # Loại bỏ số thuần ngắn không phải mã 4-5 chữ số phần cứng (VD: "100", "2024", "16");
+        # hỗ trợ đầy đủ cả mã GPU/AMD 4 số (4070, 7600) lẫn mã CPU Intel 5 số (12400, 13900, 14900)!
+        if tok.isdigit() and not (len(tok) in (4, 5) and int(tok) >= 1000 and not (2020 <= int(tok) <= 2030)):
             continue
 
         # Gom thêm hậu tố phân hạng đi liền sau (VD: 4070 + ti + super, 7700 + xt)
@@ -2506,6 +2507,32 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
                 comps["RAM"] = f"2 x {official_name}"
             else:
                 comps["RAM"] = official_name
+
+    # CHỐT CHẶN AN TOÀN THỰC TẾ (Post-Build Disaster Guard):
+    # Không bao giờ xuất cấu hình "đúng lý thuyết nhưng thảm họa thực tế" (quá nhiệt do tản yếu, nghẽn cổ chai nặng,
+    # hoặc máy >= 15 triệu mà chỉ có ổ cứng cơ HDD không có SSD).
+    disaster_reasons = []
+    if winner_comps.get("Cooler") and winner_comps.get("CPU"):
+        c_cool_check = check_cooler_cpu_compatibility(str(winner_comps["Cooler"]), str(winner_comps["CPU"]))
+        if c_cool_check.get("status") == "INCOMPATIBLE_COOLING_CAPACITY":
+            disaster_reasons.append(f"tản nhiệt ({winner_comps['Cooler']}) không đủ công suất làm mát cho {winner_comps['CPU']}")
+    storage_low = str(winner_comps.get("Storage") or "").lower()
+    if budget_ceiling >= 15_000_000 and storage_low and ("hdd" in storage_low and "ssd" not in storage_low and "nvme" not in storage_low):
+        disaster_reasons.append("không đủ ngân sách cho ổ cứng SSD NVMe (bị hạ xuống ổ HDD cơ rất chậm)")
+    if winner_comps.get("CPU") and winner_comps.get("GPU"):
+        bn_check = check_cpu_gpu_bottleneck(str(winner_comps["CPU"]), str(winner_comps["GPU"]), workload_type=w_type)
+        if str(bn_check.get("severity") or "").upper() == "CRITICAL":
+            disaster_reasons.append(f"nghẽn cổ chai nặng giữa {winner_comps['CPU']} và {winner_comps['GPU']}")
+
+    if disaster_reasons and budget_ceiling > 0:
+        suggested_up = int(round(max(budget_ceiling * 1.35, budget_ceiling + 10_000_000) / 1_000_000)) * 1_000_000
+        reasons_str = "; ".join(disaster_reasons)
+        refusal_msg = (
+            f"Hiện tại AI Build **không tìm được cấu hình phù hợp và an toàn** trong tầm ngân sách **{budget_ceiling:,} VND** với các yêu cầu linh kiện hiện tại.\n\n"
+            f"- **Lý do kỹ thuật:** Nếu cố ép đủ 8 món trong mức giá này sẽ phát sinh lỗi thực tế nghiêm trọng ({reasons_str}), khiến máy chạy kém ổn định và lãng phí tiền đầu tư.\n"
+            f"- **Đề xuất:** Bạn có thể **nâng ngân sách thêm lên khoảng {suggested_up:,} VND** để dàn máy chạy mát, mượt và cân đối không? Hoặc nếu muốn giữ nguyên mức **{budget_ceiling:,} VND**, mình có thể gợi ý đổi sang CPU/GPU cân bằng hơn nhé."
+        )
+        return {"final_output": refusal_msg}
 
     # Sinh bảng Markdown tiền định bằng Python thuần
     deterministic_table, winner_price = render_deterministic_markdown_table(winner_comps, budget_ceiling, owned_categories=owned_cats)
