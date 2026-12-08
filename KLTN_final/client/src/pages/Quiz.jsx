@@ -241,7 +241,7 @@ export default function Quiz() {
                   className={`flex flex-col text-left p-4 rounded-2xl border transition-all cursor-pointer relative group ${
                     isSelected
                       ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/40 ring-2 ring-indigo-200 dark:ring-indigo-900 shadow-sm'
-                      : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-850 hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-slate-50/70 dark:hover:bg-slate-800/60'
+                      : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/80 hover:border-indigo-300 dark:hover:border-indigo-500 hover:bg-slate-50/70 dark:hover:bg-slate-800'
                   }`}
                 >
                   {opt.badge && (

@@ -5,6 +5,9 @@ export default {
   theme: {
     extend: {
       colors: {
+        slate: {
+          850: '#162032',
+        },
         brand: {
           50:  '#EFF6FF',
           100: '#DBEAFE',
