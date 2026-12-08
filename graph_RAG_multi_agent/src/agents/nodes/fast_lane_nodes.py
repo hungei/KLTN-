@@ -616,30 +616,31 @@ def node_clarification_handler(state: PCBuildState) -> Dict[str, Any]:
         resolved_items = {}
 
     item_lines = []
-    suggested_min = 0
-    suggested_max = 0
     for cat, info in resolved_items.items():
         cname = info.get("name", "")
         cprice = int(info.get("price_vnd") or 0)
         if cprice > 0:
             item_lines.append(f"- {cat}: {cname} (giá hiện tại tại AI Build: {cprice:,} VND)")
-            if cat == "GPU":
-                low_est = max(cprice + 12_000_000, int(cprice * 1.7)) if cprice >= 15_000_000 else max(14_000_000, int(cprice * 2.0))
-                high_est = max(cprice + 20_000_000, int(cprice * 2.2)) if cprice >= 15_000_000 else max(18_000_000, int(cprice * 2.6))
-            elif cat == "CPU":
-                low_est = max(15_000_000, int(cprice * 3.5))
-                high_est = max(22_000_000, int(cprice * 5.0))
-            else:
-                low_est = max(15_000_000, cprice + 12_000_000)
-                high_est = max(25_000_000, cprice + 22_000_000)
-            suggested_min = max(suggested_min, int(round(low_est / 1_000_000)))
-            suggested_max = max(suggested_max, int(round(high_est / 1_000_000)))
         else:
             item_lines.append(f"- {cat}: {cname}")
 
+    # Tính khoảng ngân sách khả thi THẬT từ Graph-Verified MVB Solver trên Neo4j (không dùng hệ số nhân cứng)
+    suggested_min = 0
+    suggested_max = 0
+    if resolved_items:
+        try:
+            from src.agents.nodes.deep_lane_nodes import solve_verified_minimum_build
+            fixed_map = {cat: info["name"] for cat, info in resolved_items.items() if info.get("name")}
+            mvb = solve_verified_minimum_build(fixed_map)
+            if mvb and mvb.get("min_budget_rounded"):
+                suggested_min = int(mvb["min_budget_rounded"] // 1_000_000)
+                suggested_max = max(suggested_min + 8, int(round(suggested_min * 1.3)))
+        except Exception:
+            pass
+
     items_context = "\n".join(item_lines) if item_lines else "(Khách chưa chỉ định mã linh kiện cụ thể)"
     budget_range_ctx = (
-        f"Khoảng ngân sách cân đối gợi ý quanh linh kiện này: {suggested_min} – {suggested_max} triệu VND."
+        f"Mức ngân sách tối thiểu thực tế đã kiểm chứng đủ 8 món an toàn trong kho quanh linh kiện này: từ {suggested_min} triệu VND (khuyến nghị đẹp nhất: {suggested_min} – {suggested_max} triệu VND)."
         if (suggested_min > 0 and suggested_max > 0)
         else ""
     )

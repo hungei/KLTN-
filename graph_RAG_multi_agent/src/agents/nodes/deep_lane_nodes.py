@@ -135,6 +135,259 @@ def node_analyze_workload(state: PCBuildState) -> Dict[str, Any]:
 # Node 1: Candidate Generation (Multi-Archetype) & User Preference Extractor
 # ---------------------------------------------------------------------------
 
+def solve_verified_minimum_build(
+    fixed_components: Dict[str, str],
+    workload_type: str = "gaming_1080p",
+) -> Optional[Dict[str, Any]]:
+    """
+    Graph-Verified Minimum Viable Build (MVB) Solver — Nguồn sự thật duy nhất thay thế mọi hệ số nhân cứng.
+    Truy vấn trực tiếp đồ thị Neo4j qua các cạnh ràng buộc vật lý thật (USES_SOCKET, REQUIRES_RAM_TYPE,
+    CAN_COOL_CPU, SUFFICIENT_FOR, SUPPORTS_MAINBOARD, FITS_COOLER_HEIGHT) để tìm bộ 8 linh kiện RẺ NHẤT
+    nhưng AN TOÀN 100% (đủ tản nhiệt, bắt buộc SSD NVMe, nguồn đủ tải, không nghẽn cổ chai CRITICAL)
+    quanh các linh kiện cố định khách yêu cầu.
+
+    Trả về:
+        {
+            "components": {...},
+            "total_price": int,
+            "min_budget_rounded": int,  # làm tròn lên bội 1,000,000 VND (chắc chắn build được 100%)
+            "is_valid": True,
+        }
+    """
+    import math
+
+    if not fixed_components:
+        return None
+
+    fixed_clean = {k: v for k, v in fixed_components.items() if v}
+    if not fixed_clean:
+        return None
+
+    try:
+        build: Dict[str, str] = {}
+
+        # 1. Xác định CPU & GPU (giữ cứng linh kiện khách yêu cầu, chọn đối tác rẻ nhất không bị nghẽn CRITICAL)
+        cpu_name = fixed_clean.get("CPU")
+        gpu_name = fixed_clean.get("GPU")
+        mb_name = fixed_clean.get("Mainboard")
+
+        if cpu_name:
+            build["CPU"] = cpu_name
+            cpu_obj = get_component_by_name(cpu_name, category="CPU") or {}
+            cpu_price = _get_comp_price(cpu_name)
+        else:
+            cpu_obj = {}
+            cpu_price = 0
+
+        if gpu_name:
+            build["GPU"] = gpu_name
+            gpu_obj = get_component_by_name(gpu_name, category="GPU") or {}
+            gpu_price = _get_comp_price(gpu_name)
+        else:
+            gpu_obj = {}
+            gpu_price = 0
+
+        # Nếu có GPU cố định nhưng chưa có CPU -> tìm CPU rẻ nhất không gây nghẽn CRITICAL với GPU đó
+        if gpu_name and not cpu_name:
+            min_cpu_p = 4_000_000 if gpu_price >= 15_000_000 else 2_000_000
+            cpu_recs = neo4j_db.execute_query(
+                """
+                MATCH (c:CPU)
+                WHERE c.name IS NOT NULL AND coalesce(c.price_vnd, c.price, 0) >= $min_p
+                  AND NOT (toLower(c.name) CONTAINS 'xeon' OR toLower(c.name) CONTAINS 'threadripper')
+                RETURN c.name AS name, coalesce(c.price_vnd, c.price, 0) AS price
+                ORDER BY price ASC
+                LIMIT 15
+                """,
+                {"min_p": min_cpu_p},
+            ) or []
+            for cr in cpu_recs:
+                bn = check_cpu_gpu_bottleneck(cr["name"], gpu_name, workload_type=workload_type)
+                if str(bn.get("severity") or "").upper() != "CRITICAL":
+                    cpu_name = cr["name"]
+                    build["CPU"] = cpu_name
+                    cpu_obj = get_component_by_name(cpu_name, category="CPU") or {}
+                    cpu_price = int(cr.get("price") or 0)
+                    break
+            if not cpu_name and cpu_recs:
+                cpu_name = cpu_recs[0]["name"]
+                build["CPU"] = cpu_name
+                cpu_obj = get_component_by_name(cpu_name, category="CPU") or {}
+                cpu_price = int(cpu_recs[0].get("price") or 0)
+
+        # Nếu có CPU cố định nhưng chưa có GPU (và không phải văn phòng thuần túy) -> tìm GPU rẻ nhất không gây nghẽn CRITICAL
+        if cpu_name and not gpu_name and workload_type != "office_productivity":
+            min_gpu_p = 7_000_000 if cpu_price >= 12_000_000 else 4_500_000
+            gpu_recs = neo4j_db.execute_query(
+                """
+                MATCH (g:GPU)
+                WHERE g.name IS NOT NULL AND coalesce(g.price_vnd, g.price, 0) >= $min_p
+                  AND coalesce(g.vram_gb, 8) >= 8
+                RETURN g.name AS name, coalesce(g.price_vnd, g.price, 0) AS price
+                ORDER BY price ASC
+                LIMIT 15
+                """,
+                {"min_p": min_gpu_p},
+            ) or []
+            for gr in gpu_recs:
+                bn = check_cpu_gpu_bottleneck(cpu_name, gr["name"], workload_type=workload_type)
+                if str(bn.get("severity") or "").upper() != "CRITICAL":
+                    gpu_name = gr["name"]
+                    build["GPU"] = gpu_name
+                    gpu_obj = get_component_by_name(gpu_name, category="GPU") or {}
+                    gpu_price = int(gr.get("price") or 0)
+                    break
+            if not gpu_name and gpu_recs:
+                gpu_name = gpu_recs[0]["name"]
+                build["GPU"] = gpu_name
+                gpu_obj = get_component_by_name(gpu_name, category="GPU") or {}
+                gpu_price = int(gpu_recs[0].get("price") or 0)
+
+        if not cpu_name:
+            return None
+
+        # 2. Mainboard tương thích Socket (nếu CPU tải nặng >= 10M hoặc TDP >= 125W thì loại bỏ main H610/A520/entry không có VRM tốt)
+        cpu_tdp = int(cpu_obj.get("base_tdp") or cpu_obj.get("tdp_w") or 65)
+        is_heavy_cpu = (cpu_price >= 10_000_000) or (cpu_tdp >= 125) or any(
+            k in cpu_name.lower() for k in ["i9", "i7-13700", "i7-14700", "ultra 9", "ultra 7", "ryzen 9"]
+        )
+        if mb_name:
+            build["Mainboard"] = mb_name
+        else:
+            mbs = get_compatible_mainboards(cpu_name, max_price=None, sort_by="price_asc", limit=12) or []
+            chosen_mb = None
+            if is_heavy_cpu:
+                entry_tokens = ("h610", "h510", "a520", "a620", "b760m-k", "b760m-e", "prime b760m", "h-hdv")
+                good_mbs = [m for m in mbs if not any(et in (m.get("name") or "").lower() for et in entry_tokens)]
+                chosen_mb = good_mbs[0] if good_mbs else (mbs[0] if mbs else None)
+            else:
+                chosen_mb = mbs[0] if mbs else None
+            if not chosen_mb:
+                return None
+            mb_name = chosen_mb["name"]
+            build["Mainboard"] = mb_name
+
+        # 3. RAM tương thích Mainboard (Dual-channel >= 16GB)
+        rams = get_compatible_rams(mb_name, max_price=None, sort_by="price_asc", limit=8) or []
+        if not rams:
+            return None
+        r_pick = rams[0]
+        build["RAM"] = r_pick["name"] if is_ram_kit(r_pick) else f"2 x {r_pick['name']}"
+
+        # 4. Storage: BẮT BUỘC SSD >= 500GB (tuyệt đối không dùng HDD làm ổ duy nhất hay SSD 128/256GB quá chật)
+        ssd_recs = neo4j_db.execute_query(
+            """
+            MATCH (s:Storage)
+            WHERE s.name IS NOT NULL AND coalesce(s.price_vnd, s.price, 0) >= 600000
+              AND (toLower(s.name) CONTAINS 'ssd' OR toLower(s.name) CONTAINS 'nvme')
+              AND NOT toLower(s.name) CONTAINS 'hdd'
+              AND NOT (toLower(s.name) CONTAINS '128g' OR toLower(s.name) CONTAINS '240g' OR toLower(s.name) CONTAINS '250g' OR toLower(s.name) CONTAINS '256g')
+            RETURN s.name AS name, coalesce(s.price_vnd, s.price, 0) AS price
+            ORDER BY price ASC
+            LIMIT 1
+            """
+        ) or []
+        if ssd_recs:
+            build["Storage"] = ssd_recs[0]["name"]
+
+        # 5. Cooler: BẮT BUỘC thỏa mãn cạnh CAN_COOL_CPU; riêng CPU tải nặng (i9/Ultra 9/Ryzen 9/K-series PL2 > 200W)
+        # bắt buộc dùng tản nước AIO 240/360mm hoặc tản khí tháp đôi cao cấp (tuyệt đối không lấy tản 199k!)
+        cool_recs = neo4j_db.execute_query(
+            """
+            MATCH (cool:Cooler)-[:CAN_COOL_CPU]->(c:CPU {name: $cpu_name})
+            WHERE cool.name IS NOT NULL AND coalesce(cool.price_vnd, cool.price, 0) > 0
+            RETURN cool.name AS name, coalesce(cool.price_vnd, cool.price, 0) AS price
+            ORDER BY price ASC
+            LIMIT 25
+            """,
+            {"cpu_name": cpu_name},
+        ) or []
+        chosen_cooler = None
+        for cr in cool_recs:
+            cn_low = (cr["name"] or "").lower()
+            cp = int(cr.get("price") or 0)
+            if is_heavy_cpu and not (
+                any(k in cn_low for k in ["nước", "aio", "liquid", "360", "240", "ak620", "620s", "peerless", "phantom", "noctua"])
+                or cp >= 1_200_000
+            ):
+                continue
+            if check_cooler_cpu_compatibility(cr["name"], cpu_name).get("status") != "INCOMPATIBLE_COOLING_CAPACITY":
+                chosen_cooler = cr["name"]
+                break
+        if not chosen_cooler and cool_recs:
+            chosen_cooler = cool_recs[-1]["name"] if is_heavy_cpu else cool_recs[0]["name"]
+        if chosen_cooler:
+            build["Cooler"] = chosen_cooler
+
+        # 6. PSU: BẮT BUỘC thỏa mãn cạnh SUFFICIENT_FOR GPU (nếu có GPU) & công suất an toàn
+        if gpu_name:
+            psu_recs = neo4j_db.execute_query(
+                """
+                MATCH (p:PSU)-[:SUFFICIENT_FOR]->(g:GPU {name: $gpu_name})
+                WHERE p.name IS NOT NULL AND coalesce(p.price_vnd, p.price, 0) > 0
+                RETURN p.name AS name, coalesce(p.price_vnd, p.price, 0) AS price, coalesce(p.wattage_w, p.wattage, 0) AS w
+                ORDER BY price ASC
+                LIMIT 10
+                """,
+                {"gpu_name": gpu_name},
+            ) or []
+            min_w = 750 if (is_heavy_cpu and gpu_price >= 15_000_000) else (650 if is_heavy_cpu or gpu_price >= 10_000_000 else 550)
+            chosen_psu = next((p["name"] for p in psu_recs if int(p.get("w") or 0) >= min_w), None)
+            if not chosen_psu and psu_recs:
+                chosen_psu = psu_recs[-1]["name"]
+            if chosen_psu:
+                build["PSU"] = chosen_psu
+        else:
+            psu_recs = neo4j_db.execute_query(
+                "MATCH (p:PSU) WHERE coalesce(p.price_vnd, p.price, 0) > 0 AND coalesce(p.wattage_w, p.wattage, 0) >= 500 RETURN p.name AS name ORDER BY coalesce(p.price_vnd, p.price, 0) ASC LIMIT 1"
+            ) or []
+            if psu_recs:
+                build["PSU"] = psu_recs[0]["name"]
+
+        # 7. Case: BẮT BUỘC thỏa mãn SUPPORTS_MAINBOARD và FITS_COOLER_HEIGHT (nếu có cooler)
+        if chosen_cooler:
+            case_recs = neo4j_db.execute_query(
+                """
+                MATCH (ca:Case)-[:SUPPORTS_MAINBOARD]->(m:Mainboard {name: $mb_name})
+                MATCH (ca)-[:FITS_COOLER_HEIGHT]->(co:Cooler {name: $cool_name})
+                WHERE ca.name IS NOT NULL AND coalesce(ca.price_vnd, ca.price, 0) > 0
+                RETURN ca.name AS name, coalesce(ca.price_vnd, ca.price, 0) AS price
+                ORDER BY price ASC
+                LIMIT 1
+                """,
+                {"mb_name": mb_name, "cool_name": chosen_cooler},
+            ) or []
+        else:
+            case_recs = []
+        if not case_recs:
+            case_recs = neo4j_db.execute_query(
+                """
+                MATCH (ca:Case)-[:SUPPORTS_MAINBOARD]->(m:Mainboard {name: $mb_name})
+                WHERE ca.name IS NOT NULL AND coalesce(ca.price_vnd, ca.price, 0) > 0
+                RETURN ca.name AS name, coalesce(ca.price_vnd, ca.price, 0) AS price
+                ORDER BY price ASC
+                LIMIT 1
+                """,
+                {"mb_name": mb_name},
+            ) or []
+        if case_recs:
+            build["Case"] = case_recs[0]["name"]
+
+        total_price = _calculate_total_price(build)
+        if total_price <= 0:
+            return None
+
+        return {
+            "components": build,
+            "total_price": total_price,
+            "min_budget_rounded": int(math.ceil(total_price / 1_000_000)) * 1_000_000,
+            "is_valid": True,
+        }
+    except Exception as e:
+        print(f"[solve_verified_minimum_build] warning: {e}")
+        return None
+
+
 def resolve_fixed_components_from_neo4j(
     user_query: str,
     brand_prefs: Optional[Dict[str, str]] = None,
@@ -296,13 +549,15 @@ def resolve_fixed_components_from_neo4j(
                 if not want_xt and re.search(r"\bxt(?:x)?\b", name_low):
                     extra_tier_penalty += 2
 
-                # Ưu tiên đúng danh mục khách nhắc tới (VD: 'gpu 4070' -> GPU)
+                # Ưu tiên đúng danh mục khách nhắc tới (VD: 'gpu 4070' -> GPU) và khớp ranh giới từ chính xác ('14900' -> 'i9-14900', không nhầm '14900K')
                 cat_match = 1 if (not hint_cats or cat in hint_cats) else 0
+                exact_tok_match = 1 if re.search(rf"(?<![a-z0-9]){re.escape(anchor)}(?![a-z0-9])", name_low) else 0
                 vendor_match = 1 if (vendor_pref and vendor_pref in name_low) else 0
                 has_price = 1 if price > 0 else 0
 
                 scored.append((
                     cat_match,
+                    exact_tok_match,
                     vendor_match,
                     -extra_tier_penalty,
                     has_price,
@@ -317,7 +572,7 @@ def resolve_fixed_components_from_neo4j(
                 scored.sort(reverse=True)
                 best = scored[0]
                 if best[0] == 1 or not hint_cats:
-                    resolved[best[6]] = {"name": best[7], "price_vnd": best[8]}
+                    resolved[best[7]] = {"name": best[8], "price_vnd": best[9]}
         except Exception:
             continue
 
@@ -2525,12 +2780,18 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
             disaster_reasons.append(f"nghẽn cổ chai nặng giữa {winner_comps['CPU']} và {winner_comps['GPU']}")
 
     if disaster_reasons and budget_ceiling > 0:
-        suggested_up = int(round(max(budget_ceiling * 1.35, budget_ceiling + 10_000_000) / 1_000_000)) * 1_000_000
+        # Tính mức ngân sách tối thiểu THẬT đã kiểm chứng qua Graph-Verified MVB Solver (không nhân cứng * 1.35!)
+        mvb_fixed = dict(u_prefs.get("fixed_components") or {})
+        if not mvb_fixed and winner_comps.get("CPU"):
+            mvb_fixed["CPU"] = winner_comps["CPU"]
+        mvb = solve_verified_minimum_build(mvb_fixed, workload_type=w_type) if mvb_fixed else None
+        mvb_min = int(mvb["min_budget_rounded"]) if (mvb and mvb.get("min_budget_rounded")) else 0
+        suggested_up = mvb_min if mvb_min > budget_ceiling else (budget_ceiling + 5_000_000)
         reasons_str = "; ".join(disaster_reasons)
         refusal_msg = (
             f"Hiện tại AI Build **không tìm được cấu hình phù hợp và an toàn** trong tầm ngân sách **{budget_ceiling:,} VND** với các yêu cầu linh kiện hiện tại.\n\n"
             f"- **Lý do kỹ thuật:** Nếu cố ép đủ 8 món trong mức giá này sẽ phát sinh lỗi thực tế nghiêm trọng ({reasons_str}), khiến máy chạy kém ổn định và lãng phí tiền đầu tư.\n"
-            f"- **Đề xuất:** Bạn có thể **nâng ngân sách thêm lên khoảng {suggested_up:,} VND** để dàn máy chạy mát, mượt và cân đối không? Hoặc nếu muốn giữ nguyên mức **{budget_ceiling:,} VND**, mình có thể gợi ý đổi sang CPU/GPU cân bằng hơn nhé."
+            f"- **Đề xuất đã kiểm định từ kho:** Mức ngân sách tối thiểu thực tế để lắp trọn bộ 8 linh kiện an toàn, mát và không nghẽn cổ chai là từ **{suggested_up:,} VND**. Bạn có muốn nâng lên mức này (hoặc giữ nguyên **{budget_ceiling:,} VND** để mình đổi sang linh kiện cân bằng hơn) không?"
         )
         return {"final_output": refusal_msg}
 

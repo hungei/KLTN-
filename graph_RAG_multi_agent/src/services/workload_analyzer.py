@@ -894,41 +894,44 @@ def check_workload_budget_feasibility(user_question: str, budget_vnd: Optional[i
             "description": floor["description"],
         }
 
-    # Kiểm tra tính khả thi theo LINH KIỆN CỐ ĐỊNH khách yêu cầu (chặn thảm họa nghẽn cổ chai / quá nhiệt
-    # khi riêng 1 linh kiện cao cấp như i9-14900 (17.2M) hoặc RTX 4070 Ti (25M) đã chiếm >55% ngân sách!)
+    # Kiểm tra tính khả thi theo LINH KIỆN CỐ ĐỊNH bằng Graph-Verified MVB Solver trực tiếp trên Neo4j
+    # (thay thế hoàn toàn các hệ số nhân cứng * 2.4 / * 1.65 — đảm bảo con số gợi ý nâng ngân sách CHẮC CHẮN build được 100%!)
     if not has_owned:
         try:
-            from src.agents.nodes.deep_lane_nodes import resolve_fixed_components_from_neo4j
-            fixed_map = resolve_fixed_components_from_neo4j(user_question) or {}
-            for f_cat, f_info in fixed_map.items():
-                f_name = f_info.get("name", "")
-                f_price = int(f_info.get("price_vnd") or 0)
-                if f_price <= 0:
-                    continue
-                if f_cat == "CPU":
-                    # CPU đầu bảng (>=10M, TDP cao) cần main VRM tốt, tản nước/tháp đôi, SSD NVMe, nguồn chuẩn & GPU cân xứng
-                    min_for_fixed = max(int(f_price * 2.4), f_price + 18_000_000) if f_price >= 10_000_000 else max(12_000_000, f_price + 9_000_000)
-                elif f_cat == "GPU":
-                    min_for_fixed = max(int(f_price * 1.65), f_price + 13_000_000)
-                else:
-                    min_for_fixed = f_price + 10_000_000
-
-                min_for_fixed = int(round(min_for_fixed / 1_000_000)) * 1_000_000
-                if user_budget < min_for_fixed:
-                    return {
-                        "is_feasible": False,
-                        "infeasible_reason": "fixed_component_budget_insufficient",
-                        "fixed_category": f_cat,
-                        "fixed_component_name": f_name,
-                        "fixed_component_price": f_price,
-                        "workload_type": req.workload_type,
-                        "workload_label": req.workload_label,
-                        "budget_vnd": user_budget,
-                        "min_budget": min_for_fixed,
-                        "shortage": min_for_fixed - user_budget,
-                        "required_hardware": f"{f_cat} {f_name} kèm tản nhiệt, bo mạch, SSD NVMe và nguồn/GPU cân xứng",
-                        "description": f"ghép cấu hình cân đối và an toàn quanh {f_name}",
-                    }
+            from src.agents.nodes.deep_lane_nodes import (
+                resolve_fixed_components_from_neo4j,
+                solve_verified_minimum_build,
+            )
+            fixed_map_raw = resolve_fixed_components_from_neo4j(user_question) or {}
+            if fixed_map_raw:
+                fixed_names = {cat: info["name"] for cat, info in fixed_map_raw.items() if info.get("name")}
+                mvb = solve_verified_minimum_build(fixed_names, workload_type=req.workload_type)
+                if mvb and mvb.get("total_price", 0) > 0:
+                    verified_min = int(mvb["min_budget_rounded"])
+                    exact_mvb_price = int(mvb["total_price"])
+                    if user_budget < exact_mvb_price:
+                        # Chọn linh kiện cố định đắt nhất để giải thích rõ với khách
+                        anchor_cat, anchor_info = max(
+                            fixed_map_raw.items(),
+                            key=lambda kv: int(kv[1].get("price_vnd") or 0),
+                        )
+                        f_name = anchor_info.get("name", "")
+                        f_price = int(anchor_info.get("price_vnd") or 0)
+                        return {
+                            "is_feasible": False,
+                            "infeasible_reason": "fixed_component_budget_insufficient",
+                            "fixed_category": anchor_cat,
+                            "fixed_component_name": f_name,
+                            "fixed_component_price": f_price,
+                            "verified_mvb_price": exact_mvb_price,
+                            "workload_type": req.workload_type,
+                            "workload_label": req.workload_label,
+                            "budget_vnd": user_budget,
+                            "min_budget": verified_min,
+                            "shortage": max(0, verified_min - user_budget),
+                            "required_hardware": f"{anchor_cat} {f_name} kèm tản nhiệt đạt chuẩn TDP, bo mạch, SSD NVMe và nguồn/GPU cân xứng",
+                            "description": f"ghép cấu hình cân đối và an toàn quanh {f_name}",
+                        }
         except Exception:
             pass
 

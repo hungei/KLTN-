@@ -29,25 +29,23 @@ def should_refine_loop(state: PCBuildState) -> str:
 
 def _estimate_balanced_budget_from_neo4j(query: str) -> int:
     """
-    Tính ngân sách cân đối tối thiểu dựa trên giá thật của linh kiện cố định trong Neo4j
-    (dùng khi khách nêu ngân sách dạng ngưỡng sàn `floor`, VD: 'trên 30 triệu' + 'chip i9').
+    Tính ngân sách khả thi thực tế trực tiếp từ Graph-Verified MVB Solver trên Neo4j
+    (thay thế hoàn toàn các hệ số nhân cứng * 2.0 / * 4.0).
     """
     try:
-        from src.agents.nodes.deep_lane_nodes import resolve_fixed_components_from_neo4j
+        from src.agents.nodes.deep_lane_nodes import (
+            resolve_fixed_components_from_neo4j,
+            solve_verified_minimum_build,
+        )
         resolved = resolve_fixed_components_from_neo4j(query) or {}
-        est = 0
-        for cat, info in resolved.items():
-            price = int(info.get("price_vnd") or 0)
-            if price <= 0:
-                continue
-            if cat == "GPU":
-                cand = max(price + 16_000_000, int(price * 2.0)) if price >= 15_000_000 else max(16_000_000, int(price * 2.3))
-            elif cat == "CPU":
-                cand = max(20_000_000, int(price * 4.0))
-            else:
-                cand = max(20_000_000, price + 16_000_000)
-            est = max(est, int(round(cand / 1_000_000)) * 1_000_000)
-        return est
+        if not resolved:
+            return 0
+        fixed_map = {cat: info["name"] for cat, info in resolved.items() if info.get("name")}
+        mvb = solve_verified_minimum_build(fixed_map)
+        if mvb and mvb.get("min_budget_rounded"):
+            # Thêm biên thoáng ~15% trên mức sàn đã kiểm chứng để chế độ floor có không gian tối ưu hiệu năng
+            return int(round((mvb["min_budget_rounded"] * 1.15) / 1_000_000)) * 1_000_000
+        return 0
     except Exception:
         return 0
 
