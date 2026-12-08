@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import {
-  ArrowLeftRight, Cpu, LayoutGrid, ShieldCheck, ShoppingCart,
+  ArrowLeftRight, BrainCircuit, Cpu, LayoutGrid, ShieldCheck, ShoppingCart,
   User, LogOut, ClipboardList, Shield, Menu, X, ChevronDown, UserCircle, Bell, Search, Sun, Moon, Package, Gift, Zap, Loader2,
   Newspaper
 } from 'lucide-react'
@@ -17,10 +17,11 @@ import aiBuildLogo from '../../assets/images/ai_build_logo.jpg'
 
 const NAV_LINKS = [
   { to: '/products', label: 'Sản phẩm',  icon: LayoutGrid },
-  { to: '/builder',  label: 'PC 3D', icon: Cpu        },
-  { to: '/compare',  label: 'So sánh', icon: ArrowLeftRight },
-  { to: '/warranty', label: 'Bảo hành', icon: ShieldCheck },
-  { to: '/news',     label: 'Tin tức',  icon: Newspaper   },
+  { to: '/builder',  label: 'PC 3D',     icon: Cpu        },
+  { to: '/quiz',     label: 'Chọn máy',  icon: BrainCircuit },
+  { to: '/compare',  label: 'So sánh',   icon: ArrowLeftRight },
+  { to: '/warranty', label: 'Bảo hành',  icon: ShieldCheck },
+  { to: '/news',     label: 'Tin tức',   icon: Newspaper   },
 ]
 
 export default function Header() {
@@ -214,7 +215,7 @@ export default function Header() {
                         aria-current={active ? 'page' : undefined}
                         className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition-all ${
                           active
-                            ? 'bg-[#dbeafe] text-slate-900 shadow-xs font-bold'
+                            ? 'bg-[#dbeafe] text-slate-900 dark:bg-blue-600 dark:text-white shadow-xs font-bold'
                             : 'text-slate-100 hover:bg-slate-700/70 hover:text-white'
                         }`}
                       >

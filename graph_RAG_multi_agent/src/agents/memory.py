@@ -24,6 +24,8 @@ class BuildContextMemory:
         self._last_budgets: Dict[str, int] = {}
         # Lưu trữ yêu cầu build PC đang chờ người dùng bổ sung thông tin (Clarification First)
         self._pending_clarifications: Dict[str, Dict[str, Any]] = {}
+        # Lưu trữ danh sách phương án có cấu trúc (1, 2, ...) đang chờ người dùng chọn ở lượt kế tiếp
+        self._pending_options: Dict[str, Dict[str, Any]] = {}
         # Theo dõi thời gian truy cập gần nhất của mỗi session để tự động dọn dẹp (TTL + LRU)
         self._session_last_access: Dict[str, float] = {}
 
@@ -68,6 +70,32 @@ class BuildContextMemory:
     def clear_pending_clarification(self, session_id: str):
         """Xóa trạng thái chờ làm rõ sau khi đã đủ dữ kiện để tư vấn."""
         self._pending_clarifications.pop(session_id, None)
+
+    def set_pending_options(
+        self,
+        session_id: str,
+        prompt_summary: str,
+        options: List[Dict[str, Any]],
+    ):
+        """
+        Lưu danh sách phương án thực thi có cấu trúc (VD: Hướng 1 / Hướng 2 khi vượt ngân sách)
+        để Router nối mạch chính xác khi người dùng chọn ở lượt tiếp theo.
+        """
+        if options:
+            self._touch_session(session_id)
+            self._pending_options[session_id] = {
+                "prompt_summary": (prompt_summary or "").strip(),
+                "options": list(options),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+
+    def get_pending_options(self, session_id: str = "default_user") -> Optional[Dict[str, Any]]:
+        """Truy xuất danh sách phương án đang chờ người dùng lựa chọn của phiên hội thoại."""
+        return self._pending_options.get(session_id)
+
+    def clear_pending_options(self, session_id: str):
+        """Xóa trạng thái chờ chọn phương án sau khi đã thực thi hoặc chuyển chủ đề."""
+        self._pending_options.pop(session_id, None)
 
     def set_last_budget(self, session_id: str, budget: int):
         """Lưu ngân sách gần nhất của riêng phiên session_id (cô lập tuyệt đối giữa các người dùng)."""
@@ -318,6 +346,7 @@ class BuildContextMemory:
         self._comparison_contexts.pop(session_id, None)
         self._last_budgets.pop(session_id, None)
         self._pending_clarifications.pop(session_id, None)
+        self._pending_options.pop(session_id, None)
         self._session_last_access.pop(session_id, None)
 
     def get_last_bot_message(self, session_id: str = "default_user") -> Optional[str]:

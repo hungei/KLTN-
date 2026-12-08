@@ -75,8 +75,16 @@ QUY TẮC PHÂN TÍCH NGÂN SÁCH (budget):
 - "floor": Nêu ngưỡng sàn tối thiểu ("trên 30 triệu", "từ 30tr trở lên", "hơn 30 củ", "30tr+") -> {"mode": "floor", "min_vnd": 30000000, "max_vnd": null}
 - "unlimited": Không giới hạn tiền ("bất kể giá", "tẹt ga", "không giới hạn", "bao nhiêu cũng được", "tiền không thiếu", "khủng nhất") -> {"mode": "unlimited", "min_vnd": null, "max_vnd": null}
 
+QUY TẮC NỐI MẠCH CHỌN PHƯƠNG ÁN (KHI CÓ [CÁC PHƯƠNG ÁN ĐANG CHỜ KHÁCH CHỌN]):
+- Nếu có [CÁC PHƯƠNG ÁN ĐANG CHỜ KHÁCH CHỌN] (VD: Phương án 1: Nâng ngân sách / Phương án 2: Giữ nguyên ngân sách và đổi linh kiện cân bằng hơn) và khách hàng chọn một phương án — dù chọn theo số thứ tự ("hướng 2", "cách thứ 2", "làm theo hướng xử lý thứ 2", "chọn 1", "phương án 1", "ok cái 2") HAY chọn theo ý nghĩa ("giữ nguyên 30 triệu đổi linh kiện khác", "nâng ngân sách lên 32 triệu đi"):
+  + BẮT BUỘC điền `"selected_option_id"` đúng với ID của phương án khách chọn (VD: `"1"`, `"2"`).
+  + Đặt `intent` đúng với luồng xử lý của phương án đó (thường là `"deep_consultation"`).
+  + Nếu khách nêu rõ một mức ngân sách mới cụ thể khác với phương án gợi ý (VD: "nâng lên 35 triệu luôn đi"), hãy điền chuẩn mức mới đó vào `budget`.
+- Nếu khách KHÔNG chọn phương án nào mà hỏi sang chủ đề khác -> để `"selected_option_id": null`.
+
 QUY TẮC VIẾT LẠI CÂU HỎI (rewritten_query) & CỜ NGỮ CẢNH:
 - Thay thế đại từ ("con này", "card đó", "con tốt hơn ở trên") bằng DUY NHẤT tên linh kiện thắng cuộc / đang bàn.
+- TUYỆT ĐỐI KHÔNG đưa tên linh kiện mà khách muốn BỎ / THAY THẾ / TRÁNH (VD: "bỏ i9-13900K", "thay vì RTX 4090", "đổi sang linh kiện cân bằng hơn") vào `rewritten_query` hoặc `entities.components`, để tránh hệ thống khóa cứng lại linh kiện cũ.
 - Chuẩn hóa tiếng lóng ("củ" -> "triệu", "chip đội xanh" -> "CPU Intel", "đội đỏ" -> "AMD", "mần" -> "build").
 - `is_modifying_previous_build`: true NẾU khách đang yêu cầu sửa, đổi linh kiện, nâng/hạ giá, chốt phương án hoặc xin phương án khác dựa trên cấu hình PC vừa tư vấn ở lượt trước; ngược lại false.
 - `missing_info`: Mảng các thông tin THỰC SỰ CÒN THIẾU khi intent = "clarification_needed" (chỉ chọn trong ["budget", "purpose", "monitor"]). Ví dụ: nếu khách đã nói rõ "làm kiến trúc và mô hình 3D" nhưng chưa báo giá -> chỉ ghi ["budget", "monitor"], TUYỆT ĐỐI KHÔNG ghi "purpose"! Nếu khách chỉ nói "build pc giúp tôi" -> ghi ["budget", "purpose", "monitor"].
@@ -87,6 +95,7 @@ QUY TẮC VIẾT LẠI CÂU HỎI (rewritten_query) & CỜ NGỮ CẢNH:
   "intent": "...",
   "confidence": 0.95,
   "is_modifying_previous_build": false,
+  "selected_option_id": null,
   "missing_info": [],
   "budget": {
     "mode": "none",
@@ -228,11 +237,19 @@ def _sanitize_router_result(
         if str(m).strip().lower() in valid_missing
     ]
 
+    raw_selected_opt = parsed.get("selected_option_id")
+    selected_option_id: Optional[str] = None
+    if raw_selected_opt is not None:
+        opt_str = str(raw_selected_opt).strip()
+        if opt_str and opt_str.lower() not in ("null", "none"):
+            selected_option_id = opt_str
+
     return {
         "intent": intent,
         "rewritten_query": rewritten,
         "confidence": confidence,
         "is_modifying_previous_build": bool(parsed.get("is_modifying_previous_build", False)),
+        "selected_option_id": selected_option_id,
         "missing_info": missing_info,
         "budget": {
             "mode": b_mode,
@@ -300,6 +317,7 @@ def route_and_rewrite_with_llm(
     recent_components: Optional[List[str]] = None,
     build_context: Optional[Dict[str, Any]] = None,
     pending_clarification: Optional[str] = None,
+    pending_options: Optional[Dict[str, Any]] = None,
     llm_callable: Optional[Any] = None,
 ) -> Optional[Dict[str, Any]]:
     """
@@ -310,6 +328,15 @@ def route_and_rewrite_with_llm(
         return None
 
     ctx_parts: List[str] = []
+    if pending_options and pending_options.get("options"):
+        opt_lines = [
+            f"  - ID \"{opt.get('id')}\": {opt.get('label', '')}"
+            for opt in pending_options["options"]
+        ]
+        summary = pending_options.get("prompt_summary") or "Các phương án xử lý vừa đề xuất"
+        ctx_parts.append(
+            f"[CÁC PHƯƠNG ÁN ĐANG CHỜ KHÁCH CHỌN ({summary})]:\n" + "\n".join(opt_lines)
+        )
     if pending_clarification:
         ctx_parts.append(
             f"[YÊU CẦU BUILD PC ĐANG CHỜ LÀM RÕ NGÂN SÁCH / MỤC ĐÍCH TỪ LƯỢT TRƯỚC]: \"{pending_clarification}\""

@@ -1962,14 +1962,30 @@ def node_crewai_deep_consultation_handler(state: PCBuildState) -> Dict[str, Any]
         }
 
     # 0.2 Kiểm tra tính khả thi của ngân sách trước khi build (Budget Feasibility Check)
-    from src.services.workload_analyzer import check_workload_budget_feasibility, format_infeasible_budget_advisory
+    from src.services.workload_analyzer import (
+        check_workload_budget_feasibility,
+        format_infeasible_budget_advisory,
+        build_infeasible_budget_options,
+    )
     from src.database.cypher_queries import get_reference_minimum_viable_build
-    feasibility = check_workload_budget_feasibility(query, budget_vnd=budget)
+    state_meta = state.get("metadata") or {}
+    feasibility = check_workload_budget_feasibility(
+        query,
+        budget_vnd=budget,
+        ignore_fixed_components=bool(state_meta.get("ignore_fixed_components", False)),
+        relax_workload_floor=bool(state_meta.get("relax_workload_floor", False)),
+    )
     if not feasibility.get("is_feasible", True):
         ref_build = get_reference_minimum_viable_build(feasibility.get("workload_type", "gaming_1080p"))
         advisory_output = format_infeasible_budget_advisory(feasibility, reference_build=ref_build)
+        advisory_options = build_infeasible_budget_options(feasibility, original_query=query)
         try:
             from src.agents.memory import agent_memory
+            agent_memory.set_pending_options(
+                session_id,
+                prompt_summary=f"Ngân sách {int(feasibility.get('budget_vnd') or 0):,} VND chưa đủ cho yêu cầu hiện tại",
+                options=advisory_options,
+            )
             agent_memory.add_message(session_id, role="assistant", content=advisory_output)
         except Exception:
             pass

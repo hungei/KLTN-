@@ -102,9 +102,10 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     last_bot_msg = agent_memory.get_last_bot_message(session_id=session_id) or ""
     build_ctx = agent_memory.get_build_context(session_id) or {}
     pending_clar = agent_memory.get_pending_clarification(session_id)
+    pending_opts = agent_memory.get_pending_options(session_id)
 
-    # 3. Nhận diện ngữ cảnh thêm giỏ hàng / dùng lại linh kiện vừa xem (chỉ khi KHÔNG đang chờ trả lời ngân sách)
-    if not pending_clar and len(raw_query.split()) <= 28:
+    # 3. Nhận diện ngữ cảnh thêm giỏ hàng / dùng lại linh kiện vừa xem (chỉ khi KHÔNG đang chờ trả lời ngân sách hoặc chọn phương án)
+    if not pending_clar and not pending_opts and len(raw_query.split()) <= 28:
         raw_recent_sources = (
             list(build_ctx.get("last_cart_items") or [])
             or list(build_ctx.get("components") or [])
@@ -148,6 +149,7 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         recent_components=ordered_recent,
         build_context=build_ctx or None,
         pending_clarification=(pending_clar or {}).get("query") if isinstance(pending_clar, dict) else None,
+        pending_options=pending_opts if isinstance(pending_opts, dict) else None,
     )
 
     if sem_res:
@@ -156,6 +158,38 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         extracted = dict(sem_res.get("extracted_entities") or {})
         budget_spec = sem_res.get("budget") or {"mode": "none", "min_vnd": None, "max_vnd": None}
         is_modifying_prev = bool(sem_res.get("is_modifying_previous_build", False))
+        selected_opt_id = sem_res.get("selected_option_id")
+        option_meta_overrides: Dict[str, Any] = {}
+        matched_pending_opt: Optional[Dict[str, Any]] = None
+
+        # Áp dụng phương án có cấu trúc nếu người dùng chọn 1 trong các pending_options
+        if pending_opts and isinstance(pending_opts.get("options"), list):
+            if selected_opt_id:
+                matched_pending_opt = next(
+                    (o for o in pending_opts["options"] if str(o.get("id")) == str(selected_opt_id)),
+                    None,
+                )
+            if matched_pending_opt:
+                if matched_pending_opt.get("intent"):
+                    sem_intent = matched_pending_opt["intent"]
+                if matched_pending_opt.get("rewritten_query"):
+                    rewritten_q = matched_pending_opt["rewritten_query"]
+                option_meta_overrides = dict(matched_pending_opt.get("metadata_overrides") or {})
+                option_meta_overrides["selected_option_id"] = str(matched_pending_opt.get("id"))
+                # Nếu người dùng không nêu ngân sách mới khác biệt trong câu trả lời, dùng ngân sách của phương án đã chọn
+                opt_budget = int(matched_pending_opt.get("budget_vnd") or 0)
+                explicit_user_budget = _resolve_budget_from_spec(budget_spec, raw_query)
+                if opt_budget > 0 and (explicit_user_budget <= 0 or explicit_user_budget == opt_budget):
+                    budget_spec = {"mode": "exact", "min_vnd": None, "max_vnd": opt_budget}
+                elif explicit_user_budget > 0 and opt_budget > 0 and explicit_user_budget != opt_budget:
+                    from src.services.workload_analyzer import _strip_budget_expressions
+                    rewritten_q = f"{_strip_budget_expressions(rewritten_q)} ngân sách {explicit_user_budget:,} VND".strip()
+                print(
+                    f"🧭 [PENDING OPTION RESOLVED] Khách chọn phương án #{matched_pending_opt.get('id')}: "
+                    f"'{matched_pending_opt.get('label', '')[:80]}'"
+                )
+            # Xóa pending_options sau khi đã giải quyết hoặc khách chuyển hướng sang câu hỏi khác
+            agent_memory.clear_pending_options(session_id)
 
         # Kế thừa ứng viên so sánh nếu thiếu < 2 linh kiện
         if sem_intent == "component_comparison":
@@ -197,6 +231,8 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         agent_memory.flush_on_intent_shift(session_id, sem_intent)
 
         current_meta = dict(state.get("metadata") or {})
+        if option_meta_overrides:
+            current_meta.update(option_meta_overrides)
         current_meta["original_query"] = raw_query
         current_meta["rewritten_query"] = rewritten_q
         current_meta["router_mode"] = "semantic_llm_v2"
@@ -220,6 +256,35 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         return out_state
 
     # 6. OFFLINE FALLBACK (chỉ chạy khi Groq API hoàn toàn không khả dụng)
+    if pending_opts and isinstance(pending_opts.get("options"), list):
+        import re as _re
+        m_opt = _re.search(
+            r"(?:hướng|phương án|cách|lựa chọn|chọn|số|thứ)\s*(?:xử lý\s*)?(?:thứ\s*)?([1-9])\b|^\s*([1-9])\s*$",
+            raw_query.lower(),
+        )
+        if m_opt:
+            picked_id = m_opt.group(1) or m_opt.group(2)
+            matched_off = next(
+                (o for o in pending_opts["options"] if str(o.get("id")) == str(picked_id)),
+                None,
+            )
+            if matched_off:
+                agent_memory.clear_pending_options(session_id)
+                off_meta = dict(state.get("metadata") or {})
+                off_meta.update(matched_off.get("metadata_overrides") or {})
+                off_meta["original_query"] = raw_query
+                off_meta["selected_option_id"] = str(picked_id)
+                out_off: Dict[str, Any] = {
+                    "intent": matched_off.get("intent") or "deep_consultation",
+                    "user_query": matched_off.get("rewritten_query") or raw_query,
+                    "metadata": off_meta,
+                }
+                if matched_off.get("budget_vnd"):
+                    out_off["budget_vnd"] = int(matched_off["budget_vnd"])
+                print(f"\n🧭 [ROUTER OFFLINE OPTION] Chọn phương án #{picked_id} -> [{out_off['intent'].upper()}]")
+                return out_off
+        agent_memory.clear_pending_options(session_id)
+
     rule_intent = classify_user_intent(raw_query)
     if rule_intent == "deep_consultation" and not state.get("budget_vnd"):
         rule_intent = "clarification_needed"

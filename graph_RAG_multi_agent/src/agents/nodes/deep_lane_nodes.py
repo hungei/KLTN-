@@ -388,6 +388,35 @@ def solve_verified_minimum_build(
         return None
 
 
+_NEGATED_COMP_RE = re.compile(
+    r"(?:không\s+(?:dùng|lấy|cần|chọn|mua|muốn)|"
+    r"bỏ(?:\s+ràng\s+buộc|\s+đi|\s+con|\s+linh\s+kiện)?|"
+    r"loại\s+bỏ|thay\s+vì|thay\s+thế|đổi\s+từ|trừ(?:\s+con)?|"
+    r"instead\s+of|without|drop|remove|replace)\s*$",
+    re.IGNORECASE,
+)
+
+
+def _is_negated_component_mention(q_low: str, match_start: int) -> bool:
+    """
+    Kiểm tra ngữ cảnh ngay trước vị trí nhắc tới linh kiện xem người dùng đang muốn
+    BỎ / THAY THẾ / TRÁNH linh kiện đó hay không (VD: 'bỏ i9-13900K', 'thay vì RTX 4090').
+    """
+    if match_start <= 0:
+        return False
+    prefix = q_low[max(0, match_start - 48):match_start]
+    # Chỉ xét trong cùng mệnh đề (sau dấu phẩy/chấm/chấm phẩy gần nhất)
+    clause = re.split(r"[,.;!?\n]", prefix)[-1]
+    # Loại bỏ danh từ phân loại / dòng sản phẩm ngay sát trước mã linh kiện (VD: 'bỏ cpu intel core i9-13900k', 'thay vì card rtx 4090')
+    clause_core = re.sub(
+        r"(?:\b(?:bộ\s+vi\s+xử\s+lý|cpu|gpu|vga|card(?:\s+đồ\s+họa)?|chip|mainboard|main|ram|ssd|psu|nguồn|tản(?:\s+nhiệt)?|case|intel|amd|nvidia|geforce|radeon|core|ryzen(?:\s*[3579])?|ultra(?:\s*[579])?|rtx|gtx|rx|arc|i[3579]|r[3579]|con|cái)\b|[/\-:\s])+$",
+        " ",
+        clause,
+        flags=re.IGNORECASE,
+    ).strip()
+    return bool(_NEGATED_COMP_RE.search(clause_core))
+
+
 def resolve_fixed_components_from_neo4j(
     user_query: str,
     brand_prefs: Optional[Dict[str, str]] = None,
@@ -422,9 +451,13 @@ def resolve_fixed_components_from_neo4j(
         for rec in (exact_recs or []):
             lbls = rec.get("lbls") or []
             matched_cat = next((l for l in lbls if l in valid_8), None)
+            rec_name = rec.get("name") or ""
+            idx_exact = q_low.find(rec_name.lower()) if rec_name else -1
+            if idx_exact != -1 and _is_negated_component_mention(q_low, idx_exact):
+                continue
             if matched_cat and matched_cat not in resolved:
                 resolved[matched_cat] = {
-                    "name": rec["name"],
+                    "name": rec_name,
                     "price_vnd": int(rec.get("price") or 0),
                 }
     except Exception:
@@ -460,6 +493,9 @@ def resolve_fixed_components_from_neo4j(
     seen_anchors = set()
     for idx, tok in enumerate(raw_words):
         if not any(ch.isdigit() for ch in tok):
+            continue
+        tok_match = re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])", q_low)
+        if tok_match and _is_negated_component_mention(q_low, tok_match.start()):
             continue
         # Hỗ trợ dòng CPU viết gọn 2 ký tự ('i9', 'i7', 'r9'...) nếu KHÔNG đi liền sau bởi mã chi tiết (như 'i5 13400f')
         if tok in cpu_tier_aliases:

@@ -113,10 +113,19 @@ async def run_graphrag_crew(
     # -----------------------------------------------------------------------
     profile = analyze_workload(user_question, budget_vnd=budget_vnd)
     if not profile.is_feasible and profile.feasibility_info:
-        from src.services.workload_analyzer import format_infeasible_budget_advisory
+        from src.services.workload_analyzer import (
+            format_infeasible_budget_advisory,
+            build_infeasible_budget_options,
+        )
         from src.database.cypher_queries import get_reference_minimum_viable_build
         ref_build = get_reference_minimum_viable_build(profile.workload_type)
         advisory_output = format_infeasible_budget_advisory(profile.feasibility_info, reference_build=ref_build)
+        advisory_options = build_infeasible_budget_options(profile.feasibility_info, original_query=user_question)
+        agent_memory.set_pending_options(
+            session_id,
+            prompt_summary=f"Ngân sách {int(profile.feasibility_info.get('budget_vnd') or 0):,} VND chưa đủ cho yêu cầu hiện tại",
+            options=advisory_options,
+        )
         agent_memory.add_message(session_id, role="assistant", content=advisory_output)
         return advisory_output
 

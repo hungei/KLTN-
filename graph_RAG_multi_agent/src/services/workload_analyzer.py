@@ -851,10 +851,17 @@ MIN_VIABLE_BUDGET_FLOORS: Dict[str, Dict[str, Any]] = {
 }
 
 
-def check_workload_budget_feasibility(user_question: str, budget_vnd: Optional[int] = None) -> Dict[str, Any]:
+def check_workload_budget_feasibility(
+    user_question: str,
+    budget_vnd: Optional[int] = None,
+    ignore_fixed_components: bool = False,
+    relax_workload_floor: bool = False,
+) -> Dict[str, Any]:
     """
     Kiểm tra xem ngân sách người dùng đưa ra có đạt mức sàn tối thiểu khả thi để đảm bảo tác vụ hay không.
     Ngăn chặn tuyệt đối việc sinh ra cấu hình chắp vá hoặc không đạt yêu cầu thực tế của khách hàng.
+    Hỗ trợ cờ `ignore_fixed_components` (khi khách chọn bỏ linh kiện cố định để đổi sang linh kiện cân bằng)
+    và `relax_workload_floor` (khi khách chốt cứng ngân sách thấp hơn sàn workload và đồng ý hạ yêu cầu).
     """
     req = parse_user_requirements(user_question, explicit_budget=budget_vnd)
     user_budget = req.max_budget_vnd if req.max_budget_vnd and req.max_budget_vnd > 0 else (budget_vnd if budget_vnd and budget_vnd > 0 else None)
@@ -881,7 +888,7 @@ def check_workload_budget_feasibility(user_question: str, budget_vnd: Optional[i
     if has_owned:
         min_budget = int(min_budget * 0.40)
 
-    if user_budget < min_budget:
+    if not relax_workload_floor and user_budget < min_budget:
         shortage = min_budget - user_budget
         return {
             "is_feasible": False,
@@ -896,7 +903,7 @@ def check_workload_budget_feasibility(user_question: str, budget_vnd: Optional[i
 
     # Kiểm tra tính khả thi theo LINH KIỆN CỐ ĐỊNH bằng Graph-Verified MVB Solver trực tiếp trên Neo4j
     # (thay thế hoàn toàn các hệ số nhân cứng * 2.4 / * 1.65 — đảm bảo con số gợi ý nâng ngân sách CHẮC CHẮN build được 100%!)
-    if not has_owned:
+    if not has_owned and not ignore_fixed_components:
         try:
             from src.agents.nodes.deep_lane_nodes import (
                 resolve_fixed_components_from_neo4j,
@@ -1077,6 +1084,111 @@ def format_infeasible_budget_advisory(feasibility: Dict[str, Any], reference_bui
         lines.append(f"| **TỔNG CỘNG** | **Dàn 8 linh kiện đạt chuẩn tối thiểu** | **{total_ref:,} VNĐ** |")
 
     return "\n".join(lines)
+
+
+def _strip_budget_expressions(text: str) -> str:
+    """Loại bỏ các cụm số ngân sách cũ trong câu hỏi để tránh xung đột khi thay bằng ngân sách mới."""
+    if not text:
+        return ""
+    # 1. Xóa số định dạng đầy đủ trước (VD: 'ngân sách 32,000,000 VND', '30.000.000đ')
+    cleaned = re.sub(
+        r"(?:tầm|khoảng|dưới|trên|ngân\s*sách|giá|tài\s*chính|từ)?\s*"
+        r"\b\d{1,3}(?:[.,]\d{3}){2,}\s*(?:vnđ|vnd|đ|đồng)?\b",
+        " ",
+        text,
+        flags=re.IGNORECASE,
+    )
+    # 2. Xóa số viết gọn theo triệu/củ/tr (VD: 'tầm 30 triệu', '40-50tr', '25 củ')
+    cleaned = re.sub(
+        r"(?:tầm|khoảng|dưới|trên|ngân\s*sách|giá|tài\s*chính|từ)?\s*"
+        r"\d+(?:[.,]\d+)?\s*(?:-\s*\d+(?:[.,]\d+)?\s*)?"
+        r"(?:triệu\s*đồng|triệu|trieu|củ|cu|tr|vnđ|vnd|đồng)\b",
+        " ",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    return re.sub(r"\s+", " ", cleaned).strip(" ,.-")
+
+
+def build_infeasible_budget_options(
+    feasibility: Dict[str, Any],
+    original_query: str = "",
+) -> List[Dict[str, Any]]:
+    """
+    Tạo danh sách phương án thực thi có cấu trúc tương ứng 1-1 với 2 hướng xử lý
+    trong `format_infeasible_budget_advisory`, dùng cho cơ chế `pending_options` của Router.
+    """
+    budget_vnd = int(feasibility.get("budget_vnd") or 0)
+    min_budget = int(feasibility.get("min_budget") or 0)
+    workload_label = feasibility.get("workload_label") or "hiệu năng tối ưu"
+    reason = feasibility.get("infeasible_reason") or "workload_budget_insufficient"
+    base_no_budget = _strip_budget_expressions(original_query)
+
+    if reason == "fixed_component_budget_insufficient":
+        f_name = feasibility.get("fixed_component_name") or "linh kiện yêu cầu"
+        opt1_query = (
+            f"{base_no_budget} ngân sách {min_budget:,} VND".strip()
+            if base_no_budget
+            else f"Build PC dùng {f_name} với ngân sách {min_budget:,} VND"
+        )
+        opt2_query = f"Build PC tối ưu hiệu năng cho {workload_label} trong ngân sách {budget_vnd:,} VND"
+        return [
+            {
+                "id": "1",
+                "label": f"Nâng ngân sách lên khoảng {min_budget:,} VND và giữ nguyên {f_name}",
+                "intent": "deep_consultation",
+                "rewritten_query": opt1_query,
+                "budget_vnd": min_budget,
+                "metadata_overrides": {
+                    "ignore_fixed_components": False,
+                    "relax_workload_floor": False,
+                },
+            },
+            {
+                "id": "2",
+                "label": f"Giữ nguyên ngân sách {budget_vnd:,} VND, bỏ ràng buộc {f_name} và đổi sang linh kiện cân bằng hơn",
+                "intent": "deep_consultation",
+                "rewritten_query": opt2_query,
+                "budget_vnd": budget_vnd,
+                "metadata_overrides": {
+                    "ignore_fixed_components": True,
+                    "relax_workload_floor": False,
+                    "excluded_components": [f_name],
+                },
+            },
+        ]
+
+    # Trường hợp ngân sách thấp hơn sàn tối thiểu của workload (VD: AI/ML, Gaming 2K/4K, Render 3D...)
+    opt1_query = (
+        f"{base_no_budget} ngân sách {min_budget:,} VND".strip()
+        if base_no_budget
+        else f"Build PC cho {workload_label} với ngân sách {min_budget:,} VND"
+    )
+    opt2_query = f"Build PC cân bằng tối ưu nhất trong ngân sách {budget_vnd:,} VND (chấp nhận hạ nhẹ cấu hình cho {workload_label})"
+    return [
+        {
+            "id": "1",
+            "label": f"Nâng ngân sách lên khoảng {min_budget:,} VND để đáp ứng chuẩn {workload_label}",
+            "intent": "deep_consultation",
+            "rewritten_query": opt1_query,
+            "budget_vnd": min_budget,
+            "metadata_overrides": {
+                "ignore_fixed_components": False,
+                "relax_workload_floor": False,
+            },
+        },
+        {
+            "id": "2",
+            "label": f"Giữ cố định ngân sách {budget_vnd:,} VND và hạ nhẹ yêu cầu để lên cấu hình tối ưu nhất trong tầm giá",
+            "intent": "deep_consultation",
+            "rewritten_query": opt2_query,
+            "budget_vnd": budget_vnd,
+            "metadata_overrides": {
+                "ignore_fixed_components": False,
+                "relax_workload_floor": True,
+            },
+        },
+    ]
 
 
 def analyze_workload_dynamic(query: str, budget: Optional[int] = None) -> Dict[str, Any]:
