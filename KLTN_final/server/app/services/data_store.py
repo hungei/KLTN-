@@ -1080,6 +1080,45 @@ class InMemoryStore:
                 prod.image_urls = [matched_url]
                 changed = True
 
+        # Khôi phục ảnh gốc chính xác từ Data/categories/*.json cho các sản phẩm thật (< 9300)
+        # nếu từng bị fallback modulo cũ ghi đè nhầm (trừ PC AI Build đã dùng ảnh studio sạch và ảnh placeholder/chéo danh mục)
+        try:
+            cat_dir = get_repo_root() / "Data" / "categories"
+            if cat_dir.exists():
+                orig_img_by_sku: Dict[str, str] = {}
+                for jf in cat_dir.glob("*.json"):
+                    try:
+                        with open(jf, "r", encoding="utf-8") as f:
+                            items = json.load(f)
+                        if not isinstance(items, list):
+                            continue
+                        for it in items:
+                            sku = str(it.get("sku") or "").strip().upper()
+                            imgs = it.get("images") or it.get("image_urls") or []
+                            u0 = imgs[0].strip() if isinstance(imgs, list) and imgs and isinstance(imgs[0], str) else ""
+                            if (
+                                sku
+                                and u0.startswith("http")
+                                and "placeholder" not in u0.lower()
+                                and not u0.startswith(cross_cat_bad_prefixes)
+                            ):
+                                orig_img_by_sku[sku] = u0
+                    except Exception:
+                        continue
+                for p in self.products.values():
+                    if int(p.id) >= 9300:
+                        continue
+                    cur_u = (p.image_urls or [""])[0] if isinstance(p.image_urls, list) else ""
+                    if cur_u.startswith("/images/pc/aibuild_"):
+                        continue
+                    sku_k = str(p.sku or "").strip().upper()
+                    orig_u = orig_img_by_sku.get(sku_k)
+                    if orig_u and orig_u != cur_u:
+                        p.image_urls = [orig_u]
+                        changed = True
+        except Exception:
+            pass
+
         assigned_urls = set()
         exact_handled_ids = set(exact_93xx_local_map.keys()) | set(exact_93xx_catalog_queries.keys())
         for p in self.products.values():
@@ -1091,13 +1130,13 @@ class InMemoryStore:
                 (p.id == 624 and first_u.startswith(cross_cat_bad_prefixes[0]))
                 or (p.id in (814, 815, 829, 826) and first_u.startswith(cross_cat_bad_prefixes[1:]))
             )
-            is_cross_brand = first_u in cross_brand_urls
+            # Chỉ xử lý cross_brand cho danh mục PC (do 43 PC gốc bị via.placeholder nên fallback modulo gắn nhầm hãng)
+            is_pc_cross_brand = (p.category or "").lower() == "pc" and first_u in cross_brand_urls
 
-            if not (is_placeholder or is_cross_bad or is_cross_brand):
+            if not (is_placeholder or is_cross_bad or is_pc_cross_brand):
                 continue
 
-            # Nếu là PC bị gán nhầm ảnh chéo hãng (VD: Dell dính ảnh Lenovo, HP dính ảnh ASUS) -> dùng ảnh studio Workstation/PC sạch
-            if (p.category or "").lower() == "pc" and is_cross_brand:
+            if is_pc_cross_brand:
                 low_n = (p.name or "").lower()
                 if any(k in low_n for k in ("gaming", "rtx", "infinite", "rog", "legion", "omen")):
                     pool = studio_pools["apollo"]
