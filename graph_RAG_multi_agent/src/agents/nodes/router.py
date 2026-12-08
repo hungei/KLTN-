@@ -171,8 +171,9 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
                         raw_comps.append(ac)
             extracted["components"] = raw_comps
 
-        # Chính sách cửa hàng đi qua Conversational RAG Agent để tra tài liệu chuẩn + kho Neo4j song song
-        if sem_intent == "store_policy":
+        # Gom thống nhất cả chính sách cửa hàng & tra cứu danh mục/sản phẩm vào Conversational RAG Agent
+        # (1 công cụ Tool-Use duy nhất tra thẳng Neo4j + Policy RAG, loại bỏ hoàn toàn luồng component_inquiry fallback mù cũ)
+        if sem_intent in ("store_policy", "component_inquiry"):
             sem_intent = "conversational_rag"
 
         # 5. SINGLE BUDGET GATE: Bảo đảm 100% nhất quán cho mọi luồng tư vấn chọn mua (Build PC, Laptop, PC lắp sẵn)

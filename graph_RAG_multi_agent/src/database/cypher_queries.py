@@ -263,7 +263,7 @@ def search_components_catalog(
 
     if sort_by == "price_asc":
         order_stmt = "ORDER BY n.price_vnd ASC"
-    elif sort_by == "price_desc":
+    elif sort_by in ("price_desc", "latest"):
         order_stmt = "ORDER BY n.price_vnd DESC"
     elif sort_by in ["score", "expert_score"]:
         order_stmt = "ORDER BY coalesce(n.expert_score, 0.0) DESC, n.price_vnd ASC"
@@ -271,6 +271,10 @@ def search_components_catalog(
         order_stmt = "ORDER BY coalesce(n.cores, 0) DESC, coalesce(n.boost_clock_mhz, 0) DESC, coalesce(n.expert_score, 0.0) DESC, n.price_vnd DESC"
     else:
         order_stmt = "ORDER BY n.price_vnd ASC"
+
+    # Khi sort_by="latest" hoặc cần khử trùng lặp, lấy tập ứng viên rộng hơn rồi xếp hạng theo thế hệ kiến trúc thật
+    fetch_limit = max(limit * 6, 40) if sort_by == "latest" else max(limit * 2, limit + 5)
+    params["fetch_limit"] = fetch_limit
 
     query = f"""
     MATCH (n)
@@ -280,27 +284,71 @@ def search_components_catalog(
            coalesce(b.name, n.brand) AS graph_brand,
            n {{ .* }} AS component
     {order_stmt}
-    LIMIT $limit
+    LIMIT $fetch_limit
     """
     records = neo4j_db.execute_query(query, params)
     output = []
+    seen_norm_names = set()
     for r in records:
         comp = r["component"]
+        norm_name = re.sub(r"\s+", " ", str(comp.get("name") or "")).strip().lower()
+        if not norm_name or norm_name in seen_norm_names:
+            continue
+        seen_norm_names.add(norm_name)
         comp["category"] = r["category"]
         if r.get("graph_brand") and not comp.get("brand"):
             comp["brand"] = r["graph_brand"]
         output.append(comp)
 
-    # Nếu người dùng tìm kiếm đích danh một mã không có 'ti'/'super' (ví dụ: 'rtx 4060'),
-    # ưu tiên lọc bỏ các biến thể 'ti'/'super' nếu đã có các sản phẩm non-ti chính xác trong kết quả
+    if sort_by == "latest" and output:
+        def _generation_rank(c: Dict[str, Any]) -> tuple:
+            nm = str(c.get("name") or "").lower()
+            price = int(c.get("price_vnd") or c.get("price") or 0)
+            gen = 0
+            # GPU generations (Blackwell 50xx > Ada 40xx > Ampere 30xx; RDNA4 90xx > RDNA3 70xx > RDNA2 60xx)
+            m_rtx = re.search(r"\b(?:rtx|gtx)\s*(\d)(\d{3})\b", nm)
+            if m_rtx:
+                series = int(m_rtx.group(1))
+                tier = int(m_rtx.group(2))
+                gen = max(gen, series * 1000 + tier + (20 if "super" in nm else 0) + (15 if re.search(r"\bti\b", nm) else 0))
+            m_rx = re.search(r"\brx\s*(\d)(\d{3})\b", nm)
+            if m_rx:
+                gen = max(gen, int(m_rx.group(1)) * 1000 + int(m_rx.group(2)))
+            # CPU generations (Intel Core Ultra 2xx > 14th > 13th > 12th; AMD Ryzen 9xxx > 8xxx > 7xxx > 5xxx)
+            if "core ultra" in nm:
+                m_u = re.search(r"ultra\s*\d\s*(\d{3})", nm)
+                gen = max(gen, 5000 + (int(m_u.group(1)) if m_u else 200))
+            m_intel = re.search(r"\bi[3579][\s-]*(?:(1[0-5])(\d{3})|([1-9])(\d{3}))", nm)
+            if m_intel:
+                i_gen = int(m_intel.group(1) or m_intel.group(3))
+                i_tier = int(m_intel.group(2) or m_intel.group(4))
+                gen = max(gen, i_gen * 300 + i_tier)
+            m_ryzen = re.search(r"(?:ryzen|threadripper)[^\d]{0,12}(\d)(\d{3})", nm)
+            if m_ryzen:
+                gen = max(gen, int(m_ryzen.group(1)) * 600 + int(m_ryzen.group(2)))
+            # Year & modern architecture bonus (2026 > 2025 > 2024, GDDR7 > GDDR6, DDR5 > DDR4)
+            m_yr = re.search(r"\b(202[4-9])\b", nm)
+            if m_yr:
+                gen = max(gen, (int(m_yr.group(1)) - 2020) * 1200)
+            if "gddr7" in nm:
+                gen += 500
+            elif "ddr5" in nm:
+                gen += 200
+            return (gen, price)
+
+        output.sort(key=_generation_rank, reverse=True)
+
+    # Chỉ lọc bỏ biến thể 'ti'/'super' khi khách tìm đích danh mã model có số (VD: 'rtx 4060'),
+    # TUYỆT ĐỐI không lọc khi khách tìm theo hãng ('nvidia', 'amd', 'asus')!
     tokens_list = params.get("tokens", [])
+    has_numeric_model_tok = any(re.search(r"\d{3,4}", t) for t in tokens_list)
     has_ti_in_kw = any(t in ["ti", "super", "xtx", "xt"] for t in tokens_list)
-    if not has_ti_in_kw and any(" ti" not in c.get("name", "").lower() and "super" not in c.get("name", "").lower() for c in output):
+    if has_numeric_model_tok and not has_ti_in_kw and any(" ti" not in c.get("name", "").lower() and "super" not in c.get("name", "").lower() for c in output):
         exact_non_ti = [c for c in output if " ti" not in c.get("name", "").lower() and "super" not in c.get("name", "").lower()]
         if exact_non_ti:
             output = exact_non_ti
 
-    return output
+    return output[:limit]
 
 
 def get_component_by_sku(sku_or_id: str) -> Optional[Dict[str, Any]]:

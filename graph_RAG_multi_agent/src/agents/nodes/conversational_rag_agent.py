@@ -34,7 +34,8 @@ DANH SÁCH CÔNG CỤ:
 1. "count_catalog": Dùng khi khách hỏi SỐ LƯỢNG mặt hàng/sản phẩm (VD: "dòng i5 có mấy mặt hàng", "có bao nhiêu card RTX").
    Args: {"category": "CPU|GPU|Mainboard|RAM|PSU|Cooler|Case|Storage|Laptop|null", "keyword": "từ khóa ngắn như i5, rtx, asus, ddr5 hoặc null"}
 2. "search_catalog": Dùng khi khách hỏi sản phẩm mới nhất/rẻ nhất/đắt nhất/liệt kê/tìm theo tên hoặc hãng.
-   Args: {"category": "CPU|GPU|...|null", "keyword": "tên model hoặc hãng ngắn gọn hoặc null", "sort_by": "price_asc|price_desc|score", "max_price": 0, "limit": 5}
+   Args: {"category": "CPU|GPU|Mainboard|RAM|PSU|Cooler|Case|Storage|Monitor|Mouse|Keyboard|Audio|Laptop|Desktop|null", "keyword": "tên model hoặc hãng ngắn gọn (VD: nvidia, amd, intel, rtx 4060, ddr5) hoặc null", "sort_by": "latest|price_asc|price_desc|score", "max_price": 0, "limit": 5}
+   (Lưu ý: dùng sort_by="latest" khi khách hỏi "mới nhất / đời mới nhất / thế hệ mới nhất"; dùng sort_by="price_desc" khi hỏi "đắt nhất / cao cấp nhất"; dùng sort_by="price_asc" khi hỏi "rẻ nhất".)
 3. "lookup_sku": Dùng khi khách hỏi theo mã sản phẩm / SKU (VD: "#P00105", "260801015", "CPU-INTEL-12400F").
    Args: {"sku": "mã sku"}
 4. "search_store_policy": Dùng khi khách hỏi thông tin/chính sách cửa hàng AI Build (địa chỉ, chi nhánh, bãi đậu xe, giờ mở cửa, bảo hành, đổi trả, trả góp, thanh toán, giao hàng, tích điểm, voucher, liên hệ).
@@ -108,8 +109,10 @@ def _heuristic_tool_plan(query: str) -> List[Dict[str, Any]]:
     if not has_direct_sku and any(p in q_low for p in ["mấy mặt hàng", "bao nhiêu mặt hàng", "có mấy sản phẩm", "có bao nhiêu sản phẩm", "có mấy mã", "có bao nhiêu mã", "có bao nhiêu card", "có bao nhiêu gpu", "có bao nhiêu cpu", "có mấy con", "có bao nhiêu con", "số lượng"]):
         calls.append({"name": "count_catalog", "args": {"category": cat, "keyword": kw}})
 
-    # 3. Hỏi sản phẩm mới nhất / rẻ nhất / đắt nhất / liệt kê
-    elif not has_direct_sku and any(p in q_low for p in ["mới nhất", "đời mới nhất", "đắt nhất", "mắc nhất", "cao cấp nhất", "xịn nhất"]):
+    # 3. Hỏi sản phẩm mới nhất / đắt nhất / rẻ nhất / liệt kê
+    elif not has_direct_sku and any(p in q_low for p in ["mới nhất", "đời mới nhất", "thế hệ mới nhất", "ra mắt mới nhất"]):
+        calls.append({"name": "search_catalog", "args": {"category": cat, "keyword": kw, "sort_by": "latest", "limit": 5}})
+    elif not has_direct_sku and any(p in q_low for p in ["đắt nhất", "mắc nhất", "cao cấp nhất", "xịn nhất"]):
         calls.append({"name": "search_catalog", "args": {"category": cat, "keyword": kw, "sort_by": "price_desc", "limit": 5}})
     elif not has_direct_sku and any(p in q_low for p in ["rẻ nhất", "giá rẻ nhất", "thấp nhất"]):
         calls.append({"name": "search_catalog", "args": {"category": cat, "keyword": kw, "sort_by": "price_asc", "limit": 5}})
@@ -248,9 +251,12 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
     seen_names = set()
     used_tools: List[str] = []
 
+    state_budget = int(state.get("budget_vnd") or 0)
     for call in planned_calls[:3]:
         t_name = call["name"]
-        t_args = call.get("args") or {}
+        t_args = dict(call.get("args") or {})
+        if t_name == "search_catalog" and state_budget > 0 and not t_args.get("max_price"):
+            t_args["max_price"] = state_budget
         res = _execute_tool(t_name, t_args)
         used_tools.append(t_name)
         if res.get("summary"):
