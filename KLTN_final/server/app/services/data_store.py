@@ -861,6 +861,83 @@ class InMemoryStore:
         except Exception:
             return False
 
+    def _sanitize_product_catalog_branding(self) -> bool:
+        """
+        Tự động chuẩn hóa thương hiệu (loại bỏ Phong Vũ / BuildCores / LaptopAI)
+        và thay ảnh banner dính watermark / ảnh placeholder trùng lặp sang ảnh studio sạch
+        ngay khi nạp dữ liệu (đảm bảo đồng bộ cả runtime_store.json cũ trên VPS).
+        """
+        changed = False
+        studio_pools = {
+            "hera": ["/images/pc/aibuild_hera_flagship.jpg", "/images/pc/aibuild_cupid_rgb.jpg"],
+            "cupid": ["/images/pc/aibuild_cupid_white.jpg", "/images/pc/aibuild_cupid_rgb.jpg", "/images/pc/aibuild_apollo_black.jpg"],
+            "apollo": ["/images/pc/aibuild_apollo_black.jpg", "/images/pc/aibuild_apollo_mesh.jpg", "/images/pc/aibuild_cupid_rgb.jpg", "/images/pc/aibuild_cupid_white.jpg"],
+            "workstation": ["/images/pc/aibuild_workstation_pro.jpg", "/images/pc/aibuild_apollo_mesh.jpg"],
+        }
+
+        def _clean_text(text: str, is_name: bool = False) -> str:
+            if not text or not isinstance(text, str):
+                return text
+            out = re.sub(r"https?://(?:www\.)?phongvu\.vn\S*", "https://aibuild.vn", text, flags=re.IGNORECASE)
+            out = re.sub(r"\bphongvu\.vn\b", "aibuild.vn", out, flags=re.IGNORECASE)
+            out = re.sub(r"phong\s*vũ", "AI Build", out, flags=re.IGNORECASE)
+            out = re.sub(r"\bphongvu\b", "AI Build", out, flags=re.IGNORECASE)
+            if is_name:
+                out = re.sub(r"Nguồn\s+BuildCores\s+Official\s+RM850e", "Nguồn Corsair RM850e", out, flags=re.IGNORECASE)
+                out = re.sub(r"\bBuildCores\s+Official\b", "AI Build", out, flags=re.IGNORECASE)
+                out = re.sub(r"\s*BuildCores\s+Edition\b", "", out, flags=re.IGNORECASE)
+                out = re.sub(r"\bBuildCores\b", "AI Build", out, flags=re.IGNORECASE)
+            return re.sub(r"\s{2,}", " ", out).strip()
+
+        for p in self.products.values():
+            old_name = p.name or ""
+            new_name = _clean_text(old_name, is_name=True)
+            if new_name != old_name:
+                p.name = new_name
+                changed = True
+
+            old_desc = p.description or ""
+            new_desc = _clean_text(old_desc, is_name=False)
+            if new_desc != old_desc:
+                p.description = new_desc
+                changed = True
+
+            if str(p.source or "").lower() in ("laptopai", "phongvu", "phong vũ", "techshop"):
+                p.source = "AI Build"
+                changed = True
+
+            if isinstance(p.technical_attributes, dict):
+                for k, v in list(p.technical_attributes.items()):
+                    if isinstance(v, str) and re.search(r"phong\s*vũ|phongvu|buildcores", v, re.IGNORECASE):
+                        if k.lower() == "brand" and "corsair" in v.lower():
+                            p.technical_attributes[k] = "CORSAIR"
+                        elif k.lower() == "brand":
+                            p.technical_attributes[k] = "AI BUILD"
+                        else:
+                            p.technical_attributes[k] = _clean_text(v, is_name=True)
+                        changed = True
+
+            # Thay ảnh banner Phong Vũ (lh3.googleusercontent.com) của các bộ PC AI Build sang ảnh studio sạch
+            low_name = (p.name or "").lower()
+            first_img = (p.image_urls or [""])[0] if isinstance(p.image_urls, list) else ""
+            is_aibuild_pc = (
+                (p.category == "pc" or "bộ linh kiện lắp ráp" in low_name)
+                and any(k in low_name for k in ("ai build", "apollo", "cupid", "hera", "home office"))
+            )
+            if is_aibuild_pc and first_img.startswith("http"):
+                if "hera" in low_name or "5080" in low_name or "5090" in low_name:
+                    pool = studio_pools["hera"]
+                elif "white" in low_name or "trắng" in low_name or "cupid" in low_name:
+                    pool = studio_pools["cupid"]
+                elif "office" in low_name or "workstation" in low_name or "văn phòng" in low_name:
+                    pool = studio_pools["workstation"]
+                else:
+                    pool = studio_pools["apollo"]
+                p.image_urls = [pool[int(p.id) % len(pool)]]
+                changed = True
+
+        return changed
+
     def _load_from_disk(self) -> bool:
         path = self._storage_file
         if not path.exists():
@@ -868,7 +945,10 @@ class InMemoryStore:
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            return self._hydrate_from_dict(data)
+            ok = self._hydrate_from_dict(data)
+            if ok and self._sanitize_product_catalog_branding():
+                self.persist()
+            return ok
         except Exception:
             return False
 

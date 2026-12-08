@@ -185,11 +185,11 @@ export default function Header() {
         className={`navbar ${scrolled ? 'navbar-scrolled' : 'navbar-top'}`}
       >
         <div className="page-container relative">
-          <div className="flex min-h-16 items-center gap-x-3">
+          <div className="flex min-h-16 items-center gap-x-2 xl:gap-x-3">
 
             {/* ── Logo (AI BUILD — Smart PC Store & AI Advisor) ── */}
-            <Link to="/" className="group flex shrink-0 items-center gap-2.5">
-              <div className="relative h-10 w-10 rounded-xl sm:h-11 sm:w-11 overflow-hidden border border-cyan-500/40 shadow-sm bg-slate-950 shrink-0 group-hover:scale-105 transition-transform">
+            <Link to="/" className="group flex shrink-0 items-center gap-2">
+              <div className="relative h-9 w-9 rounded-xl xl:h-10 xl:w-10 overflow-hidden border border-cyan-500/40 shadow-sm bg-slate-950 shrink-0 group-hover:scale-105 transition-transform">
                 <img
                   src={aiBuildLogo}
                   alt="AI BUILD — Smart PC Store & AI Advisor"
@@ -197,15 +197,15 @@ export default function Header() {
                 />
               </div>
               <div className="leading-tight hidden sm:block">
-                <span className="block text-lg font-extrabold text-white tracking-tight whitespace-nowrap">
+                <span className="block text-base xl:text-lg font-extrabold text-white tracking-tight whitespace-nowrap">
                   AI <span className="text-brand-300">BUILD</span>
                 </span>
               </div>
             </Link>
 
             {/* ── 2. Capsule Navigation Links ── */}
-            <nav aria-label="Điều hướng chính" className="hidden min-[1152px]:flex shrink-0">
-              <ul className="flex items-center gap-1 rounded-2xl bg-slate-800 p-1 border border-slate-700/60 shadow-inner">
+            <nav aria-label="Điều hướng chính" className="hidden min-[1240px]:flex shrink-0">
+              <ul className="flex items-center gap-0.5 2xl:gap-1 rounded-2xl bg-slate-800 p-1 border border-slate-700/60 shadow-inner">
                 {NAV_LINKS.map(({ to, label, icon: Icon }) => {
                   const active = isActive(to)
                   return (
@@ -213,13 +213,13 @@ export default function Header() {
                       <Link
                         to={to}
                         aria-current={active ? 'page' : undefined}
-                        className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition-all ${
+                        className={`inline-flex min-h-9 xl:min-h-10 items-center gap-1 2xl:gap-1.5 whitespace-nowrap rounded-xl px-2.5 2xl:px-3 text-[13px] 2xl:text-sm font-semibold transition-all ${
                           active
                             ? 'bg-[#dbeafe] text-slate-900 dark:bg-blue-600 dark:text-white shadow-xs font-bold'
                             : 'text-slate-100 hover:bg-slate-700/70 hover:text-white'
                         }`}
                       >
-                        <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
+                        <Icon aria-hidden="true" className="h-4 w-4 2xl:h-[18px] 2xl:w-[18px] shrink-0" />
                         {label}
                       </Link>
                     </li>
@@ -234,15 +234,15 @@ export default function Header() {
               aria-label="Vòng quay Voucher & Quà tặng"
               title="Vòng quay Voucher & Quà tặng"
               onClick={() => window.dispatchEvent(new Event('openSpinWheel'))}
-              className="hidden sm:inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F59E0B] text-slate-950 hover:bg-amber-400 shadow-sm transition-all hover:scale-105 active:scale-95"
+              className="hidden sm:inline-flex h-9 w-9 xl:h-10 xl:w-10 shrink-0 items-center justify-center rounded-xl bg-[#F59E0B] text-slate-950 hover:bg-amber-400 shadow-sm transition-all hover:scale-105 active:scale-95"
             >
-              <Gift aria-hidden="true" className="h-5 w-5" />
+              <Gift aria-hidden="true" className="h-[18px] w-[18px] xl:h-5 xl:w-5" />
             </button>
 
             {/* ── 4. Thanh tìm kiếm (Search Bar) đặt bên PHẢI nút Quà ── */}
             <div
               ref={searchRef}
-              className="relative hidden sm:flex flex-1 min-w-[200px] max-w-[280px] lg:max-w-[340px] xl:max-w-[420px]"
+              className="relative hidden sm:flex flex-1 min-w-[130px] max-w-[200px] xl:max-w-[250px] 2xl:max-w-[360px]"
             >
               <form onSubmit={handleSearchSubmit} className="relative flex items-center w-full">
                 <input
@@ -513,10 +513,10 @@ export default function Header() {
                   <button
                     id="user-menu-btn"
                     onClick={() => setUserMenuOpen((v) => !v)}
-                    className="btn btn-outline btn-sm flex items-center gap-1.5 min-h-10 whitespace-nowrap text-sm font-semibold px-3"
+                    className="btn btn-outline btn-sm flex items-center gap-1.5 min-h-9 xl:min-h-10 whitespace-nowrap text-xs xl:text-sm font-semibold px-2.5 xl:px-3"
                   >
                     <User className="h-3.5 w-3.5 text-brand shrink-0" />
-                    <span className="hidden sm:inline max-w-[90px] xl:max-w-[120px] truncate">
+                    <span className="hidden xl:inline max-w-[84px] 2xl:max-w-[120px] truncate">
                       {user.fullName || user.email}
                     </span>
                     <ChevronDown className={`h-3 w-3 transition-transform shrink-0 ${userMenuOpen ? 'rotate-180' : ''}`} />
@@ -574,7 +574,7 @@ export default function Header() {
 
               {/* Mobile toggle */}
               <button
-                className="min-[1152px]:hidden nav-icon-btn"
+                className="min-[1240px]:hidden nav-icon-btn"
                 onClick={() => { setMobileOpen(v => !v); setSearchOpen(false) }}
                 aria-label="Menu"
                 aria-expanded={mobileOpen}
@@ -619,7 +619,7 @@ export default function Header() {
               animate={{ opacity: 1, height: 'auto' }}
               exit={{    opacity: 0, height: 0      }}
               transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
-              className="min-[1152px]:hidden overflow-hidden border-t border-slate-700 bg-ink"
+              className="min-[1240px]:hidden overflow-hidden border-t border-slate-700 bg-ink"
             >
               <nav aria-label="Điều hướng di động" className="page-container space-y-3 py-4">
                 {/* Quick actions for mobile */}
