@@ -937,7 +937,7 @@ class InMemoryStore:
                 changed = True
 
         # 0. Xóa các sản phẩm rác test tạo trong quá trình thử nghiệm (nếu tồn tại)
-        junk_names = {"aaaa", "1", "test prod", "test admin prod", "99999", "hungne"}
+        junk_names = {"aaaa", "1", "test prod", "test admin prod", "99999", "hungne", "hung"}
         junk_ids = [
             pid for pid, prod in self.products.items()
             if (prod.name or "").strip().lower() in junk_names
@@ -985,9 +985,11 @@ class InMemoryStore:
                     return br
             return ""
 
-        # Tìm các URL ngoài đang bị dùng chung bởi >= 2 hãng khác nhau (hậu quả của fallback modulo cũ)
+        # Tìm các URL ngoài đang bị dùng chung bởi >= 2 hãng khác nhau (chỉ xét kho sản phẩm gốc < 9300)
         url_brands: Dict[str, set] = {}
         for p in self.products.values():
+            if int(p.id) >= 9300:
+                continue
             u = (p.image_urls or [""])[0] if isinstance(p.image_urls, list) else ""
             if u.startswith("http"):
                 pb = _primary_brand(p.name or "")
@@ -997,6 +999,8 @@ class InMemoryStore:
 
         pool_by_ct: Dict[str, List[tuple]] = {}
         for p in self.products.values():
+            if int(p.id) >= 9300:
+                continue
             first_u = (p.image_urls or [""])[0] if isinstance(p.image_urls, list) else ""
             if (
                 not first_u
@@ -1012,8 +1016,75 @@ class InMemoryStore:
             elif cat == "accessory" and ct:
                 pool_by_ct.setdefault(f"acc_{ct}", []).append((first_u, p.name or ""))
 
+        # Map ảnh chuẩn cho nhóm linh kiện 3D 93xx: ưu tiên tuyệt đối ảnh linh kiện trần sạch (không vỏ hộp sai đời)
+        # hoặc khớp đúng mã model thật trong kho (tuyệt đối không để tên 4060/5070 mà ảnh in hộp 4070/4080!)
+        exact_93xx_local_map = {
+            9304: "/images/pc/aibuild_hera_flagship.jpg",
+            9305: "/images/pc/aibuild_cupid_white.jpg",
+            9306: "/images/pc/aibuild_cupid_rgb.jpg",
+            9323: "/images/components/cpu_bare_metal.jpg",
+            9325: "/images/components/cpu_amd_ryzen_am4.jpg",
+            9327: "/images/components/cpu_bare_metal.jpg",
+            9328: "/images/components/cpu_bare_metal.jpg",
+            9329: "/images/components/cpu_intel_xeon.jpg",
+            9330: "/images/components/cpu_intel_xeon.jpg",
+            9331: "/images/components/cpu_bare_metal.jpg",
+            9332: "/images/components/cpu_bare_metal.jpg",
+            9342: "/images/components/cooler_tower_air.jpg",
+            9361: "/images/components/gpu_strix_black.jpg",
+            9362: "/images/components/gpu_strix_black.jpg",
+            9363: "/images/components/gpu_strix_black.jpg",
+            9364: "/images/components/gpu_strix_black.jpg",
+            9365: "/images/components/gpu_radeon_silver.jpg",
+            9366: "/images/components/gpu_radeon_silver.jpg",
+            9367: "/images/components/gpu_strix_black.jpg",
+            9373: "/images/components/hdd_wd_green.jpg",
+        }
+        exact_93xx_catalog_queries = {
+            9301: ("case", [("nzxt", "h5")]),
+            9302: ("case", [("lian li", "o11")]),
+            9313: ("mainboard", [("msi", "tomahawk")]),
+            9314: ("mainboard", [("asus", "rog", "z790")]),
+            9321: ("cpu", [("14900k",), ("14900kf",)]),
+            9322: ("cpu", [("7800x3d",)]),
+            9324: ("cpu", [("5700x3d",)]),
+            9326: ("cpu", [("13400f",)]),
+            9343: ("cooler", [("ma612",)]),
+            9351: ("ram", [("corsair", "dominator")]),
+            9355: ("ram", [("kingston", "fury", "beast", "ddr5")]),
+            9371: ("storage", [("990 pro",)]),
+            9372: ("storage", [("870 evo",), ("860 evo",)]),
+            9382: ("psu", [("corsair", "rm850e")]),
+        }
+
+        for pid, local_img in exact_93xx_local_map.items():
+            prod = self.products.get(pid)
+            if prod and (prod.image_urls or [""])[0] != local_img:
+                prod.image_urls = [local_img]
+                changed = True
+
+        for pid, (req_ct, kw_list) in exact_93xx_catalog_queries.items():
+            prod = self.products.get(pid)
+            if not prod:
+                continue
+            matched_url = None
+            for kw_tuple in kw_list:
+                for cand_u, cand_name in pool_by_ct.get(req_ct, []):
+                    clow = cand_name.lower()
+                    if all(k in clow for k in kw_tuple):
+                        matched_url = cand_u
+                        break
+                if matched_url:
+                    break
+            if matched_url and (prod.image_urls or [""])[0] != matched_url:
+                prod.image_urls = [matched_url]
+                changed = True
+
         assigned_urls = set()
+        exact_handled_ids = set(exact_93xx_local_map.keys()) | set(exact_93xx_catalog_queries.keys())
         for p in self.products.values():
+            if int(p.id) in exact_handled_ids:
+                continue
             first_u = (p.image_urls or [""])[0] if isinstance(p.image_urls, list) else ""
             is_placeholder = first_u.startswith("/images/linhkien/") or first_u == "/images/pc/1_pc_gaming.jpg"
             is_cross_bad = (
