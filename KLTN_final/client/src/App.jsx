@@ -17,7 +17,26 @@ import Checkout from './pages/Checkout.jsx'
 import OrderHistory from './pages/OrderHistory.jsx'
 import OrderSuccess from './pages/OrderSuccess.jsx'
 import Chatbot from './pages/Chatbot.jsx'
-const PCBuilder = lazy(() => import('./pages/PCBuilder.jsx'))
+const lazyWithRetry = (importer) =>
+  lazy(() =>
+    importer().catch((err) => {
+      const msg = String(err?.message || err || '')
+      if (
+        (msg.includes('Failed to fetch dynamically imported module') ||
+          msg.includes('Importing a module script failed') ||
+          msg.includes('Loading chunk')) &&
+        !sessionStorage.getItem('chunk_reload_once')
+      ) {
+        sessionStorage.setItem('chunk_reload_once', '1')
+        window.location.reload()
+        return new Promise(() => {})
+      }
+      sessionStorage.removeItem('chunk_reload_once')
+      throw err
+    })
+  )
+
+const PCBuilder = lazyWithRetry(() => import('./pages/PCBuilder.jsx'))
 import Profile from './pages/Profile.jsx'
 import Wishlist from './pages/Wishlist.jsx'
 import Policy from './pages/Policy.jsx'
