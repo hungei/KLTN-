@@ -221,6 +221,13 @@ export function CartProvider({ children }) {
     }
   }, [reserveBackendStock, refreshLiveStock])
 
+  const removeCheckedOut = useCallback((productIds = []) => {
+    const idSet = new Set((productIds || []).map(id => String(id)))
+    if (idSet.size === 0) return
+    setItems(prev => prev.filter(x => !idSet.has(String(x?.product?.id))))
+    refreshLiveStock()
+  }, [refreshLiveStock])
+
   const count = useMemo(() => items.reduce((s, x) => s + Number(x.qty || 0), 0), [items])
   const total = useMemo(() => items.reduce((s, x) => s + Number(x.qty || 0) * Number(x.product?.price || 0), 0), [items])
 
@@ -231,6 +238,7 @@ export function CartProvider({ children }) {
         add,
         updateQty,
         remove,
+        removeCheckedOut,
         clear,
         count,
         total,

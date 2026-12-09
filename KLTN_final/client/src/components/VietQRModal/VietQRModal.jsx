@@ -423,10 +423,7 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
             /* ══════════════════════════════════════════════════════════════════════════════
                TRẠNG THÁI 2: KHUNG QUÉT MÃ QR CÂN ĐỐI CHUẨN MẪU (QR + HUY HIỆU TỰ ĐỘNG ĐIỀN + THỜI GIAN CHỜ & TẢI ẢNH QR)
             ══════════════════════════════════════════════════════════════════════════════ */
-            <div className="p-5 flex flex-col items-center space-y-3.5 text-slate-800 dark:text-slate-800 bg-white dark:bg-white">
-              <div className="w-full rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-center text-[11px] font-bold text-amber-900">
-                ⚠️ Dự án phục vụ khóa luận tốt nghiệp, vui lòng không thanh toán số tiền quá lớn.
-              </div>
+            <div className="p-5 flex flex-col items-center space-y-3.5 text-slate-800 bg-white">
               {!isExpired ? (
                 <div className="w-full rounded-2xl overflow-hidden border border-slate-100 bg-white flex flex-col items-center justify-center p-3 shadow-2xs">
                   <img
@@ -443,6 +440,9 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
                     </span>
                     <p className="text-[11px] font-semibold text-slate-500 pt-0.5">
                       Cổng Thanh Toán Định Danh Bảo Mật SePay • AI BUILD
+                    </p>
+                    <p className="mt-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                      ⚠️ Dự án phục vụ khóa luận tốt nghiệp, vui lòng không thanh toán số tiền quá lớn.
                     </p>
                   </div>
                 </div>

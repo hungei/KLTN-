@@ -74,7 +74,7 @@ function validate(phone, address) {
 }
 
 export default function Checkout() {
-  const { items: allCartItems, total: allCartTotal, clear, remove } = useCart()
+  const { items: allCartItems, total: allCartTotal, clear, remove, removeCheckedOut } = useCart()
   const location = useLocation()
   const selectedIds = Array.isArray(location.state?.selectedIds) && location.state.selectedIds.length > 0
     ? new Set(location.state.selectedIds)
@@ -220,6 +220,37 @@ export default function Checkout() {
     }
   }
 
+  if (placedOrder && !qrModalOpen) {
+    return (
+      <div className="page-container py-16 flex flex-col items-center justify-center text-center min-h-[55vh]">
+        <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 mb-5 text-amber-600 dark:text-amber-400">
+          <QrCode className="h-10 w-10" />
+        </div>
+        <h2 className="text-2xl font-black text-slate-900 dark:text-white">
+          Đơn hàng #{placedOrder.id} đang chờ thanh toán
+        </h2>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 max-w-md">
+          Bạn đã đóng khung quét mã QR trước khi hoàn tất chuyển khoản. Đơn hàng vẫn được lưu ở trạng thái chờ thanh toán.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => setQrModalOpen(true)}
+            className="btn btn-primary inline-flex items-center gap-2 shadow-md shadow-indigo-500/20"
+          >
+            <QrCode className="h-4 w-4" /> Mở lại mã QR thanh toán
+          </button>
+          <Link to="/cart" className="btn btn-outline inline-flex items-center gap-2">
+            Quay lại giỏ hàng
+          </Link>
+          <Link to="/orders" className="btn btn-ghost inline-flex items-center gap-2 text-slate-600 dark:text-slate-300">
+            Xem đơn hàng của tôi <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
   if (items.length === 0 && !placedOrder) {
     return (
       <div className="page-container py-16 flex flex-col items-center justify-center text-center min-h-[55vh]">
@@ -308,7 +339,12 @@ export default function Checkout() {
       }
 
       const order = await createOrder(payload)
-      clear({ skipRestore: true })
+      const checkedOutIds = items.map(x => x.product.id)
+      if (selectedIds) {
+        removeCheckedOut(checkedOutIds)
+      } else {
+        clear({ skipRestore: true })
+      }
       window.dispatchEvent(new Event('productStockUpdated'))
       window.dispatchEvent(new Event('notificationsUpdated'))
       localStorage.removeItem('laptopai_selected_gift')
@@ -821,7 +857,7 @@ export default function Checkout() {
           order={placedOrder}
           onClose={() => {
             setQrModalOpen(false)
-            nav('/orders', { state: { newOrderId: placedOrder.id, justOrdered: true } })
+            addToast(`Đơn hàng #${placedOrder.id} đang chờ thanh toán. Bạn có thể mở lại mã QR bất cứ lúc nào.`, 'info')
           }}
           onSuccess={(ord) => {
             setQrModalOpen(false)
