@@ -19,6 +19,25 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  color: #0f172a;
+}
+
+/* Giữ nguyên màu chữ tối trên nền giấy trắng của hóa đơn kể cả khi bật Dark Mode */
+html.dark .invoice-modal-container .text-slate-900 {
+  color: #0f172a !important;
+}
+html.dark .invoice-modal-container .text-slate-800 {
+  color: #1e293b !important;
+}
+html.dark .invoice-modal-container .text-slate-700 {
+  color: #334155 !important;
+}
+html.dark .invoice-modal-container .text-slate-600 {
+  color: #475569 !important;
+}
+html.dark .invoice-modal-container .bg-white {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
 }
 
 /* ── Top Action Bar ── */

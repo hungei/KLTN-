@@ -423,7 +423,10 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
             /* ══════════════════════════════════════════════════════════════════════════════
                TRẠNG THÁI 2: KHUNG QUÉT MÃ QR CÂN ĐỐI CHUẨN MẪU (QR + HUY HIỆU TỰ ĐỘNG ĐIỀN + THỜI GIAN CHỜ & TẢI ẢNH QR)
             ══════════════════════════════════════════════════════════════════════════════ */
-            <div className="p-5 flex flex-col items-center space-y-3.5 text-slate-800 bg-white">
+            <div className="p-5 flex flex-col items-center space-y-3.5 text-slate-800 dark:text-slate-800 bg-white dark:bg-white">
+              <div className="w-full rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-center text-[11px] font-bold text-amber-900">
+                ⚠️ Dự án phục vụ khóa luận tốt nghiệp, vui lòng không thanh toán số tiền quá lớn.
+              </div>
               {!isExpired ? (
                 <div className="w-full rounded-2xl overflow-hidden border border-slate-100 bg-white flex flex-col items-center justify-center p-3 shadow-2xs">
                   <img

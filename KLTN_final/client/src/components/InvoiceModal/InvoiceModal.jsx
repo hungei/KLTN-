@@ -81,14 +81,6 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
   }
 
   const handlePrint = () => {
-    // Tự động kích hoạt gửi bản sao hóa đơn điện tử về email của khách hàng khi in/xuất hóa đơn
-    const target = recipientEmail?.trim() || order?.customerEmail || currentUser?.email
-    if (target && target.includes('@') && !sentSuccess && !isSending) {
-      handleSendEmail(false)
-      if (addToast) {
-        addToast(`Đang in hóa đơn và tự động gửi bản sao điện tử về email ${target}!`, 'info')
-      }
-    }
     window.print()
   }
 
@@ -164,7 +156,7 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
             <button
               onClick={handlePrint}
               className="btn-print-action flex items-center gap-1.5"
-              title="In hóa đơn hoặc lưu dạng PDF (Tự động gửi bản sao điện tử qua email)"
+              title="In hóa đơn hoặc lưu dạng PDF"
             >
               <Printer className="h-4 w-4" /> In hóa đơn / Lưu PDF
             </button>
@@ -253,10 +245,6 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
               <div className="info-row">
                 <span className="info-label">Địa chỉ nhận hàng:</span>
                 <span className="info-value text-slate-800">{order.shippingAddress || 'Nhận tại showroom AI Build'}</span>
-              </div>
-              <div className="info-row">
-                <span className="info-label">Email nhận HĐ:</span>
-                <span className="info-value font-mono text-blue-700 font-semibold">{recipientEmail || order.customerEmail || currentUser?.email || 'Chưa cung cấp'}</span>
               </div>
             </div>
 
@@ -426,6 +414,9 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
 
           {/* Chân trang in hóa đơn */}
           <div className="invoice-footer-note">
+            <p className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-300 rounded-lg px-3 py-2 mb-2">
+              ⚠️ Lưu ý: Dự án phục vụ khóa luận tốt nghiệp, vui lòng không thanh toán số tiền quá lớn.
+            </p>
             <p>Cảm ơn quý khách đã tin tưởng và đồng hành cùng Hệ thống Công nghệ AI Build!</p>
             <p className="text-[10px] text-slate-400 mt-0.5">Hóa đơn điện tử được khởi tạo và lưu trữ an toàn theo Nghị định 123/2020/NĐ-CP của Chính phủ.</p>
           </div>

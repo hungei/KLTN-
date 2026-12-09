@@ -585,23 +585,25 @@ async def process_sepay_webhook(
 
         if abs(new_paid_total - required_amount) < 1.0:
             # Trường hợp A (hoặc Trường hợp G khi thanh toán bổ sung vừa đủ 100%)
+            was_already_paid = getattr(order, "payment_status", "unpaid") == "paid"
             order.payment_status = "paid"
             order.paid_at = now_iso
             if order.status == "pending":
                 order.status = "processing"
             verification_status = "matched_paid"
             status_note = f"Thanh toán đủ 100% ({int(new_paid_total):,}đ / {int(required_amount):,}đ). Đơn hàng #{order.id} đã chuyển sang PAID."
-            try:
-                from app.services.email_service import send_vat_invoice_email
-                user_obj = store.get_user(order.user_id)
-                if user_obj and getattr(user_obj, "email", None):
-                    send_vat_invoice_email(
-                        recipient_email=user_obj.email,
-                        order=order,
-                        user_name=getattr(user_obj, "full_name", None) or user_obj.email,
-                    )
-            except Exception as _mail_err:
-                print(f"[SepayService] Gửi email hóa đơn VAT tự động gặp lỗi: {_mail_err}")
+            if not was_already_paid:
+                try:
+                    from app.services.email_service import send_vat_invoice_email
+                    user_obj = store.get_user(order.user_id)
+                    if user_obj and getattr(user_obj, "email", None):
+                        send_vat_invoice_email(
+                            recipient_email=user_obj.email,
+                            order=order,
+                            user_name=getattr(user_obj, "full_name", None) or user_obj.email,
+                        )
+                except Exception as _mail_err:
+                    print(f"[SepayService] Gửi email hóa đơn VAT tự động gặp lỗi: {_mail_err}")
         elif new_paid_total < required_amount:
             # Trường hợp B: Thanh toán thiếu
             order.payment_status = "partially_paid"
