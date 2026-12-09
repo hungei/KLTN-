@@ -566,6 +566,15 @@ export default function Checkout() {
                 )
               })}
             </div>
+
+            {paymentMethod === 'bank' && (
+              <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/40 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+                <ShieldCheck className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <span>
+                  <b>Lưu ý hệ thống Demo KLTN:</b> Website phục vụ trình diễn Khóa luận Tốt nghiệp — vui lòng không chuyển khoản giá trị lớn; mọi giao dịch kiểm thử sẽ được hoàn lại.
+                </span>
+              </div>
+            )}
           </div>
         </motion.div>
 

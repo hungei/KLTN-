@@ -475,6 +475,14 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
                 </button>
               </div>
 
+              {/* Lưu ý hệ thống Demo KLTN */}
+              <div className="w-full flex items-start gap-2 py-2 px-3 rounded-xl bg-amber-50 text-amber-800 text-[11px] leading-snug border border-amber-200">
+                <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  <b>Lưu ý Demo KLTN:</b> Website phục vụ bảo vệ Khóa luận Tốt nghiệp — vui lòng không chuyển khoản số tiền lớn; mọi giao dịch kiểm thử sẽ được hoàn lại.
+                </span>
+              </div>
+
               {/* Trạng thái tự động đối soát SePay Webhook (không cho duyệt thủ công) */}
               <div className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs border border-slate-200">
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600 shrink-0" />
