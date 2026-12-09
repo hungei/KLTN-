@@ -246,6 +246,10 @@ function OrderItemCard({ order, onStatusChange, onRefreshOrders }) {
                   <img
                     src={item.imageUrl || laptopImg}
                     alt={item.productName}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null
+                      e.currentTarget.src = laptopImg
+                    }}
                     className="max-h-full max-w-full object-contain"
                   />
                 </div>
@@ -299,7 +303,7 @@ function OrderItemCard({ order, onStatusChange, onRefreshOrders }) {
                 </div>
                 <div className="flex items-start gap-2">
                   <MapPin className="h-3.5 w-3.5 text-sky-500 mt-0.5" />
-                  <span>Địa chỉ giao hàng: <b>{order.shippingAddress || 'Nhận trực tiếp tại Showroom LAPTOPAI'}</b></span>
+                  <span>Địa chỉ giao hàng: <b>{order.shippingAddress || 'Nhận trực tiếp tại Showroom AI Build'}</b></span>
                 </div>
               </motion.div>
             )}

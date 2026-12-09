@@ -40,12 +40,18 @@ def serialize_order(order, products_map: dict | None = None):
     items_out = []
     for i in order.items:
         unit_p = int(round(float(i.unit_price or 0)))
+        prod = (products_map.get(i.product_id) if products_map else None) or store.get_product(i.product_id)
+        img_url = ""
+        if prod and getattr(prod, "image_urls", None):
+            img_url = prod.image_urls[0] or ""
         item_data = {
             "productId": i.product_id,
             "qty": i.qty,
             "productName": i.product_name,
             "unitPrice": unit_p,
             "subtotal": unit_p * i.qty,
+            "imageUrl": img_url,
+            "category": getattr(prod, "category", "") if prod else "",
         }
         items_out.append(item_data)
 

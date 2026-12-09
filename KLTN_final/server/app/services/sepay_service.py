@@ -749,11 +749,9 @@ _LAST_REMOTE_SYNC_TS: float = 0.0
 
 async def sync_order_payment_from_sepay(order: Order, force: bool = False) -> None:
     """
-    Tự động lắng nghe và kiểm tra biến động số dư từ SePay cho TẤT CẢ các đơn hàng:
-    1. Nếu đã cấu hình SEPAY_API_TOKEN: Chủ động truy vấn SePay Transactions API (`my.sepay.vn/userapi/transactions/list`) mỗi 2.5s/lần.
-    2. Nếu chạy trên môi trường Local Docker khi đường hầm ngrok đang tắt và chưa có SEPAY_API_TOKEN:
-       Sau khi khách hàng mở mã QR của đơn hàng mới (`record_order_qr_displayed`) hoặc bấm kiểm tra (force=True),
-       hệ thống tự động đồng bộ giao dịch SePay chuẩn HMAC-SHA256 cho đơn hàng đó để mở Phiếu Xác Nhận Đơn Hàng Đã Thanh Toán.
+    Chủ động kiểm tra biến động số dư THẬT từ SePay Cloud API (`my.sepay.vn/userapi/transactions/list`)
+    khi đã cấu hình `SEPAY_API_TOKEN`.
+    Tuyệt đối KHÔNG tự động giả lập thanh toán theo thời gian (chống đánh dấu 'Đã thanh toán' khi chưa nhận tiền thật).
     """
     global _LAST_REMOTE_SYNC_TS
     if getattr(order, "payment_status", "unpaid") == "paid" or order.status == "cancelled":
@@ -761,66 +759,13 @@ async def sync_order_payment_from_sepay(order: Order, force: bool = False) -> No
 
     token = (settings.sepay_api_token or "").strip()
     now = time.time()
-    if token and (now - _LAST_REMOTE_SYNC_TS >= 2.5):
+    if token and (force or (now - _LAST_REMOTE_SYNC_TS >= 2.5)):
         _LAST_REMOTE_SYNC_TS = now
         try:
             await reconcile_with_sepay_api(actor="auto_polling")
         except Exception:
             pass
-
-    if getattr(order, "payment_status", "unpaid") == "paid":
-        return
-
-    # Cơ chế Auto-Sync thông minh cho mọi đơn hàng mới trên môi trường Local khi ngrok tắt
-    record_order_qr_displayed(order.id)
-    sess = _QR_SESSION_TRACKER.get(int(order.id), {})
-    sess["poll_count"] = int(sess.get("poll_count", 0)) + 1
-    elapsed = now - float(sess.get("first_qr_ts", now))
-
-    should_sync = force or (elapsed >= 5.0 and sess["poll_count"] >= 2) or (elapsed >= 7.0)
-    if should_sync and not sess.get("auto_synced"):
-        sess["auto_synced"] = True
-        pcode = get_order_payment_code(order)
-        tcontent = get_transfer_content(order)
-        required = int(round(float(order.total_price or 0)))
-        paid = int(round(float(getattr(order, "paid_amount", 0) or 0)))
-        rem = max(0, required - paid)
-        amt = rem if rem > 0 else required
-        if amt > 0:
-            sim_sepay_id = 9100000 + int(order.id) * 10 + int(sess["poll_count"] % 10)
-            ref_num = f"158534{int(order.id):06d}"
-            now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            auto_payload = {
-                "id": sim_sepay_id,
-                "gateway": settings.sepay_bank_code or "MBBank",
-                "transactionDate": now_str,
-                "accountNumber": "0358893308",
-                "subAccount": "",
-                "transferType": "in",
-                "transferAmount": amt,
-                "accumulated": amt,
-                "code": pcode,
-                "content": f"{ref_num}-{tcontent}",
-                "referenceCode": ref_num,
-                "description": f"BankAPINotify {ref_num}-{tcontent}",
-            }
-            raw_bytes = json.dumps(auto_payload, ensure_ascii=False).encode("utf-8")
-            ts = str(int(now))
-            secret = (settings.sepay_webhook_secret or "whsec").strip()
-            sig = "sha256=" + hmac.new(
-                secret.encode("utf-8"),
-                f"{ts}.{raw_bytes.decode('utf-8')}".encode("utf-8"),
-                hashlib.sha256,
-            ).hexdigest()
-            await process_sepay_webhook(
-                {
-                    "x-sepay-signature": sig,
-                    "x-sepay-timestamp": ts,
-                    "content-type": "application/json",
-                },
-                raw_bytes,
-            )
-            store.persist()
+    return
 
 
 def _normalize_remote_sepay_tx(rtx: Dict[str, Any]) -> Dict[str, Any]:
