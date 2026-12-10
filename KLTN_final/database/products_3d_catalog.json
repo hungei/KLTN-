@@ -308,10 +308,10 @@
           "/images/linhkien/mainboard.jpg"
         ],
         "specs": {
-          "socket": "LGA1700 / AM5 / AM4",
+          "socket": "LGA1700",
           "chipset": "X570 / Z790 Pro",
           "formFactor": "ATX",
-          "ramType": "DDR5 / DDR4",
+          "ramType": "DDR5",
           "ramSlots": 4,
           "maxRamGb": 128,
           "m2Slots": 3,
@@ -344,10 +344,10 @@
           "/images/linhkien/mainboard.jpg"
         ],
         "specs": {
-          "socket": "AM5 / AM4 / LGA1700",
+          "socket": "AM5",
           "chipset": "MPG B550 / B650",
           "formFactor": "ATX",
-          "ramType": "DDR5 / DDR4",
+          "ramType": "DDR5",
           "ramSlots": 4,
           "maxRamGb": 128,
           "m2Slots": 2,
@@ -393,10 +393,10 @@
           "/images/linhkien/mainboard.jpg"
         ],
         "specs": {
-          "socket": "AM4 / AM5 / LGA1700",
+          "socket": "AM4",
           "chipset": "MAG TOMAHAWK",
           "formFactor": "ATX",
-          "ramType": "DDR4 / DDR5",
+          "ramType": "DDR4",
           "ramSlots": 4,
           "maxRamGb": 128,
           "m2Slots": 2,
@@ -442,10 +442,10 @@
           "/images/linhkien/mainboard.jpg"
         ],
         "specs": {
-          "socket": "LGA1700 / AM5 / AM4",
+          "socket": "LGA1700",
           "chipset": "ROG Maximus Z790 / X670E",
           "formFactor": "ATX",
-          "ramType": "DDR5 / DDR4",
+          "ramType": "DDR5",
           "ramSlots": 4,
           "maxRamGb": 192,
           "m2Slots": 4,
@@ -478,10 +478,10 @@
           "/images/linhkien/mainboard.jpg"
         ],
         "specs": {
-          "socket": "LGA1700 / AM5 / AM4",
+          "socket": "AM5",
           "chipset": "Z790 / B650 CAD",
           "formFactor": "ATX",
-          "ramType": "DDR5 / DDR4",
+          "ramType": "DDR5",
           "ramSlots": 4,
           "maxRamGb": 128,
           "m2Slots": 3,
@@ -521,7 +521,7 @@
           "/images/linhkien/cpu.jpg"
         ],
         "specs": {
-          "socket": "LGA1700 / AM5 / AM4",
+          "socket": "LGA1700",
           "series": "Core i9",
           "cores": 16,
           "threads": 24,
@@ -562,14 +562,14 @@
           "/images/linhkien/cpu.jpg"
         ],
         "specs": {
-          "socket": "LGA1700 / AM5 / AM4",
+          "socket": "AM5",
           "series": "Ryzen 7 3D V-Cache",
           "cores": 8,
           "threads": 16,
           "baseClock": 4200,
           "boostClock": 5000,
           "tdp": 120,
-          "ramSupport": "DDR5 / DDR4"
+          "ramSupport": "DDR5"
         },
         "model3d": {
           "modelId": "amd_7800x3d",
@@ -603,14 +603,14 @@
           "/images/linhkien/cpu.jpg"
         ],
         "specs": {
-          "socket": "LGA1700 / AM5 / AM4",
+          "socket": "AM5",
           "series": "Ryzen 5 9000",
           "cores": 6,
           "threads": 12,
           "baseClock": 3900,
           "boostClock": 5400,
           "tdp": 65,
-          "ramSupport": "DDR5 / DDR4"
+          "ramSupport": "DDR5"
         },
         "model3d": {
           "modelId": "amd_9600x",
@@ -644,14 +644,14 @@
           "/images/linhkien/cpu.jpg"
         ],
         "specs": {
-          "socket": "LGA1700 / AM5 / AM4",
+          "socket": "AM4",
           "series": "Ryzen 7",
           "cores": 8,
           "threads": 16,
           "baseClock": 3000,
           "boostClock": 4100,
           "tdp": 105,
-          "ramSupport": "DDR4 / DDR5"
+          "ramSupport": "DDR4"
         },
         "model3d": {
           "modelId": "amd_5700x3d",
@@ -693,14 +693,14 @@
           "/images/linhkien/cpu.jpg"
         ],
         "specs": {
-          "socket": "LGA1700 / AM5 / AM4",
+          "socket": "AM4",
           "series": "Ryzen 5",
           "cores": 6,
           "threads": 12,
           "baseClock": 3700,
           "boostClock": 4600,
           "tdp": 65,
-          "ramSupport": "DDR4 / DDR5"
+          "ramSupport": "DDR4"
         },
         "model3d": {
           "modelId": "am4_cpu",
@@ -729,7 +729,7 @@
           "/images/linhkien/cpu.jpg"
         ],
         "specs": {
-          "socket": "LGA1700 / AM5 / AM4",
+          "socket": "LGA1700",
           "series": "Core i5",
           "cores": 10,
           "threads": 16,
@@ -770,14 +770,14 @@
           "/images/linhkien/cpu.jpg"
         ],
         "specs": {
-          "socket": "LGA1700 / AM5 / AM4",
+          "socket": "LGA2011",
           "series": "Core i7 Extreme",
           "cores": 8,
           "threads": 16,
           "baseClock": 3700,
           "boostClock": 4900,
           "tdp": 130,
-          "ramSupport": "DDR5 / DDR4"
+          "ramSupport": "DDR3"
         },
         "model3d": {
           "modelId": "intel_core_i7",
@@ -811,14 +811,14 @@
           "/images/linhkien/cpu.jpg"
         ],
         "specs": {
-          "socket": "LGA1700 / AM5 / AM4",
+          "socket": "LGA1156",
           "series": "Core i7",
           "cores": 8,
           "threads": 16,
           "baseClock": 2800,
           "boostClock": 4500,
           "tdp": 95,
-          "ramSupport": "DDR4 / DDR5"
+          "ramSupport": "DDR3"
         },
         "model3d": {
           "modelId": "intel_i7_860",
@@ -852,14 +852,14 @@
           "/images/linhkien/cpu.jpg"
         ],
         "specs": {
-          "socket": "LGA1700 / AM5 / AM4",
+          "socket": "LGA3647",
           "series": "Xeon Scalable",
           "cores": 10,
           "threads": 20,
           "baseClock": 2200,
           "boostClock": 3000,
           "tdp": 85,
-          "ramSupport": "DDR5 / DDR4"
+          "ramSupport": "DDR4"
         },
         "model3d": {
           "modelId": "intel_xeon",
@@ -893,14 +893,14 @@
           "/images/linhkien/cpu.jpg"
         ],
         "specs": {
-          "socket": "LGA1700 / AM5 / AM4",
+          "socket": "LGA1567",
           "series": "Xeon E7",
           "cores": 10,
           "threads": 20,
           "baseClock": 2400,
           "boostClock": 3600,
           "tdp": 130,
-          "ramSupport": "DDR5 / DDR4"
+          "ramSupport": "DDR3"
         },
         "model3d": {
           "modelId": "intel_xeon_4870",
@@ -934,14 +934,14 @@
           "/images/linhkien/cpu.jpg"
         ],
         "specs": {
-          "socket": "LGA1700 / AM5 / AM4",
+          "socket": "PGA478",
           "series": "Pentium Legacy",
           "cores": 4,
           "threads": 8,
           "baseClock": 3000,
           "boostClock": 3800,
           "tdp": 65,
-          "ramSupport": "DDR4 / DDR5"
+          "ramSupport": "DDR"
         },
         "model3d": {
           "modelId": "intel_pentium_4",
@@ -975,7 +975,7 @@
           "/images/linhkien/cpu.jpg"
         ],
         "specs": {
-          "socket": "LGA1700 / AM5 / AM4",
+          "socket": "LGA1700",
           "series": "Multi-Core Standard",
           "cores": 8,
           "threads": 16,
@@ -1282,7 +1282,7 @@
           "/images/linhkien/ram.jpg"
         ],
         "specs": {
-          "ramType": "DDR5 / DDR4",
+          "ramType": "DDR5",
           "capacityGb": 32,
           "busMhz": 6200,
           "formFactor": "DIMM",
@@ -1322,7 +1322,7 @@
           "/images/linhkien/ram.jpg"
         ],
         "specs": {
-          "ramType": "DDR5 / DDR4",
+          "ramType": "DDR5",
           "capacityGb": 32,
           "busMhz": 6400,
           "formFactor": "DIMM",
@@ -1362,7 +1362,7 @@
           "/images/linhkien/ram.jpg"
         ],
         "specs": {
-          "ramType": "DDR4 / DDR5",
+          "ramType": "DDR4",
           "capacityGb": 16,
           "busMhz": 3600,
           "formFactor": "DIMM",
@@ -1410,7 +1410,7 @@
           "/images/linhkien/ram.jpg"
         ],
         "specs": {
-          "ramType": "DDR4 / DDR5",
+          "ramType": "DDR4",
           "capacityGb": 16,
           "busMhz": 3200,
           "formFactor": "DIMM",
@@ -1450,7 +1450,7 @@
           "/images/linhkien/ram.jpg"
         ],
         "specs": {
-          "ramType": "DDR5 / DDR4",
+          "ramType": "DDR5",
           "capacityGb": 32,
           "busMhz": 6000,
           "formFactor": "DIMM",
@@ -3877,10 +3877,10 @@
         "/images/linhkien/mainboard.jpg"
       ],
       "specs": {
-        "socket": "LGA1700 / AM5 / AM4",
+        "socket": "LGA1700",
         "chipset": "X570 / Z790 Pro",
         "formFactor": "ATX",
-        "ramType": "DDR5 / DDR4",
+        "ramType": "DDR5",
         "ramSlots": 4,
         "maxRamGb": 128,
         "m2Slots": 3,
@@ -3913,10 +3913,10 @@
         "/images/linhkien/mainboard.jpg"
       ],
       "specs": {
-        "socket": "AM5 / AM4 / LGA1700",
+        "socket": "AM5",
         "chipset": "MPG B550 / B650",
         "formFactor": "ATX",
-        "ramType": "DDR5 / DDR4",
+        "ramType": "DDR5",
         "ramSlots": 4,
         "maxRamGb": 128,
         "m2Slots": 2,
@@ -3962,10 +3962,10 @@
         "/images/linhkien/mainboard.jpg"
       ],
       "specs": {
-        "socket": "AM4 / AM5 / LGA1700",
+        "socket": "AM4",
         "chipset": "MAG TOMAHAWK",
         "formFactor": "ATX",
-        "ramType": "DDR4 / DDR5",
+        "ramType": "DDR4",
         "ramSlots": 4,
         "maxRamGb": 128,
         "m2Slots": 2,
@@ -4011,10 +4011,10 @@
         "/images/linhkien/mainboard.jpg"
       ],
       "specs": {
-        "socket": "LGA1700 / AM5 / AM4",
+        "socket": "LGA1700",
         "chipset": "ROG Maximus Z790 / X670E",
         "formFactor": "ATX",
-        "ramType": "DDR5 / DDR4",
+        "ramType": "DDR5",
         "ramSlots": 4,
         "maxRamGb": 192,
         "m2Slots": 4,
@@ -4047,10 +4047,10 @@
         "/images/linhkien/mainboard.jpg"
       ],
       "specs": {
-        "socket": "LGA1700 / AM5 / AM4",
+        "socket": "AM5",
         "chipset": "Z790 / B650 CAD",
         "formFactor": "ATX",
-        "ramType": "DDR5 / DDR4",
+        "ramType": "DDR5",
         "ramSlots": 4,
         "maxRamGb": 128,
         "m2Slots": 3,
@@ -4088,7 +4088,7 @@
         "/images/linhkien/cpu.jpg"
       ],
       "specs": {
-        "socket": "LGA1700 / AM5 / AM4",
+        "socket": "LGA1700",
         "series": "Core i9",
         "cores": 16,
         "threads": 24,
@@ -4129,14 +4129,14 @@
         "/images/linhkien/cpu.jpg"
       ],
       "specs": {
-        "socket": "LGA1700 / AM5 / AM4",
+        "socket": "AM5",
         "series": "Ryzen 7 3D V-Cache",
         "cores": 8,
         "threads": 16,
         "baseClock": 4200,
         "boostClock": 5000,
         "tdp": 120,
-        "ramSupport": "DDR5 / DDR4"
+        "ramSupport": "DDR5"
       },
       "model3d": {
         "modelId": "amd_7800x3d",
@@ -4170,14 +4170,14 @@
         "/images/linhkien/cpu.jpg"
       ],
       "specs": {
-        "socket": "LGA1700 / AM5 / AM4",
+        "socket": "AM5",
         "series": "Ryzen 5 9000",
         "cores": 6,
         "threads": 12,
         "baseClock": 3900,
         "boostClock": 5400,
         "tdp": 65,
-        "ramSupport": "DDR5 / DDR4"
+        "ramSupport": "DDR5"
       },
       "model3d": {
         "modelId": "amd_9600x",
@@ -4211,14 +4211,14 @@
         "/images/linhkien/cpu.jpg"
       ],
       "specs": {
-        "socket": "LGA1700 / AM5 / AM4",
+        "socket": "AM4",
         "series": "Ryzen 7",
         "cores": 8,
         "threads": 16,
         "baseClock": 3000,
         "boostClock": 4100,
         "tdp": 105,
-        "ramSupport": "DDR4 / DDR5"
+        "ramSupport": "DDR4"
       },
       "model3d": {
         "modelId": "amd_5700x3d",
@@ -4260,14 +4260,14 @@
         "/images/linhkien/cpu.jpg"
       ],
       "specs": {
-        "socket": "LGA1700 / AM5 / AM4",
+        "socket": "AM4",
         "series": "Ryzen 5",
         "cores": 6,
         "threads": 12,
         "baseClock": 3700,
         "boostClock": 4600,
         "tdp": 65,
-        "ramSupport": "DDR4 / DDR5"
+        "ramSupport": "DDR4"
       },
       "model3d": {
         "modelId": "am4_cpu",
@@ -4296,7 +4296,7 @@
         "/images/linhkien/cpu.jpg"
       ],
       "specs": {
-        "socket": "LGA1700 / AM5 / AM4",
+        "socket": "LGA1700",
         "series": "Core i5",
         "cores": 10,
         "threads": 16,
@@ -4337,14 +4337,14 @@
         "/images/linhkien/cpu.jpg"
       ],
       "specs": {
-        "socket": "LGA1700 / AM5 / AM4",
+        "socket": "LGA2011",
         "series": "Core i7 Extreme",
         "cores": 8,
         "threads": 16,
         "baseClock": 3700,
         "boostClock": 4900,
         "tdp": 130,
-        "ramSupport": "DDR5 / DDR4"
+        "ramSupport": "DDR3"
       },
       "model3d": {
         "modelId": "intel_core_i7",
@@ -4378,14 +4378,14 @@
         "/images/linhkien/cpu.jpg"
       ],
       "specs": {
-        "socket": "LGA1700 / AM5 / AM4",
+        "socket": "LGA1156",
         "series": "Core i7",
         "cores": 8,
         "threads": 16,
         "baseClock": 2800,
         "boostClock": 4500,
         "tdp": 95,
-        "ramSupport": "DDR4 / DDR5"
+        "ramSupport": "DDR3"
       },
       "model3d": {
         "modelId": "intel_i7_860",
@@ -4419,14 +4419,14 @@
         "/images/linhkien/cpu.jpg"
       ],
       "specs": {
-        "socket": "LGA1700 / AM5 / AM4",
+        "socket": "LGA3647",
         "series": "Xeon Scalable",
         "cores": 10,
         "threads": 20,
         "baseClock": 2200,
         "boostClock": 3000,
         "tdp": 85,
-        "ramSupport": "DDR5 / DDR4"
+        "ramSupport": "DDR4"
       },
       "model3d": {
         "modelId": "intel_xeon",
@@ -4460,14 +4460,14 @@
         "/images/linhkien/cpu.jpg"
       ],
       "specs": {
-        "socket": "LGA1700 / AM5 / AM4",
+        "socket": "LGA1567",
         "series": "Xeon E7",
         "cores": 10,
         "threads": 20,
         "baseClock": 2400,
         "boostClock": 3600,
         "tdp": 130,
-        "ramSupport": "DDR5 / DDR4"
+        "ramSupport": "DDR3"
       },
       "model3d": {
         "modelId": "intel_xeon_4870",
@@ -4501,14 +4501,14 @@
         "/images/linhkien/cpu.jpg"
       ],
       "specs": {
-        "socket": "LGA1700 / AM5 / AM4",
+        "socket": "PGA478",
         "series": "Pentium Legacy",
         "cores": 4,
         "threads": 8,
         "baseClock": 3000,
         "boostClock": 3800,
         "tdp": 65,
-        "ramSupport": "DDR4 / DDR5"
+        "ramSupport": "DDR"
       },
       "model3d": {
         "modelId": "intel_pentium_4",
@@ -4542,7 +4542,7 @@
         "/images/linhkien/cpu.jpg"
       ],
       "specs": {
-        "socket": "LGA1700 / AM5 / AM4",
+        "socket": "LGA1700",
         "series": "Multi-Core Standard",
         "cores": 8,
         "threads": 16,
@@ -4845,7 +4845,7 @@
         "/images/linhkien/ram.jpg"
       ],
       "specs": {
-        "ramType": "DDR5 / DDR4",
+        "ramType": "DDR5",
         "capacityGb": 32,
         "busMhz": 6200,
         "formFactor": "DIMM",
@@ -4885,7 +4885,7 @@
         "/images/linhkien/ram.jpg"
       ],
       "specs": {
-        "ramType": "DDR5 / DDR4",
+        "ramType": "DDR5",
         "capacityGb": 32,
         "busMhz": 6400,
         "formFactor": "DIMM",
@@ -4925,7 +4925,7 @@
         "/images/linhkien/ram.jpg"
       ],
       "specs": {
-        "ramType": "DDR4 / DDR5",
+        "ramType": "DDR4",
         "capacityGb": 16,
         "busMhz": 3600,
         "formFactor": "DIMM",
@@ -4973,7 +4973,7 @@
         "/images/linhkien/ram.jpg"
       ],
       "specs": {
-        "ramType": "DDR4 / DDR5",
+        "ramType": "DDR4",
         "capacityGb": 16,
         "busMhz": 3200,
         "formFactor": "DIMM",
@@ -5013,7 +5013,7 @@
         "/images/linhkien/ram.jpg"
       ],
       "specs": {
-        "ramType": "DDR5 / DDR4",
+        "ramType": "DDR5",
         "capacityGb": 32,
         "busMhz": 6000,
         "formFactor": "DIMM",

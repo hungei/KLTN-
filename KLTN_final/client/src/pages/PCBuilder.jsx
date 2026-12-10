@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -427,22 +427,37 @@ export default function PCBuilder() {
 
   const selectedProducts = useMemo(() => Object.values(selectedMap), [selectedMap])
 
+  const lastCompatAlertRef = useRef('')
+
   useEffect(() => {
     const hasAny = Object.keys(selectedMap).length > 0
-    if (!hasAny) { setReport(null); return }
+    if (!hasAny) { setReport(null); lastCompatAlertRef.current = ''; return }
 
     let active = true
+    const applyReport = (data) => {
+      if (!active) return
+      setReport(data)
+      const errs = data?.errors || []
+      const alertKey = errs.join('|')
+      if (errs.length > 0 && alertKey !== lastCompatAlertRef.current) {
+        lastCompatAlertRef.current = alertKey
+        addToast(`Xung đột tương thích: ${errs[0]}`, 'error')
+      } else if (errs.length === 0) {
+        lastCompatAlertRef.current = ''
+      }
+    }
+
     checkBuilderCompatibility(selectedMap)
-      .then(data => { if (active) setReport(data) })
+      .then(applyReport)
       .catch(() => {
         const numIds = selectedProducts.map(p => Number(p.id)).filter(n => !isNaN(n) && n > 0)
         if (numIds.length > 0) {
-          checkCompatibility(numIds).then(d => { if (active) setReport(d) })
+          checkCompatibility(numIds).then(applyReport)
         }
       })
 
     return () => { active = false }
-  }, [selectedMap, selectedProducts])
+  }, [selectedMap, selectedProducts, addToast])
 
   const totalPrice = useMemo(() => {
     if (selectedProducts.length === 0) return 0
@@ -467,6 +482,7 @@ export default function PCBuilder() {
   )
 
   const estimatedTdp = report?.estimatedTdp || (selectedMap.cpu ? 125 : 65) + (selectedMap.gpu ? 320 : 75) + 75
+  const psuWattage = Number(selectedMap.psu?.specs?.wattage || selectedMap.psu?.technicalAttributes?.wattage || 0) || 850
   const isCompatible = !report || report.compatible !== false
 
   const handleSelectPart = (stepKey, productId) => {
@@ -715,6 +731,24 @@ export default function PCBuilder() {
 
         {/* ── LEFT 8 COLS: 3D STUDIO VIEWPORT & TELEMETRY DECK ── */}
         <div className="lg:col-span-8 flex flex-col gap-4">
+          {/* Compatibility Errors / Warnings — pinned prominently ABOVE 3D Viewer */}
+          {report && ((report.errors && report.errors.length > 0) || (report.warnings && report.warnings.length > 0)) && (
+            <div className="space-y-2">
+              {report.errors?.map((err, i) => (
+                <div key={`err-${i}`} className="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/80 border-2 border-rose-300 dark:border-rose-700 px-3.5 py-2.5 rounded-xl shadow-sm">
+                  <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                  <span>{err}</span>
+                </div>
+              ))}
+              {report.warnings?.map((warn, i) => (
+                <div key={`warn-${i}`} className="flex items-center gap-2.5 text-xs font-semibold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-3.5 py-2 rounded-xl">
+                  <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>{warn}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
           <PC3DViewer
             selections={selectedMap}
             caseColor={selectedColor}
@@ -736,32 +770,16 @@ export default function PCBuilder() {
             }}
           />
 
-          {/* Compatibility Errors / Warnings if any */}
-          {report && !report.compatible && (
-            <div className="space-y-2">
-              {report.errors?.map((err, i) => (
-                <div key={i} className="flex items-center gap-2 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/80 p-3 rounded-xl">
-                  <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                  <span>{err}</span>
-                </div>
-              ))}
-              {report.warnings?.map((warn, i) => (
-                <div key={i} className="flex items-center gap-2 text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/80 p-3 rounded-xl">
-                  <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span>{warn}</span>
-                </div>
-              ))}
-            </div>
-          )}
-
           {/* 3 Telemetry Gauges Below 3D Stage (Đã bỏ Bảng màu Vỏ Case theo yêu cầu) */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#0c101a] p-4 shadow-xs">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div className="rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 p-3 flex items-center justify-between">
                 <div>
                   <span className="text-[10px] font-bold uppercase text-slate-400 block">Tải Nguồn PSU</span>
-                  <span className="text-sm font-mono font-black text-slate-900 dark:text-white">{estimatedTdp}W / 850W</span>
-                  <span className="text-[11px] text-emerald-500 font-semibold block mt-0.5">Chuẩn ATX 3.0 PCIe 5.0</span>
+                  <span className="text-sm font-mono font-black text-slate-900 dark:text-white">{estimatedTdp}W / {psuWattage}W</span>
+                  <span className={`text-[11px] font-semibold block mt-0.5 ${estimatedTdp > psuWattage * 0.85 ? 'text-rose-500' : 'text-emerald-500'}`}>
+                    {estimatedTdp > psuWattage * 0.85 ? 'Cảnh báo công suất sát ngưỡng' : 'Chuẩn ATX 3.0 PCIe 5.0'}
+                  </span>
                 </div>
                 <Zap className="h-6 w-6 text-amber-500" />
               </div>
