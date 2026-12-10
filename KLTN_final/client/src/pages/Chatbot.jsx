@@ -1,12 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { trainChatbot } from '../services/chatbot.service.js'
 import {
-  SendHorizontal, Sparkles, User, Trash2, Copy, Check,
-  Cpu, ShieldCheck, Laptop, Database, Mic, MicOff,
+  SendHorizontal, Sparkles, Trash2, Copy, Check,
+  Cpu, ShieldCheck, Laptop, Mic, MicOff,
   Volume2, VolumeX, Square, Pencil, Plus, MessageSquare,
   Image as ImageIcon, X, Headphones, Menu, Sun, Moon,
-  Box, Store, Activity
+  Box, Store, Bot, ArrowUpRight
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
@@ -14,6 +13,7 @@ import { useChat } from '../context/ChatContext.jsx'
 import { useTheme } from '../context/ThemeContext.jsx'
 import { motion, AnimatePresence } from 'framer-motion'
 import MarkdownMessage from '../components/ChatWidget/MarkdownMessage.jsx'
+import aiBuildLogo from '../assets/images/ai_build_logo.jpg'
 import {
   isSpeechRecognitionSupported,
   createSpeechRecognizer,
@@ -23,51 +23,49 @@ import {
 
 const QUICK_PROMPTS = [
   {
+    tag: 'Gaming • 20tr',
     label: 'Tư vấn PC Gaming 20 triệu',
     desc: 'Tối ưu FPS cho GTA V, Valorant, Cyberpunk 2077',
     icon: Cpu,
+    accent: 'text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/60 border-cyan-200/70 dark:border-cyan-800/60',
     query: 'Tư vấn cấu hình PC gaming khoảng 20 triệu chơi mượt GTA V, Valorant, Cyberpunk',
   },
   {
-    label: 'Cấu hình đồ họa & Render 3D',
+    tag: 'Đồ họa • 30tr',
+    label: 'Cấu hình Đồ họa & Render 3D',
     desc: 'Cân bằng CPU/GPU cho Blender, Premiere tầm 30 triệu',
     icon: Sparkles,
+    accent: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border-blue-200/70 dark:border-blue-800/60',
     query: 'Tư vấn cấu hình máy tính làm thiết kế đồ họa 3D, Premiere và Blender tầm 30 triệu',
   },
   {
-    label: 'Laptop sinh viên IT dưới 18 triệu',
-    desc: 'Mỏng nhẹ, RAM 16GB chạy Docker & lập trình mượt',
+    tag: 'Sinh viên IT',
+    label: 'Laptop lập trình dưới 18 triệu',
+    desc: 'Mỏng nhẹ, RAM 16GB chạy Docker & IDE mượt mà',
     icon: Laptop,
+    accent: 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200/70 dark:border-indigo-800/60',
     query: 'Gợi ý laptop phù hợp cho sinh viên Công nghệ thông tin tầm giá 15 - 18 triệu',
   },
   {
+    tag: 'Hỗ trợ',
     label: 'Chính sách bảo hành & 1 đổi 1',
     desc: 'Quy định bảo hành linh kiện và hỗ trợ kỹ thuật AI BUILD',
     icon: ShieldCheck,
+    accent: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200/70 dark:border-emerald-800/60',
     query: 'Chính sách bảo hành và điều kiện 1 đổi 1 tại AI BUILD như thế nào?',
   },
 ]
 
-function GeminiSparkle({ className = 'h-6 w-6', spinning = false }) {
+function AIBuildAvatar({ pulsing = false }) {
   return (
-    <svg
-      viewBox="0 0 28 28"
-      fill="none"
-      className={`${className} ${spinning ? 'animate-spin' : ''}`}
-      style={spinning ? { animationDuration: '2.6s' } : undefined}
+    <div
+      className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-sm shadow-cyan-500/25 ${
+        pulsing ? 'animate-pulse' : ''
+      }`}
     >
-      <defs>
-        <linearGradient id="geminiGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#4285F4" />
-          <stop offset="50%" stopColor="#9B72CB" />
-          <stop offset="100%" stopColor="#D96570" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M14 1.5C14.7 8.8 19.2 13.3 26.5 14C19.2 14.7 14.7 19.2 14 26.5C13.3 19.2 8.8 14.7 1.5 14C8.8 13.3 13.3 8.8 14 1.5Z"
-        fill="url(#geminiGrad)"
-      />
-    </svg>
+      <Bot className="h-4 w-4" />
+      <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#F8FAFC] dark:border-[#0B0F19] bg-emerald-400" />
+    </div>
   )
 }
 
@@ -76,7 +74,6 @@ export default function Chatbot() {
   const { addToast } = useToast()
   const { resolvedTheme, setTheme } = useTheme()
   const navigate = useNavigate()
-  const isAdmin = user?.role === 'admin'
 
   const {
     messages,
@@ -95,14 +92,10 @@ export default function Chatbot() {
 
   const [question, setQuestion] = useState('')
   const [selectedImage, setSelectedImage] = useState(null)
-  const [training, setTraining] = useState('')
   const [copiedIndex, setCopiedIndex] = useState(null)
-  const [showAdminRag, setShowAdminRag] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   )
-  const [trainStatus, setTrainStatus] = useState('')
-  const [trainLoading, setTrainLoading] = useState(false)
 
   // Voice Assistant states
   const [isListening, setIsListening] = useState(false)
@@ -179,7 +172,7 @@ export default function Chatbot() {
     }
   }, [])
 
-  // Auto-resize textarea like Gemini
+  // Auto-resize textarea
   useEffect(() => {
     const el = textareaRef.current
     if (!el) return
@@ -272,24 +265,6 @@ export default function Chatbot() {
     addToast('Đã làm mới hội thoại', 'info')
   }
 
-  const handleTrain = async () => {
-    const lines = training.split('\n').map(l => l.trim()).filter(Boolean)
-    if (lines.length === 0) return
-    setTrainLoading(true)
-    setTrainStatus('')
-    try {
-      await trainChatbot(lines)
-      setTraining('')
-      setTrainStatus(`Đã nạp thành công ${lines.length} đoạn kiến thức mới vào AI Vector DB!`)
-      addToast('Nạp kiến thức mới vào Chatbot thành công', 'success')
-    } catch {
-      setTrainStatus('Không thể nạp dữ liệu. Vui lòng kiểm tra quyền Admin hoặc kết nối server.')
-      addToast('Lỗi nạp kiến thức', 'error')
-    } finally {
-      setTrainLoading(false)
-    }
-  }
-
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
@@ -311,7 +286,7 @@ export default function Chatbot() {
   const isDark = resolvedTheme === 'dark'
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-white dark:bg-[#131314] text-[#1F1F1F] dark:text-[#E3E3E3] select-none">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#F8FAFC] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 select-none">
       {/* Mobile Backdrop */}
       <AnimatePresence>
         {sidebarOpen && (
@@ -320,58 +295,67 @@ export default function Chatbot() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setSidebarOpen(false)}
-            className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+            className="fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-[2px] lg:hidden"
           />
         )}
       </AnimatePresence>
 
       {/* =================================================================== */}
-      {/* LEFT SIDEBAR (Gemini Style: #F0F4F9 light / #1E1F20 dark)           */}
+      {/* LEFT SIDEBAR — AI BUILD BRAND IDENTITY                              */}
       {/* =================================================================== */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-40 flex flex-col bg-[#F0F4F9] dark:bg-[#1E1F20] transition-all duration-300 ease-out overflow-hidden shrink-0 ${
-          sidebarOpen ? 'w-[280px] translate-x-0' : 'w-0 -translate-x-full lg:translate-x-0'
+        className={`fixed lg:static inset-y-0 left-0 z-40 flex flex-col bg-white dark:bg-[#0F1624] border-r border-slate-200/80 dark:border-slate-800/80 transition-all duration-300 ease-out overflow-hidden shrink-0 ${
+          sidebarOpen ? 'w-[276px] translate-x-0' : 'w-0 -translate-x-full lg:translate-x-0 lg:border-r-0'
         }`}
       >
-        <div className="flex flex-col h-full w-[280px] p-3">
-          {/* Top row: Hamburger + Brand */}
-          <div className="flex items-center justify-between px-1.5 py-1.5 mb-3">
+        <div className="flex flex-col h-full w-[276px] p-3.5">
+          {/* Brand Header inside Sidebar */}
+          <div className="flex items-center justify-between px-1 mb-4">
+            <Link to="/" className="flex items-center gap-2.5 group">
+              <img
+                src={aiBuildLogo}
+                alt="AI BUILD"
+                className="h-8 w-8 rounded-lg object-cover ring-1 ring-slate-200 dark:ring-slate-700"
+              />
+              <div className="leading-tight">
+                <div className="text-sm font-black tracking-tight text-slate-900 dark:text-white group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition-colors">
+                  AI BUILD
+                </div>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">
+                  PC Advisor
+                </div>
+              </div>
+            </Link>
             <button
               onClick={() => setSidebarOpen(false)}
-              className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[#444746] dark:text-[#C4C7C5] transition-colors cursor-pointer"
+              className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
               title="Thu gọn thanh bên"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-4 w-4" />
             </button>
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#444746] dark:text-[#C4C7C5] hover:text-[#1F1F1F] dark:hover:text-white px-2.5 py-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-            >
-              <Store className="h-3.5 w-3.5" /> Về cửa hàng
-            </Link>
           </div>
 
-          {/* New Chat Pill Button (Signature Gemini) */}
+          {/* Primary New Chat CTA (AI BUILD Cyan-Blue Gradient) */}
           <button
             onClick={() => {
               createNewSession()
               addToast('Đã bắt đầu cuộc trò chuyện mới', 'info')
               if (window.innerWidth < 1024) setSidebarOpen(false)
             }}
-            className="inline-flex items-center gap-3 px-4 py-2.5 rounded-full bg-[#DDE3EA] dark:bg-[#282A2C] hover:bg-[#D2DAE3] dark:hover:bg-[#333537] text-sm font-medium text-[#1F1F1F] dark:text-[#E3E3E3] transition-colors cursor-pointer mb-5 w-fit"
+            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white text-sm font-semibold shadow-sm shadow-cyan-500/20 transition-all cursor-pointer mb-5"
           >
             <Plus className="h-4 w-4" />
-            <span>Cuộc trò chuyện mới</span>
+            <span>Tư vấn cấu hình mới</span>
           </button>
 
           {/* Recent Sessions */}
-          <div className="flex-1 overflow-y-auto px-1 space-y-1">
-            <div className="px-3 pb-2 text-xs font-semibold text-[#444746] dark:text-[#C4C7C5]">
-              Gần đây
+          <div className="flex-1 overflow-y-auto space-y-1 pr-0.5">
+            <div className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              Lịch sử tư vấn
             </div>
             {sessions.length === 0 ? (
-              <p className="px-3 py-2 text-xs text-[#747775] dark:text-[#8E918F]">
-                Chưa có cuộc trò chuyện nào được lưu.
+              <p className="px-2.5 py-2 text-xs text-slate-400 dark:text-slate-500">
+                Chưa có phiên tư vấn nào được lưu.
               </p>
             ) : (
               sessions.map((s) => {
@@ -383,14 +367,14 @@ export default function Chatbot() {
                       switchSession(s.id)
                       if (window.innerWidth < 1024) setSidebarOpen(false)
                     }}
-                    className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-full cursor-pointer transition-colors ${
+                    className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-xl cursor-pointer transition-all ${
                       isActive
-                        ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#041E49] dark:text-[#C2E7FF] font-semibold'
-                        : 'text-[#1F1F1F] dark:text-[#E3E3E3] hover:bg-black/5 dark:hover:bg-white/10'
+                        ? 'bg-cyan-50 dark:bg-cyan-950/50 text-cyan-800 dark:text-cyan-200 border border-cyan-200/80 dark:border-cyan-800/60 font-semibold'
+                        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-transparent'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <MessageSquare className="h-4 w-4 shrink-0 opacity-75" />
+                      <MessageSquare className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-cyan-600 dark:text-cyan-400' : 'opacity-60'}`} />
                       <span className="text-[13px] truncate">
                         {s.title || 'Tư vấn phần cứng PC'}
                       </span>
@@ -400,8 +384,8 @@ export default function Chatbot() {
                         e.stopPropagation()
                         removeSession(s.id)
                       }}
-                      className="opacity-0 group-hover:opacity-100 p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/15 text-[#444746] dark:text-[#C4C7C5] hover:text-rose-500 transition-all shrink-0 cursor-pointer"
-                      title="Xóa cuộc trò chuyện"
+                      className="opacity-0 group-hover:opacity-100 p-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/50 text-slate-400 hover:text-rose-500 transition-all shrink-0 cursor-pointer"
+                      title="Xóa phiên này"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -411,69 +395,68 @@ export default function Chatbot() {
             )}
           </div>
 
-          {/* Bottom Sidebar Navigation */}
-          <div className="pt-3 mt-2 border-t border-black/10 dark:border-white/10 space-y-1">
+          {/* Bottom Clean Navigation Links (No Admin RAG/Observatory clutter) */}
+          <div className="pt-3 mt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-1">
             <Link
               to="/builder"
-              className="flex items-center gap-3 px-3 py-2 rounded-full text-[13px] font-medium text-[#1F1F1F] dark:text-[#E3E3E3] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+              className="flex items-center justify-between px-3 py-2 rounded-xl text-[13px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors group"
             >
-              <Box className="h-4 w-4 text-[#1A73E8] dark:text-[#8AB4F8]" />
-              <span>Phòng lắp ráp PC 3D</span>
+              <span className="flex items-center gap-2.5">
+                <Box className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
+                <span>Phòng lắp ráp PC 3D</span>
+              </span>
+              <ArrowUpRight className="h-3.5 w-3.5 opacity-40 group-hover:opacity-100 transition-opacity" />
             </Link>
 
             <button
               onClick={handleHandoff}
-              className="w-full flex items-center gap-3 px-3 py-2 rounded-full text-[13px] font-medium text-[#1F1F1F] dark:text-[#E3E3E3] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer text-left"
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors cursor-pointer text-left"
             >
               <Headphones className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <span>Gặp nhân viên CSKH</span>
             </button>
 
-            {isAdmin && (
-              <>
-                <Link
-                  to="/admin/ai-observatory"
-                  className="flex items-center gap-3 px-3 py-2 rounded-full text-[13px] font-medium text-[#1F1F1F] dark:text-[#E3E3E3] hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-                >
-                  <Activity className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                  <span>AI Observatory (4 Agent)</span>
-                </Link>
-                <button
-                  onClick={() => setShowAdminRag(true)}
-                  className="w-full flex items-center gap-3 px-3 py-2 rounded-full text-[13px] font-medium text-[#1F1F1F] dark:text-[#E3E3E3] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer text-left"
-                >
-                  <Database className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                  <span>Nạp dữ liệu Vector RAG</span>
-                </button>
-              </>
-            )}
+            <Link
+              to="/"
+              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition-colors"
+            >
+              <Store className="h-4 w-4" />
+              <span>Quay lại cửa hàng</span>
+            </Link>
           </div>
         </div>
       </aside>
 
       {/* =================================================================== */}
-      {/* MAIN GEMINI WORKSPACE                                               */}
+      {/* MAIN AI BUILD CHAT WORKSPACE                                        */}
       {/* =================================================================== */}
       <div className="flex-1 flex flex-col min-w-0 h-full relative">
-        {/* Top Minimal Header */}
-        <header className="flex items-center justify-between px-4 sm:px-6 h-16 shrink-0">
+        {/* Top Minimal Workspace Bar */}
+        <header className="flex items-center justify-between px-4 sm:px-6 h-14 border-b border-slate-200/70 dark:border-slate-800/70 bg-white/80 dark:bg-[#0B0F19]/85 backdrop-blur-md shrink-0">
           <div className="flex items-center gap-2.5">
             {!sidebarOpen && (
               <button
                 onClick={() => setSidebarOpen(true)}
-                className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[#444746] dark:text-[#C4C7C5] transition-colors cursor-pointer"
-                title="Mở lịch sử trò chuyện"
+                className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+                title="Mở thanh lịch sử"
               >
                 <Menu className="h-5 w-5" />
               </button>
             )}
             <div className="flex items-center gap-2">
-              <span className="text-[19px] font-semibold tracking-tight text-[#1F1F1F] dark:text-[#E3E3E3]">
-                AI BUILD
+              {!sidebarOpen && (
+                <img
+                  src={aiBuildLogo}
+                  alt="AI BUILD"
+                  className="h-7 w-7 rounded-lg object-cover ring-1 ring-slate-200 dark:ring-slate-700"
+                />
+              )}
+              <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+                Trợ lý AI BUILD
               </span>
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#F0F4F9] dark:bg-[#1E1F20] text-[#444746] dark:text-[#C4C7C5] border border-black/5 dark:border-white/10">
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 border border-cyan-200/70 dark:border-cyan-800/60">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                2.0 Multi-Agent • GraphRAG
+                Tư vấn PC &amp; Linh kiện
               </span>
             </div>
           </div>
@@ -481,8 +464,8 @@ export default function Chatbot() {
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setTheme(isDark ? 'light' : 'dark')}
-              className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[#444746] dark:text-[#C4C7C5] transition-colors cursor-pointer"
-              title={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối (Gemini Dark)'}
+              className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+              title={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
             >
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -490,7 +473,7 @@ export default function Chatbot() {
             {hasUserMessages && (
               <button
                 onClick={handleClearHistory}
-                className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[#444746] dark:text-[#C4C7C5] hover:text-rose-500 transition-colors cursor-pointer"
+                className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-500 dark:text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
                 title="Làm mới hội thoại hiện tại"
               >
                 <Trash2 className="h-4 w-4" />
@@ -498,17 +481,17 @@ export default function Chatbot() {
             )}
 
             <Link
-              to="/"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#F0F4F9] dark:bg-[#1E1F20] hover:bg-[#E2E8F0] dark:hover:bg-[#2C2D2F] text-[#1F1F1F] dark:text-[#E3E3E3] transition-colors ml-1"
+              to="/builder"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-cyan-50 dark:hover:bg-cyan-950/50 text-slate-700 dark:text-slate-200 hover:text-cyan-700 dark:hover:text-cyan-300 border border-slate-200/80 dark:border-slate-700 transition-colors ml-1"
             >
-              <Store className="h-3.5 w-3.5" />
-              <span>Cửa hàng</span>
+              <Box className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />
+              <span>PC 3D</span>
             </Link>
 
             {user ? (
               <Link
                 to="/profile"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#4285F4] to-[#9B72CB] text-white text-xs font-bold shadow-xs ml-1"
+                className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white text-xs font-bold shadow-xs ml-1"
                 title={user.full_name || user.email}
               >
                 {(user.full_name || user.email || 'U').charAt(0).toUpperCase()}
@@ -516,7 +499,7 @@ export default function Chatbot() {
             ) : (
               <Link
                 to="/login"
-                className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#1A73E8] hover:bg-[#1557B0] text-white transition-colors ml-1"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white transition-all ml-1"
               >
                 Đăng nhập
               </Link>
@@ -528,26 +511,33 @@ export default function Chatbot() {
         {/* SCROLLABLE MESSAGES / WELCOME AREA                                */}
         {/* ================================================================= */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-6 select-text">
-          <div className="max-w-[820px] mx-auto w-full pb-8 pt-2">
+          <div className="max-w-[840px] mx-auto w-full pb-8 pt-4">
             {!hasUserMessages ? (
-              /* GEMINI WELCOME HERO SCREEN */
+              /* AI BUILD SIGNATURE WELCOME SCREEN */
               <motion.div
-                initial={{ opacity: 0, y: 14 }}
+                initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45 }}
-                className="pt-8 sm:pt-14 pb-6 flex flex-col"
+                transition={{ duration: 0.4 }}
+                className="pt-6 sm:pt-12 pb-6 flex flex-col"
               >
-                <div className="mb-8 sm:mb-10">
-                  <h1 className="text-4xl sm:text-[52px] font-semibold leading-tight tracking-tight bg-gradient-to-r from-[#4285F4] via-[#9B72CB] to-[#D96570] bg-clip-text text-transparent">
-                    Xin chào, {displayName}
+                <div className="mb-8">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-50 dark:bg-cyan-950/50 border border-cyan-200/80 dark:border-cyan-800/60 text-cyan-700 dark:text-cyan-300 text-xs font-semibold mb-4">
+                    <Cpu className="h-3.5 w-3.5" />
+                    <span>AI BUILD • Trợ lý dựng PC &amp; kiểm tra tương thích</span>
+                  </div>
+                  <h1 className="text-3xl sm:text-[42px] font-black leading-tight tracking-tight text-slate-900 dark:text-white">
+                    Xin chào,{' '}
+                    <span className="bg-gradient-to-r from-cyan-500 to-blue-600 bg-clip-text text-transparent">
+                      {displayName}
+                    </span>
                   </h1>
-                  <p className="text-2xl sm:text-[36px] font-medium leading-snug text-[#C4C7C5] dark:text-[#444746] mt-1">
-                    Hôm nay bạn muốn dựng bộ PC hay tìm linh kiện gì?
+                  <p className="text-base sm:text-lg text-slate-500 dark:text-slate-400 mt-2 max-w-2xl">
+                    Hãy mô tả nhu cầu chơi game, làm việc, mức ngân sách hoặc gửi ảnh màn hình lỗi — AI BUILD sẽ gợi ý cấu hình chuẩn kho thật cho bạn.
                   </p>
                 </div>
 
-                {/* 4 Gemini-style Suggestion Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {/* 4 Tech Hardware Suggestion Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {QUICK_PROMPTS.map((prompt, idx) => {
                     const PromptIcon = prompt.icon
                     return (
@@ -555,18 +545,24 @@ export default function Chatbot() {
                         key={idx}
                         onClick={() => handleSend(prompt.query)}
                         disabled={loading}
-                        className="group relative flex flex-col justify-between text-left p-4 h-[156px] rounded-2xl bg-[#F0F4F9] dark:bg-[#1E1F20] hover:bg-[#E2E8F0] dark:hover:bg-[#282A2C] transition-all duration-200 cursor-pointer disabled:opacity-50"
+                        className="group flex items-start gap-3.5 text-left p-4 rounded-2xl bg-white dark:bg-[#111827] border border-slate-200/90 dark:border-slate-800 hover:border-cyan-400/80 dark:hover:border-cyan-500/60 hover:shadow-md hover:shadow-cyan-500/5 transition-all duration-200 cursor-pointer disabled:opacity-50"
                       >
-                        <div>
-                          <p className="text-[13.5px] font-medium text-[#1F1F1F] dark:text-[#E3E3E3] leading-snug">
+                        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${prompt.accent} transition-transform group-hover:scale-105`}>
+                          <PromptIcon className="h-5 w-5" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">
+                              {prompt.tag}
+                            </span>
+                            <ArrowUpRight className="h-3.5 w-3.5 text-slate-300 dark:text-slate-600 group-hover:text-cyan-500 transition-colors" />
+                          </div>
+                          <p className="text-sm font-bold text-slate-900 dark:text-white mt-0.5 leading-snug">
                             {prompt.label}
                           </p>
-                          <p className="text-[11.5px] text-[#5F6368] dark:text-[#9AA0A6] mt-1.5 leading-relaxed line-clamp-2">
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                             {prompt.desc}
                           </p>
-                        </div>
-                        <div className="self-end flex h-9 w-9 items-center justify-center rounded-full bg-white dark:bg-[#131314] text-[#1F1F1F] dark:text-[#E3E3E3] shadow-xs group-hover:scale-105 transition-transform">
-                          <PromptIcon className="h-4 w-4 text-[#4285F4] dark:text-[#8AB4F8]" />
                         </div>
                       </button>
                     )
@@ -574,11 +570,10 @@ export default function Chatbot() {
                 </div>
               </motion.div>
             ) : (
-              /* ACTIVE GEMINI CONVERSATION THREAD */
-              <div className="space-y-7 pt-4">
+              /* ACTIVE CONVERSATION THREAD */
+              <div className="space-y-6 pt-2">
                 {messages.map((msg, index) => {
                   const isUser = msg.role === 'user'
-                  // Skip initial default greeting bubble if user already started chatting cleanly
                   if (!isUser && index === 0 && messages.length > 1 && msg.id === 'welcome') {
                     return null
                   }
@@ -587,13 +582,13 @@ export default function Chatbot() {
                       key={index}
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.25 }}
-                      className={isUser ? 'flex justify-end' : 'flex items-start gap-4'}
+                      transition={{ duration: 0.22 }}
+                      className={isUser ? 'flex justify-end' : 'flex items-start gap-3.5'}
                     >
                       {isUser ? (
                         <div className="group/user max-w-[82%] sm:max-w-[74%] flex flex-col items-end gap-2">
                           {msg.image && (
-                            <div className="max-w-[260px] overflow-hidden rounded-2xl border border-black/10 dark:border-white/10 shadow-xs">
+                            <div className="max-w-[260px] overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
                               <img
                                 src={msg.image}
                                 alt="Linh kiện / BSOD"
@@ -607,59 +602,58 @@ export default function Chatbot() {
                                 setQuestion(msg.text)
                                 textareaRef.current?.focus()
                               }}
-                              className="opacity-0 group-hover/user:opacity-100 mt-2.5 p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[#5F6368] dark:text-[#9AA0A6] transition-all cursor-pointer"
+                              className="opacity-0 group-hover/user:opacity-100 mt-2.5 p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition-all cursor-pointer"
                               title="Chỉnh sửa câu hỏi"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
-                            <div className="rounded-[24px] rounded-tr-md bg-[#E9EEF6] dark:bg-[#282A2C] px-5 py-3 text-[15px] leading-relaxed text-[#1F1F1F] dark:text-[#E3E3E3] whitespace-pre-line">
+                            <div className="rounded-2xl rounded-tr-sm bg-gradient-to-br from-cyan-600 to-blue-600 text-white px-4 py-3 text-[14.5px] leading-relaxed shadow-xs whitespace-pre-line">
                               {msg.text}
                             </div>
                           </div>
                         </div>
                       ) : (
                         <>
-                          <div className="shrink-0 mt-0.5">
-                            <GeminiSparkle className="h-7 w-7" />
+                          <div className="mt-0.5">
+                            <AIBuildAvatar />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div
-                              className={`text-[15px] leading-[1.7] ${
+                              className={`text-[14.5px] leading-[1.7] ${
                                 msg.isError
                                   ? 'rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 px-4 py-3 text-rose-700 dark:text-rose-200'
-                                  : 'text-[#1F1F1F] dark:text-[#E3E3E3]'
+                                  : 'text-slate-800 dark:text-slate-100'
                               }`}
                             >
                               <MarkdownMessage content={msg.text} isBot={true} />
                             </div>
 
-                            {/* Clean Gemini-style Action Bar below AI response */}
                             {msg.text && (
-                              <div className="flex items-center gap-1 mt-2.5">
+                              <div className="flex items-center gap-1 mt-2">
                                 <button
                                   onClick={() => handleToggleSpeak(msg.text, index)}
-                                  className={`p-2 rounded-full transition-colors cursor-pointer ${
+                                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                                     speakingIndex === index
-                                      ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#041E49] dark:text-[#C2E7FF]'
-                                      : 'hover:bg-black/5 dark:hover:bg-white/10 text-[#5F6368] dark:text-[#9AA0A6]'
+                                      ? 'bg-cyan-100 dark:bg-cyan-950 text-cyan-700 dark:text-cyan-300'
+                                      : 'hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400'
                                   }`}
                                   title={speakingIndex === index ? 'Dừng phát âm thanh' : 'Nghe giọng đọc AI'}
                                 >
                                   {speakingIndex === index ? (
-                                    <VolumeX className="h-4 w-4" />
+                                    <VolumeX className="h-3.5 w-3.5" />
                                   ) : (
-                                    <Volume2 className="h-4 w-4" />
+                                    <Volume2 className="h-3.5 w-3.5" />
                                   )}
                                 </button>
                                 <button
                                   onClick={() => handleCopy(msg.text, index)}
-                                  className="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[#5F6368] dark:text-[#9AA0A6] transition-colors cursor-pointer"
+                                  className="p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
                                   title="Sao chép nội dung"
                                 >
                                   {copiedIndex === index ? (
-                                    <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                    <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                                   ) : (
-                                    <Copy className="h-4 w-4" />
+                                    <Copy className="h-3.5 w-3.5" />
                                   )}
                                 </button>
                               </div>
@@ -671,20 +665,27 @@ export default function Chatbot() {
                   )
                 })}
 
-                {/* Gemini Thinking / Streaming Indicator */}
+                {/* Friendly AI BUILD Thinking Indicator */}
                 {loading && (
                   <motion.div
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="flex items-center gap-4 pt-1"
+                    className="flex items-start gap-3.5 pt-1"
                   >
-                    <GeminiSparkle className="h-7 w-7" spinning />
-                    <div className="flex flex-col gap-1.5 flex-1 max-w-md">
-                      <span className="text-xs font-medium text-[#5F6368] dark:text-[#9AA0A6]">
-                        Hội đồng 4 Agent &amp; Neo4j GraphRAG đang phân tích...
-                      </span>
-                      <div className="h-2.5 w-full rounded-full bg-gradient-to-r from-[#4285F4]/25 via-[#9B72CB]/35 to-[#D96570]/25 animate-pulse" />
-                      <div className="h-2.5 w-3/4 rounded-full bg-gradient-to-r from-[#4285F4]/15 via-[#9B72CB]/25 to-transparent animate-pulse" />
+                    <AIBuildAvatar pulsing />
+                    <div className="flex flex-col gap-2 pt-1 flex-1 max-w-md">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-cyan-700 dark:text-cyan-400">
+                          Đang tìm linh kiện phù hợp và kiểm tra độ tương thích...
+                        </span>
+                        <span className="inline-flex gap-1">
+                          <span className="h-1.5 w-1.5 rounded-full bg-cyan-500 animate-bounce" style={{ animationDelay: '0ms' }} />
+                          <span className="h-1.5 w-1.5 rounded-full bg-cyan-500 animate-bounce" style={{ animationDelay: '150ms' }} />
+                          <span className="h-1.5 w-1.5 rounded-full bg-cyan-500 animate-bounce" style={{ animationDelay: '300ms' }} />
+                        </span>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-gradient-to-r from-cyan-500/20 via-blue-500/25 to-transparent animate-pulse" />
+                      <div className="h-2 w-2/3 rounded-full bg-gradient-to-r from-cyan-500/15 via-blue-500/20 to-transparent animate-pulse" />
                     </div>
                   </motion.div>
                 )}
@@ -696,12 +697,12 @@ export default function Chatbot() {
         </div>
 
         {/* ================================================================= */}
-        {/* BOTTOM FLOATING GEMINI INPUT PILL                                 */}
+        {/* BOTTOM INPUT DOCK — AI BUILD TECH WORKSPACE STYLE                 */}
         {/* ================================================================= */}
-        <div className="shrink-0 px-4 sm:px-6 pb-4 pt-2 bg-gradient-to-t from-white via-white to-transparent dark:from-[#131314] dark:via-[#131314] dark:to-transparent">
-          <div className="max-w-[820px] mx-auto w-full">
+        <div className="shrink-0 px-4 sm:px-6 pb-4 pt-2 bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC] to-transparent dark:from-[#0B0F19] dark:via-[#0B0F19] dark:to-transparent">
+          <div className="max-w-[840px] mx-auto w-full">
             {isListening && (
-              <div className="flex items-center gap-2 mb-2 px-4 py-2 rounded-full bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 text-xs w-fit mx-auto animate-pulse">
+              <div className="flex items-center gap-2 mb-2 px-3.5 py-1.5 rounded-full bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 text-xs w-fit mx-auto animate-pulse">
                 <span className="h-2 w-2 rounded-full bg-rose-500" />
                 <span className="font-medium">Đang lắng nghe giọng nói tiếng Việt...</span>
               </div>
@@ -712,23 +713,22 @@ export default function Chatbot() {
                 e.preventDefault()
                 handleSend()
               }}
-              className="rounded-[28px] bg-[#F0F4F9] dark:bg-[#1E1F20] border border-transparent focus-within:border-[#C4C7C5] dark:focus-within:border-[#444746] focus-within:bg-[#E9EEF6]/70 dark:focus-within:bg-[#232426] transition-all px-4 pt-3 pb-2.5 shadow-sm"
+              className="rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 focus-within:border-cyan-500/70 dark:focus-within:border-cyan-500/70 focus-within:ring-2 focus-within:ring-cyan-500/15 transition-all px-3.5 pt-3 pb-2.5 shadow-sm"
             >
-              {/* Attached Image Preview inside Pill */}
               {selectedImage && (
-                <div className="relative mb-2.5 inline-flex items-center gap-2.5 p-1.5 pr-3 rounded-2xl bg-white dark:bg-[#131314] border border-black/10 dark:border-white/10">
+                <div className="relative mb-2.5 inline-flex items-center gap-2.5 p-1.5 pr-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
                   <img
                     src={selectedImage}
                     alt="Preview"
-                    className="h-12 w-12 object-cover rounded-xl"
+                    className="h-11 w-11 object-cover rounded-lg"
                   />
-                  <span className="text-xs font-medium text-[#1F1F1F] dark:text-[#E3E3E3] truncate max-w-[200px]">
+                  <span className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate max-w-[200px]">
                     Ảnh linh kiện / BSOD đính kèm
                   </span>
                   <button
                     type="button"
                     onClick={() => setSelectedImage(null)}
-                    className="p-1 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[#5F6368] hover:text-rose-500 cursor-pointer"
+                    className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-rose-500 cursor-pointer"
                     title="Xóa ảnh"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -748,7 +748,6 @@ export default function Chatbot() {
                 }}
               />
 
-              {/* Auto-expanding Textarea */}
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -759,26 +758,25 @@ export default function Chatbot() {
                 placeholder={
                   isListening
                     ? 'Đang thu âm giọng nói...'
-                    : 'Hỏi AI BUILD về cấu hình PC, linh kiện hoặc gửi ảnh lỗi BSOD...'
+                    : 'Nhập nhu cầu build PC, hỏi linh kiện hoặc gửi ảnh lỗi màn hình xanh...'
                 }
-                className="w-full bg-transparent border-0 outline-none focus:ring-0 resize-none text-[15px] text-[#1F1F1F] dark:text-[#E3E3E3] placeholder-[#5F6368] dark:placeholder-[#9AA0A6] px-1.5 py-1 max-h-40 leading-relaxed"
+                className="w-full bg-transparent border-0 outline-none focus:ring-0 resize-none text-[14.5px] text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 px-1 py-0.5 max-h-40 leading-relaxed"
               />
 
-              {/* Bottom Action Bar inside Pill */}
-              <div className="flex items-center justify-between mt-1.5 pt-1">
-                <div className="flex items-center gap-1">
+              <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-800/80">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className={`flex h-9 px-3 items-center gap-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                    className={`flex h-8 px-2.5 items-center gap-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                       selectedImage
-                        ? 'bg-[#D3E3FD] dark:bg-[#004A77] text-[#041E49] dark:text-[#C2E7FF]'
-                        : 'hover:bg-black/5 dark:hover:bg-white/10 text-[#444746] dark:text-[#C4C7C5]'
+                        ? 'bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300'
+                        : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400'
                     }`}
-                    title="Tải ảnh linh kiện hoặc màn hình xanh BSOD (hoặc dán Ctrl+V)"
+                    title="Tải ảnh linh kiện hoặc màn hình lỗi BSOD (hỗ trợ Ctrl+V)"
                   >
                     <ImageIcon className="h-4 w-4" />
-                    <span className="hidden sm:inline">Ảnh / BSOD</span>
+                    <span className="hidden sm:inline">Gửi ảnh / BSOD</span>
                   </button>
                 </div>
 
@@ -786,10 +784,10 @@ export default function Chatbot() {
                   <button
                     type="button"
                     onClick={toggleListening}
-                    className={`flex h-9 w-9 items-center justify-center rounded-full transition-all cursor-pointer ${
+                    className={`flex h-8 w-8 items-center justify-center rounded-lg transition-all cursor-pointer ${
                       isListening
                         ? 'bg-rose-500 text-white animate-pulse'
-                        : 'hover:bg-black/5 dark:hover:bg-white/10 text-[#444746] dark:text-[#C4C7C5]'
+                        : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400'
                     }`}
                     title={isListening ? 'Dừng ghi âm' : 'Nói câu hỏi bằng giọng nói'}
                   >
@@ -800,91 +798,33 @@ export default function Chatbot() {
                     <button
                       type="button"
                       onClick={handleStop}
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1F1F1F] dark:bg-[#E3E3E3] text-white dark:text-[#131314] hover:opacity-85 transition-opacity cursor-pointer"
+                      className="flex h-8 px-3 items-center gap-1.5 justify-center rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer"
                       title="Dừng phản hồi"
                     >
-                      <Square className="h-3.5 w-3.5 fill-current" />
+                      <Square className="h-3 w-3 fill-current" />
+                      <span>Dừng</span>
                     </button>
                   ) : (
                     <button
                       type="submit"
                       disabled={!question.trim() && !selectedImage}
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1A73E8] dark:bg-[#8AB4F8] text-white dark:text-[#041E49] hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
+                      className="flex h-8 px-3.5 items-center gap-1.5 justify-center rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 text-white text-xs font-semibold shadow-xs disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer"
                       title="Gửi câu hỏi (Enter)"
                     >
-                      <SendHorizontal className="h-4 w-4" />
+                      <span>Gửi</span>
+                      <SendHorizontal className="h-3.5 w-3.5" />
                     </button>
                   )}
                 </div>
               </div>
             </form>
 
-            <p className="text-center text-[11px] text-[#5F6368] dark:text-[#8E918F] mt-2">
-              AI BUILD Multi-Agent truy xuất trực tiếp giá bán &amp; tồn kho thật từ Đồ thị tri thức Neo4j 5 Aura.
+            <p className="text-center text-[11px] text-slate-400 dark:text-slate-500 mt-2">
+              AI BUILD hỗ trợ tra cứu giá bán, tồn kho và độ tương thích linh kiện theo thời gian thực.
             </p>
           </div>
         </div>
       </div>
-
-      {/* =================================================================== */}
-      {/* ADMIN RAG KNOWLEDGE MODAL                                           */}
-      {/* =================================================================== */}
-      <AnimatePresence>
-        {isAdmin && showAdminRag && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-            onClick={() => setShowAdminRag(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.96, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.96, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-3xl bg-white dark:bg-[#1E1F20] border border-black/10 dark:border-white/10 p-6 shadow-2xl space-y-4"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <Database className="h-5 w-5 text-[#1A73E8] dark:text-[#8AB4F8]" />
-                  <h3 className="font-semibold text-base text-[#1F1F1F] dark:text-[#E3E3E3]">
-                    Admin: Nạp dữ liệu Vector RAG
-                  </h3>
-                </div>
-                <button
-                  onClick={() => setShowAdminRag(false)}
-                  className="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[#5F6368] cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <p className="text-xs text-[#5F6368] dark:text-[#9AA0A6] leading-relaxed">
-                Mỗi dòng là một đoạn tri thức mới (khuyến mãi, chính sách, dòng CPU/GPU mới...). Hệ thống sẽ lập tức nhúng vào cơ sở tri thức AI.
-              </p>
-              <textarea
-                className="w-full rounded-2xl bg-[#F0F4F9] dark:bg-[#131314] border border-black/10 dark:border-white/10 p-3 text-xs font-mono text-[#1F1F1F] dark:text-[#E3E3E3] outline-none focus:border-[#1A73E8]"
-                rows={5}
-                value={training}
-                onChange={(e) => setTraining(e.target.value)}
-                placeholder="VD: AI Build tặng balo chống sốc cho tất cả đơn hàng laptop Gaming..."
-              />
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                  {trainStatus}
-                </span>
-                <button
-                  onClick={handleTrain}
-                  disabled={trainLoading || !training.trim()}
-                  className="px-4 py-2 rounded-full bg-[#1A73E8] hover:bg-[#1557B0] text-white text-xs font-semibold disabled:opacity-40 transition-colors cursor-pointer"
-                >
-                  {trainLoading ? 'Đang nạp...' : 'Nạp tri thức mới'}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   )
 }

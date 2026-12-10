@@ -535,7 +535,7 @@ export default function ChatWidget() {
                     navigate('/chatbot')
                   }}
                   className="p-1.5 rounded-lg text-brand dark:text-cyan-400 hover:bg-brand/10 dark:hover:bg-cyan-950/40 transition-colors"
-                  title="Mở trang Chat AI toàn màn hình (kiểu Gemini)"
+                  title="Mở trang Chat AI toàn màn hình"
                 >
                   <ExternalLink className="h-4 w-4" />
                 </button>

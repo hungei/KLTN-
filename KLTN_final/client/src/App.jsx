@@ -218,7 +218,7 @@ function AppShell({ spinOpen, setSpinOpen, quizOpen, setQuizOpen }) {
 
   if (isStandaloneChat) {
     return (
-      <div className="app-shell relative h-screen w-screen overflow-hidden bg-white dark:bg-[#131314] text-slate-900 dark:text-[#E3E3E3] transition-colors duration-200">
+      <div className="app-shell relative h-screen w-screen overflow-hidden bg-[#F8FAFC] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 transition-colors duration-200">
         <AppRoutes />
       </div>
     )
