@@ -236,7 +236,8 @@ async def list_products(
         component_type=component_type,
         product_type=product_type,
     )
-    return [serialize_product(item) for item in items if _is_valid_showcase_product(item)]
+    items_sorted = sorted(items, key=lambda x: int(getattr(x, "id", 0) or 0), reverse=True)
+    return [serialize_product(item) for item in items_sorted]
 
 
 @router.post("/check-compatibility")

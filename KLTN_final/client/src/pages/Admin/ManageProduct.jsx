@@ -685,7 +685,6 @@ export default function ManageProduct() {
         <div>
           <p className="section-eyebrow">Quản trị</p>
           <h1 className="section-title mt-0">Quản lý sản phẩm</h1>
-          <p className="text-ink-muted">{products.length} sản phẩm trong hệ thống</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={handleOpenAdd}>
           <Plus className="h-4 w-4" /> Thêm sản phẩm
