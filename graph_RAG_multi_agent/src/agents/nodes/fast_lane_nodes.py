@@ -1297,9 +1297,11 @@ def node_component_inquiry_handler(state: PCBuildState) -> Dict[str, Any]:
     WHERE {cat_clause}
       AND (toLower(n.name) CONTAINS toLower($q) OR 
            (n.model IS NOT NULL AND toLower(n.model) CONTAINS toLower($q)) OR
-           toLower(replace(n.name, '-', ' ')) CONTAINS toLower(replace($q, '-', ' ')))
+           toLower(replace(n.name, '-', ' ')) CONTAINS toLower(replace($q, '-', ' ')) OR
+           (size(trim(coalesce(n.name, ''))) >= 3 AND toLower($q) CONTAINS toLower(trim(n.name))) OR
+           (n.sku IS NOT NULL AND size(trim(n.sku)) >= 3 AND toLower($q) CONTAINS toLower(trim(n.sku))))
     RETURN labels(n)[0] AS category, n {{ .* }} AS component
-    ORDER BY size(n.name) ASC
+    ORDER BY size(n.name) DESC
     LIMIT 5
     """
     records = neo4j_db.execute_query(match_query, {"q": query})
