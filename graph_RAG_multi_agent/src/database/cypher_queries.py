@@ -202,11 +202,15 @@ def search_components_catalog(
     else:
         where_clauses = ["(n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:PSU OR n:Cooler OR n:Case OR n:Storage OR n:Audio OR n:Keyboard OR n:Laptop OR n:Product)"]
 
-    # Lọc bỏ dữ liệu rác / sản phẩm test trong kho để không bao giờ hiển thị cho khách hàng
-    where_clauses.append("n.name IS NOT NULL AND size(trim(n.name)) >= 4")
-    where_clauses.append("coalesce(n.price_vnd, 0) >= 50000")
-    where_clauses.append("NOT (toLower(n.name) CONTAINS 'test' OR toLower(trim(n.name)) IN ['hung', 'hungne', 'demo', 'abc'])")
-    where_clauses.append("NOT (trim(n.name) =~ '^[0-9]+$')")
+    # Chỉ lọc sản phẩm test/giá thấp khi duyệt danh mục chung (không có từ khóa tìm đích danh)
+    if keyword and str(keyword).strip():
+        where_clauses.append("n.name IS NOT NULL AND size(trim(n.name)) >= 2")
+        where_clauses.append("coalesce(n.price_vnd, n.price, 0) > 0")
+    else:
+        where_clauses.append("n.name IS NOT NULL AND size(trim(n.name)) >= 4")
+        where_clauses.append("coalesce(n.price_vnd, 0) >= 50000")
+        where_clauses.append("NOT (toLower(n.name) CONTAINS 'test' OR toLower(trim(n.name)) IN ['hung', 'hungne', 'demo', 'abc'])")
+        where_clauses.append("NOT (trim(n.name) =~ '^[0-9]+$')")
 
     if min_price is not None and min_price > 0:
         where_clauses.append("n.price_vnd >= $min_price")
@@ -372,7 +376,7 @@ def get_component_by_sku(sku_or_id: str) -> Optional[Dict[str, Any]]:
           OR toLower(coalesce(n.sku, '')) CONTAINS toLower($sku)
           OR ($num_id IS NOT NULL AND (n.id = $num_id OR toString(coalesce(n.id, '')) = toString($num_id)))
       )
-      AND n.name IS NOT NULL AND coalesce(n.price_vnd, 0) >= 50000
+      AND n.name IS NOT NULL AND coalesce(n.price_vnd, n.price, 0) > 0
     OPTIONAL MATCH (n)-[:MADE_BY]->(b:Brand)
     RETURN coalesce([l IN labels(n) WHERE l <> 'Product'][0], labels(n)[0]) AS category,
            coalesce(b.name, n.brand) AS graph_brand,
