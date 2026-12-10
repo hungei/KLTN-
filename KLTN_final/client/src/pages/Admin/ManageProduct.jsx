@@ -311,7 +311,18 @@ function ProductModal({ product, onClose, onSaved }) {
       }
       onSaved()
     } catch (e) {
-      setMsg(e?.response?.data?.detail || 'Có lỗi xảy ra')
+      const detail = e?.response?.data?.detail
+      if (Array.isArray(detail)) {
+        const text = detail.map(d => {
+          const field = Array.isArray(d?.loc) ? d.loc[d.loc.length - 1] : ''
+          return field ? `${field}: ${d?.msg || 'không hợp lệ'}` : (d?.msg || 'Dữ liệu không hợp lệ')
+        }).join(' • ')
+        setMsg(text || 'Dữ liệu không hợp lệ')
+      } else if (typeof detail === 'string' && detail.trim()) {
+        setMsg(detail)
+      } else {
+        setMsg(e?.message || 'Có lỗi xảy ra khi lưu sản phẩm')
+      }
     } finally {
       setLoading(false)
     }
