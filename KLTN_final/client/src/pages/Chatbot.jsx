@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { askChatbot, streamChatbot, trainChatbot } from '../services/chatbot.service.js'
 import {
   Bot, SendHorizontal, Sparkles, User, Trash2, Copy, Check,
   Cpu, ShieldCheck, Laptop, HelpCircle, ChevronDown, ChevronUp, Database,
   Mic, MicOff, Volume2, VolumeX, Square, Pencil, History, Plus, Clock,
-  Image as ImageIcon, X, ArrowLeft
+  Image as ImageIcon, X, ArrowLeft, Headphones
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
@@ -30,6 +30,7 @@ const QUICK_PROMPTS = [
 export default function Chatbot() {
   const { user } = useAuth()
   const { addToast } = useToast()
+  const navigate = useNavigate()
   const isAdmin = user?.role === 'admin'
 
   const {
@@ -294,7 +295,24 @@ export default function Chatbot() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={() => {
+              const recentUserMsgs = (messages || [])
+                .filter(m => m.role === 'user' && m.text)
+                .slice(-2)
+                .map(m => `- ${m.text}`)
+                .join('\n')
+              navigate('/support?type=tu-van', {
+                state: { handoffContext: recentUserMsgs },
+              })
+            }}
+            className="btn btn-outline btn-sm text-xs font-semibold text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/70 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+            title="Chuyển tiếp hội thoại sang nhân viên CSKH hỗ trợ trực tiếp"
+          >
+            <Headphones className="h-3.5 w-3.5" /> Gặp nhân viên
+          </button>
+
           <button
             onClick={() => {
               createNewSession()

@@ -38,8 +38,15 @@ export default function Support() {
       setSubject('Đổi trả hàng (1 đổi 1 30 ngày)')
     } else if (paramType === 'bao-hanh') {
       setSubject('Bảo hành sản phẩm')
+    } else if (paramType === 'tu-van') {
+      setSubject('Tư vấn & Hỗ trợ từ nhân viên (AI Handoff)')
     }
-  }, [location.search])
+    if (location.state?.handoffContext) {
+      setMessage(
+        `[Chuyển tiếp từ Trợ lý AI Build]\nNội dung cần nhân viên hỗ trợ thêm:\n${location.state.handoffContext}`
+      )
+    }
+  }, [location.search, location.state])
 
   // Load tickets and user orders if logged in
   const fetchData = async () => {
@@ -211,6 +218,7 @@ export default function Support() {
                 onChange={e => setSubject(e.target.value)}
                 className="input text-sm py-2.5 bg-white dark:bg-slate-900 dark:border-slate-700 dark:text-white"
               >
+                <option value="Tư vấn & Hỗ trợ từ nhân viên (AI Handoff)">Tư vấn & Hỗ trợ từ nhân viên (Chuyển tiếp từ AI Chat)</option>
                 <option value="Đổi trả hàng (1 đổi 1 30 ngày)">Đổi trả hàng (1 đổi 1 trong 30 ngày nếu lỗi NSX)</option>
                 <option value="Đổi trả theo nhu cầu (khấu hao 15 ngày)">Đổi trả đổi mẫu mới (trong 15 ngày đầu)</option>
                 <option value="Bảo hành sản phẩm">Bảo hành linh kiện / máy tính chính hãng</option>

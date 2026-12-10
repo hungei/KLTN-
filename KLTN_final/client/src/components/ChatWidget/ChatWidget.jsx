@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Bot, X, SendHorizontal, Sparkles, RefreshCw, MessageSquare,
   Maximize2, Minimize2, Mic, MicOff, Volume2, VolumeX,
   Square, Pencil, History, Plus, Trash2, ArrowLeft, Clock,
-  Image as ImageIcon
+  Image as ImageIcon, Headphones
 } from 'lucide-react'
 import { useChat } from '../../context/ChatContext.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
@@ -106,6 +106,7 @@ const QUICK_PROMPTS = [
 
 export default function ChatWidget() {
   const location = useLocation()
+  const navigate = useNavigate()
   const {
     open,
     setOpen,
@@ -478,6 +479,24 @@ export default function ChatWidget() {
                 </div>
               </div>
               <div className="flex items-center gap-1 flex-shrink-0">
+                <button
+                  onClick={() => {
+                    const recentUserMsgs = (messages || [])
+                      .filter(m => m.role === 'user' && m.text)
+                      .slice(-2)
+                      .map(m => `- ${m.text}`)
+                      .join('\n')
+                    setOpen(false)
+                    navigate('/support?type=tu-van', {
+                      state: { handoffContext: recentUserMsgs },
+                    })
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors"
+                  title="Chuyển tiếp yêu cầu cho nhân viên hỗ trợ (Human Handoff)"
+                >
+                  <Headphones className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Nhân viên</span>
+                </button>
                 <button
                   onClick={() => {
                     createNewSession()
