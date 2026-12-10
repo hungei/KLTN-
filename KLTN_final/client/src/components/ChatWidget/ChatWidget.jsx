@@ -5,7 +5,7 @@ import {
   Bot, X, SendHorizontal, Sparkles, RefreshCw, MessageSquare,
   Maximize2, Minimize2, Mic, MicOff, Volume2, VolumeX,
   Square, Pencil, History, Plus, Trash2, ArrowLeft, Clock,
-  Image as ImageIcon, Headphones
+  Image as ImageIcon, Headphones, ExternalLink
 } from 'lucide-react'
 import { useChat } from '../../context/ChatContext.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
@@ -529,6 +529,16 @@ export default function ChatWidget() {
                     {isExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
                   </button>
                 )}
+                <button
+                  onClick={() => {
+                    setOpen(false)
+                    navigate('/chatbot')
+                  }}
+                  className="p-1.5 rounded-lg text-brand dark:text-cyan-400 hover:bg-brand/10 dark:hover:bg-cyan-950/40 transition-colors"
+                  title="Mở trang Chat AI toàn màn hình (kiểu Gemini)"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                </button>
                 <div className="w-px h-4 bg-surface-200 dark:bg-slate-700 mx-0.5" />
                 <button
                   onClick={() => setOpen(false)}

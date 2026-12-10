@@ -5,7 +5,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import {
   ArrowLeftRight, BrainCircuit, Cpu, LayoutGrid, ShieldCheck, ShoppingCart,
   User, LogOut, ClipboardList, Shield, Menu, X, ChevronDown, UserCircle, Bell, Search, Sun, Moon, Package, Gift, Zap, Loader2,
-  Newspaper
+  Newspaper, Sparkles
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { useCart } from '../../context/CartContext.jsx'
@@ -18,6 +18,7 @@ import aiBuildLogo from '../../assets/images/ai_build_logo.jpg'
 const NAV_LINKS = [
   { to: '/products', label: 'Sản phẩm',  icon: LayoutGrid },
   { to: '/builder',  label: 'PC 3D',     icon: Cpu        },
+  { to: '/chatbot',  label: 'AI Chat',   icon: Sparkles   },
   { to: '/quiz',     label: 'Chọn máy',  icon: BrainCircuit },
   { to: '/compare',  label: 'So sánh',   icon: ArrowLeftRight },
   { to: '/warranty', label: 'Bảo hành',  icon: ShieldCheck },

@@ -212,6 +212,33 @@ function AppRoutes() {
   )
 }
 
+function AppShell({ spinOpen, setSpinOpen, quizOpen, setQuizOpen }) {
+  const location = useLocation()
+  const isStandaloneChat = location.pathname === '/chatbot'
+
+  if (isStandaloneChat) {
+    return (
+      <div className="app-shell relative h-screen w-screen overflow-hidden bg-white dark:bg-[#131314] text-slate-900 dark:text-[#E3E3E3] transition-colors duration-200">
+        <AppRoutes />
+      </div>
+    )
+  }
+
+  return (
+    <div className="app-shell relative min-h-screen bg-[#F8FAFC] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 transition-colors duration-200">
+      <Header />
+      <main className="relative z-10 min-h-[calc(100vh-4rem)]">
+        <AppRoutes />
+      </main>
+      <Footer />
+      <CompareBar />
+      <ChatWidget />
+      <SpinWheelModal isOpen={spinOpen} onClose={() => setSpinOpen(false)} />
+      <SpecQuizModal isOpen={quizOpen} onClose={() => setQuizOpen(false)} />
+    </div>
+  )
+}
+
 export default function App() {
   const [spinOpen, setSpinOpen] = useState(false)
   const [quizOpen, setQuizOpen] = useState(false)
@@ -237,17 +264,12 @@ export default function App() {
                 <WishlistProvider>
                   <ToastProvider>
                     <ChatProvider>
-                      <div className="app-shell relative min-h-screen bg-[#F8FAFC] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 transition-colors duration-200">
-                        <Header />
-                        <main className="relative z-10 min-h-[calc(100vh-4rem)]">
-                          <AppRoutes />
-                        </main>
-                        <Footer />
-                        <CompareBar />
-                        <ChatWidget />
-                        <SpinWheelModal isOpen={spinOpen} onClose={() => setSpinOpen(false)} />
-                        <SpecQuizModal isOpen={quizOpen} onClose={() => setQuizOpen(false)} />
-                      </div>
+                      <AppShell
+                        spinOpen={spinOpen}
+                        setSpinOpen={setSpinOpen}
+                        quizOpen={quizOpen}
+                        setQuizOpen={setQuizOpen}
+                      />
                     </ChatProvider>
                   </ToastProvider>
                 </WishlistProvider>
