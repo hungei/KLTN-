@@ -690,20 +690,8 @@ def validate_and_repair_build(
             if not pref_cat_brand and cat == "GPU":
                 pref_cat_brand = (brand_preferences or {}).get("GPU_vendor")
             if pref_cat_brand:
-                def _match_brand_item(it_name: str, b_pref: str, c_type: str) -> bool:
-                    nl = (it_name or "").lower()
-                    bp = b_pref.lower()
-                    if c_type == "GPU" and bp == "nvidia":
-                        return any(k in nl for k in ("rtx", "gtx", "geforce", "nvidia")) and not any(k in nl for k in ("radeon", "rx ", "amd", "arc"))
-                    if c_type == "GPU" and bp == "amd":
-                        return any(k in nl for k in ("radeon", "rx ", "amd")) and not any(k in nl for k in ("rtx", "gtx", "geforce", "nvidia"))
-                    if c_type == "CPU" and bp == "intel":
-                        return any(k in nl for k in ("intel", "core i", "core ultra", "i3-", "i5-", "i7-", "i9-"))
-                    if c_type == "CPU" and bp == "amd":
-                        return any(k in nl for k in ("amd", "ryzen"))
-                    return bp in nl
-
-                b_items = [it for it in all_cat_items if _match_brand_item(it.get("name") or "", pref_cat_brand, cat)]
+                from src.services.build_constraints import matches_brand_preference
+                b_items = [it for it in all_cat_items if matches_brand_preference(cat, it.get("name") or "", pref_cat_brand)]
                 if b_items:
                     all_cat_items = b_items
                 else:
@@ -867,10 +855,10 @@ def validate_and_repair_build(
                         break
 
         # 4b. Nâng cấp CPU nếu còn dư tiền (Tương thích Socket, VRM Mainboard và Tản nhiệt CAN_COOL_CPU)
+        from src.services.build_constraints import is_entry_mainboard, is_high_tdp_cpu
         curr_cpu = repaired_build.get("CPU", "")
         curr_cpu_p = get_component_price(curr_cpu, category="CPU")
-        curr_mb_low = (repaired_build.get("Mainboard") or "").lower()
-        is_entry_mb = any(k in curr_mb_low for k in ("h610", "a520", "a320", "h510"))
+        is_entry_mb = is_entry_mainboard(repaired_build.get("Mainboard") or "")
         if curr_cpu and "CPU" not in fixed_set and remaining_budget >= 500_000 and repaired_build.get("Mainboard"):
             curr_cpu_comp = get_component_by_name(curr_cpu, category="CPU")
             curr_cpu_score = float(curr_cpu_comp.get("expert_score") or 0.0) if curr_cpu_comp else 0.0
@@ -896,10 +884,10 @@ def validate_and_repair_build(
                 all_better_cpus.sort(key=lambda x: (float(x.get("expert_score") or 0), int(x.get("passmark_cpu_mark") or 0), x.get("price_vnd", 0)), reverse=True)
                 for cand_c in all_better_cpus:
                     c_name = cand_c.get("ten_san_pham") or cand_c.get("name")
-                    is_k = any(k in c_name.lower() for k in ["12600k", "13600k", "14600k", "13700k", "14700k", "12900k", "13900k", "14900k", "5800x", "5900x", "7700x", "7800x3d", "7900x", "7950x"])
                     tdp = cand_c.get("max_tdp") or cand_c.get("base_tdp") or 65
+                    is_k = is_high_tdp_cpu(c_name, tdp)
                     # Tuyệt đối không ép CPU dòng K / TDP cao lên bo mạch chủ cỏ H610 / A520 không có tản VRM
-                    if is_entry_mb and (is_k or tdp >= 105):
+                    if is_entry_mb and is_k:
                         continue
                     if (is_k or tdp >= 125) and remaining_budget < 400_000:
                         continue

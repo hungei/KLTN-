@@ -98,7 +98,13 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     recent_comps = agent_memory.get_recent_components(session_id=session_id)
     comp_ctx = agent_memory.get_comparison_context(session_id=session_id)
     candidate_pool = agent_memory.get_candidate_pool(session_id=session_id)
-    active_candidates = candidate_pool if len(candidate_pool) >= 2 else recent_comps
+    # Tách biệt 3 ngăn bộ nhớ: active_comparison (so sánh), active_inquiry (tra cứu), active_build (build PC 8 món)
+    inquiry_items = agent_memory.get_inquiry_items(session_id=session_id)
+    active_candidates = (
+        candidate_pool
+        if len(candidate_pool) >= 2
+        else ([it.get("name") for it in inquiry_items if isinstance(it, dict) and it.get("name")] or recent_comps)
+    )
     last_bot_msg = agent_memory.get_last_bot_message(session_id=session_id) or ""
     build_ctx = agent_memory.get_build_context(session_id) or {}
     pending_clar = agent_memory.get_pending_clarification(session_id)
@@ -191,6 +197,12 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
             print(f"\n🛒 [ROUTER SEMANTIC] Thêm giỏ hàng tự nhiên: '{raw_query[:70]}' -> [ADD_TO_CART]")
             return {"intent": "add_to_cart", "user_query": raw_query, "metadata": current_meta}
 
+        # Bất biến kiến trúc: Khi khách đang chỉnh sửa cấu hình PC vừa tư vấn trong phiên (`is_modifying_previous_build=True`),
+        # BẮT BUỘC đi vào `deep_consultation` để kích hoạt luồng Modify Previous Build (không rơi sang `upgrade_consultation` cho máy cũ ở nhà)
+        if is_modifying_prev and (build_ctx.get("raw_components") or build_ctx.get("components")):
+            if sem_intent in ("upgrade_consultation", "component_inquiry", "conversational_rag"):
+                sem_intent = "deep_consultation"
+
         # Gom thống nhất cả chính sách cửa hàng & tra cứu danh mục/sản phẩm vào Conversational RAG Agent
         # (1 công cụ Tool-Use duy nhất tra thẳng Neo4j + Policy RAG, loại bỏ hoàn toàn luồng component_inquiry fallback mù cũ)
         if sem_intent in ("store_policy", "component_inquiry"):
@@ -226,6 +238,7 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         current_meta["router_mode"] = "semantic_llm_v2"
         current_meta["router_confidence"] = sem_res.get("confidence", 0.9)
         current_meta["budget_spec"] = budget_spec
+        current_meta["is_modifying_previous_build"] = is_modifying_prev
         current_meta["missing_info"] = sem_res.get("missing_info") or (["budget"] if sem_intent == "clarification_needed" else [])
         current_meta["extracted_entities"] = extracted
 

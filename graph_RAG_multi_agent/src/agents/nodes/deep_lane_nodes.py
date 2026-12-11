@@ -90,6 +90,29 @@ def node_analyze_workload(state: PCBuildState) -> Dict[str, Any]:
         except Exception as me:
             print(f"[node_analyze_workload] Monitor reservation warning: {me}")
 
+    # Tạo Single Source of Truth `BuildConstraints` duy nhất cho toàn bộ pipeline (Proposer -> Critic -> Refiner -> Finalize)
+    from src.services.build_constraints import BuildConstraints, detect_modify_target_categories
+    u_prefs_init = extract_user_build_preferences(state.get("user_query", ""))
+    owned_cats_init = {
+        categorize_owned_component(c)
+        for c in (state.get("owned_components") or [])
+        if categorize_owned_component(c)
+    }
+    state_meta_w = state.get("metadata") or {}
+    orig_q_w = str(state_meta_w.get("original_query") or state.get("user_query") or "")
+    is_mod_prev = bool(state_meta_w.get("is_modifying_previous_build", False))
+    bc = BuildConstraints(
+        fixed_components=dict(u_prefs_init.get("fixed_components") or {}),
+        brand_preferences=dict(u_prefs_init.get("brand_preferences") or {}),
+        owned_categories=owned_cats_init,
+        budget_ceiling=int(effective_budget or 0),
+        total_budget_with_monitor=total_budget_with_monitor,
+        selected_monitor=selected_monitor,
+        workload_type=profile.workload_type,
+        is_modifying_previous_build=is_mod_prev,
+        target_modify_categories=detect_modify_target_categories(f"{orig_q_w} {state.get('user_query', '')}") if is_mod_prev else set(),
+    )
+
     return {
         "workload_profile": {
             "workload_type": profile.workload_type,
@@ -97,6 +120,7 @@ def node_analyze_workload(state: PCBuildState) -> Dict[str, Any]:
             "budget_vnd": effective_budget,
             "total_budget_with_monitor": total_budget_with_monitor,
             "selected_monitor": selected_monitor,
+            "build_constraints": bc.to_dict(),
             "has_explicit_budget": profile.has_explicit_budget,
             "parsed_req": {
                 "raw_query": profile.parsed_req.raw_query,
@@ -1364,16 +1388,11 @@ def _build_archetype_candidate(
             cooler_name = brand_cl[0]["name"]
 
     c_name_lower = (cpu_name or "").lower()
-    is_k_series_cpu = any(k in c_name_lower for k in [
-        "12600k", "13600k", "14600k", "13700k", "14700k", "12900k", "13900k", "14900k",
-        "7800x", "7900x", "7950x", "9800x", "9900x", "9950x", "5900x", "5950x",
-    ])
+    is_k_series_cpu = any(k in c_name_lower for k in ["12600k", "13600k", "14600k", "13700k", "14700k", "12900k", "13900k", "14900k"])
     is_heavy_cpu = (cpu_tdp >= 125) or is_k_series_cpu
-    user_wants_aio = any(k in (user_query or "").lower() for k in ["tản nước", "tan nuoc", "aio", "liquid", "360mm", "240mm"])
-    _aio_kw = ("360", "240", "liquid", "aio", "nước", "nuoc", "water", "nautilus", "masterliquid", "coreliquid")
 
-    if not cooler_name and (is_heavy_cpu or user_wants_aio):
-        # Chỉ dùng tản nước AIO 240/360mm hoặc tháp đôi 6 ống đồng khi CPU dòng K/X, TDP >= 125W hoặc khách yêu cầu đích danh
+    if not cooler_name and (is_heavy_cpu or target_budget >= 30_000_000):
+        # CPU dòng K / TDP >= 125W hoặc Ngân sách cao (>= 30 triệu): Ưu tiên tản AIO nước 240/360 hoặc tháp đôi 6 ống đồng
         aio_coolers = [
             c for c in get_components_by_category("Cooler", max_price=min(2_500_000, max(1_000_000, rem_after_psu - 1_500_000)), sort_by="performance", limit=10)
             if any(k in c.get("name", "").lower() for k in ["360", "240", "liquid", "aio", "nước", "620s", "se-207"])
@@ -1384,23 +1403,19 @@ def _build_archetype_candidate(
             dual_tower = get_component_by_name("Cooler Master Hyper 620S")
             cooler_name = dual_tower["name"] if dual_tower else "Tản nhiệt CPU Cooler Master Hyper 620S"
     elif not cooler_name and (target_budget >= 18_000_000 and strategy_name != "value"):
-        # CPU non-K / TDP <= 95W tầm trung - cao: Chọn tản khí 4-6 ống đồng (trần <= 850k, không lãng phí vào AIO 360mm)
+        # Phân khúc tầm trung - cận cao cấp (18M - 30M): Ưu tiên tản khí cao cấp (Cooler Master Hyper 620S, Deepcool AK400/AG400)
         mid_coolers = [
-            c for c in get_components_by_category("Cooler", max_price=min(850_000, max(550_000, rem_after_psu - 1_600_000)), sort_by="performance", limit=15)
-            if (c.get("price_vnd") or 0) >= 340_000
-            and "ice200" not in c.get("name", "").lower()
-            and not any(ak in c.get("name", "").lower() for ak in _aio_kw)
+            c for c in get_components_by_category("Cooler", max_price=min(1_500_000, max(750_000, rem_after_psu - 1_600_000)), sort_by="performance", limit=15)
+            if (c.get("price_vnd") or 0) >= 400_000 and "ice200" not in c.get("name", "").lower()
         ]
         if mid_coolers:
-            mid_coolers.sort(key=lambda x: (float(x.get("expert_score") or 0), -int(x.get("price_vnd") or 0)), reverse=True)
+            mid_coolers.sort(key=lambda x: (float(x.get("expert_score") or 0), int(x.get("price_vnd") or 0)), reverse=True)
             cooler_name = mid_coolers[0]["name"]
     elif not cooler_name and strategy_name == "value":
         # Proposer B: Tối ưu chi phí, chọn tản khí quốc dân 4 ống đồng (ID-Cooling SE-214-XT ARGB hoặc Deepcool AG400)
         val_coolers = [
             c for c in get_components_by_category("Cooler", max_price=600_000, sort_by="value", limit=10)
-            if (c.get("price_vnd") or 0) >= 340_000
-            and "ice200" not in c.get("name", "").lower()
-            and not any(ak in c.get("name", "").lower() for ak in _aio_kw)
+            if (c.get("price_vnd") or 0) >= 340_000 and "ice200" not in c.get("name", "").lower()
         ]
         if val_coolers:
             cooler_name = val_coolers[0]["name"]
@@ -1408,32 +1423,28 @@ def _build_archetype_candidate(
             cooler_name = "Tản Nhiệt Khí CPU ID-Cooling SE-214-XT ARGB"
 
     if not cooler_name:
-        # Mặc định theo ngân sách: tản khí gọn, tránh AIO overkill cho CPU non-K
-        min_p = 340_000 if target_budget >= 20_000_000 else 280_000
-        max_p = 850_000 if not is_heavy_cpu else 1_500_000
+        # Mặc định theo ngân sách: Ngân sách khá (>20M) ưu tiên tản tốt hơn thay vì luôn chọn rẻ nhất
+        min_p = 400_000 if target_budget >= 20_000_000 else 300_000
         std_coolers = [
-            c for c in get_components_by_category("Cooler", max_price=min(max_p, max(500_000, rem_after_psu - 1_500_000)), sort_by="value", limit=10)
-            if (c.get("price_vnd") or 0) >= min_p
-            and "ice200" not in c.get("name", "").lower()
-            and (is_heavy_cpu or not any(ak in c.get("name", "").lower() for ak in _aio_kw))
+            c for c in get_components_by_category("Cooler", max_price=min(1_500_000, max(500_000, rem_after_psu - 1_500_000)), sort_by="performance" if target_budget >= 20_000_000 else "price_asc", limit=10)
+            if (c.get("price_vnd") or 0) >= min_p and "ice200" not in c.get("name", "").lower()
         ]
         cooler_name = std_coolers[0]["name"] if std_coolers else "Tản Nhiệt Khí CPU ID-Cooling SE-214-XT ARGB"
 
     cooler_price = 0 if "Cooler" in owned_categories else (_get_comp_price(cooler_name) if cooler_name else 0)
     rem_after_cooler = rem_after_psu - cooler_price
 
-    # 7. Chọn Ổ cứng (Ưu tiên SSD M.2 NVMe người dùng phổ thông, loại trừ SSD NAS/Server, USB/Portable và SATA III cổ điển)
-    is_design_workload = any(k in workload_type for k in ["content", "creation", "render", "design", "ai_ml", "dev", "emulator"])
-    effective_storage_min = 250 if is_budget_low else (max(storage_min, 1000) if (is_design_workload or target_budget >= 22_000_000) else storage_min)
+    # 7. Chọn Ổ cứng (Ưu tiên SSD M.2 NVMe người dùng phổ thông, loại trừ SSD NAS/Server và thiết bị ngoài USB/Portable)
+    is_design_workload = any(k in workload_type for k in ["content", "creation", "render", "design", "ai_ml"])
+    effective_storage_min = 250 if is_budget_low else (max(storage_min, 1000) if is_design_workload else storage_min)
 
     all_storages = get_components_by_category("Storage", max_price=None, sort_by="price_asc", limit=50)
-    nas_keywords = ["wd red", "sn700", "ironwolf", "nas", "enterprise", "synology", "exos", "wd purple", "2230", "lnmplay"]
+    nas_keywords = ["wd red", "sn700", "ironwolf", "nas", "enterprise", "synology", "exos", "wd purple"]
     external_keywords = [
         "usb 3.2", "usb 3.0", "usb 3", "usb type-c", "portable", "my passport",
         "one touch", "expansion", "thunderbolt", "rugged", "xs1000", "t7 shield",
         "t7 touch", "sandisk extreme", "lacie", "hv320"
     ]
-    sata_exclude_keywords = ["sata", "2.5\"", "2.5 inch", "860 evo", "870 evo", "bx500", "a400", "su650"]
 
     def _is_internal_storage(s: dict) -> bool:
         """Kiểm tra ổ lưu trữ có phải dạng gắn trong (non-external, non-NAS) không."""
@@ -1446,50 +1457,26 @@ def _build_archetype_candidate(
             return False
         return True
 
-    def _is_true_nvme(s: dict) -> bool:
-        """Xác định SSD chuẩn NVMe PCIe thực thụ, loại trừ ổ SATA III có lẫn chữ 'M.2' (như Samsung 860 EVO SATA)."""
-        name_low = (s.get("name") or "").lower()
-        iface_low = (s.get("interface") or "").lower()
-        if any(sk in name_low for sk in sata_exclude_keywords) and "nvme" not in name_low and "pcie" not in name_low:
-            return False
-        if "sata" in iface_low and "nvme" not in iface_low and "pcie" not in iface_low:
-            return False
-        return (
-            any(k in name_low for k in ["nvme", "pcie", "gen3", "gen4", "gen 3", "gen 4", "nm800", "nm620", "sn350", "sn580", "sn5000", "nv2", "nv3", "kc3000", "980", "990", "wave", "p300", "p320", "p400", "exceria"])
-            or "nvme" in iface_low
-            or "pcie" in iface_low
-            or ("m.2" in name_low and "sata" not in name_low)
-        )
-
-    def _get_storage_cap_gb(s: dict) -> int:
-        cap = s.get("capacity_gb")
-        if cap and int(cap) > 0:
-            return int(cap)
-        name_low = (s.get("name") or "").lower()
-        m_tb = re.search(r"(\d+)\s*tb\b", name_low)
-        if m_tb:
-            return int(m_tb.group(1)) * 1000
-        m_gb = re.search(r"(\d+)\s*g(?:b)?\b", name_low)
-        if m_gb:
-            return int(m_gb.group(1))
-        return 0
-
     desktop_ssds = [
         s for s in all_storages
         if _is_internal_storage(s)
-        and _get_storage_cap_gb(s) >= effective_storage_min
+        and (s.get("capacity_gb") or 0) >= effective_storage_min
     ]
     if not desktop_ssds:
         desktop_ssds = [
             s for s in all_storages
             if _is_internal_storage(s)
-            and _get_storage_cap_gb(s) >= storage_min
+            and (s.get("capacity_gb") or 0) >= storage_min
         ]
     if not desktop_ssds:
         desktop_ssds = [s for s in all_storages if _is_internal_storage(s)] or all_storages
 
-    # BẮT BUỘC ƯU TIÊN SSD NVME PCIe THỰC THỤ (Loại bỏ SATA III chậm & đắt)
-    nvme_ssds = [s for s in desktop_ssds if _is_true_nvme(s)]
+    # BẮT BUỘC ƯU TIÊN SSD NVME M.2 TỐC ĐỘ CAO (Tránh chọn SSD SATA III cổ điển khi có NVMe giá tốt)
+    nvme_ssds = [
+        s for s in desktop_ssds
+        if any(k in (s.get("name") or "").lower() for k in ["nvme", "m.2", "m2", "pcie", "sn350", "sn5000", "nv3", "wave", "p300", "p320", "p400", "exceria"])
+        or "nvme" in (s.get("interface") or "").lower()
+    ]
     if nvme_ssds:
         desktop_ssds = nvme_ssds
 
@@ -1622,6 +1609,88 @@ def node_parallel_propose(state: PCBuildState) -> Dict[str, Any]:
     archetypes = wp.get("archetypes", [])
 
     proposals: Dict[str, Any] = {}
+
+    # LUỒNG SỬA CẤU HÌNH THẬT SỰ (Modify Previous Build):
+    # Khi khách yêu cầu sửa cấu hình vừa tư vấn (VD: "sửa cấu hình vừa rồi thay thành VGA nvidia"),
+    # lấy chính 8 linh kiện cũ làm nền, CHỈ thay đúng danh mục khách yêu cầu và giữ nguyên các linh kiện khác!
+    from src.services.build_constraints import BuildConstraints, matches_brand_preference
+    from src.agents.memory import agent_memory as _am_mod
+    bc = BuildConstraints.from_dict(wp.get("build_constraints"))
+    session_id_mod = state.get("session_id", "default_user")
+    prev_build_ctx = _am_mod.get_build_context(session_id_mod) or {}
+    prev_raw = prev_build_ctx.get("raw_components") or {}
+    if bc.is_modifying_previous_build and bc.target_modify_categories and prev_raw.get("CPU") and prev_raw.get("Mainboard"):
+        mod_build = {
+            k: v for k, v in prev_raw.items()
+            if k in ("CPU", "Mainboard", "RAM", "GPU", "Storage", "PSU", "Case", "Cooler") and v
+        }
+        effective_mod_budget = int(wp.get("budget_vnd") or budget or 25_000_000)
+        untouched_cats = {k for k in mod_build.keys() if k not in bc.target_modify_categories}
+        # Áp dụng thay đổi đúng vào các danh mục đích
+        for t_cat in bc.target_modify_categories:
+            if t_cat in bc.fixed_components:
+                mod_build[t_cat] = bc.fixed_components[t_cat]
+            elif t_cat == "GPU":
+                other_cost = sum(_get_comp_price(mod_build.get(c)) for c in mod_build if c != "GPU")
+                max_gpu_p = max(4_500_000, effective_mod_budget - other_cost + 2_000_000)
+                cands = get_gpu_candidates_for_workload(
+                    workload_type,
+                    max_price=max_gpu_p,
+                    vram_min_gb=constraints.get("vram_min_gb", 8),
+                    strategy="performance",
+                    require_nvidia=bc.require_nvidia_gpu,
+                    limit=8,
+                )
+                if bc.require_amd_gpu:
+                    cands = [g for g in cands if matches_brand_preference("GPU", g.get("name") or "", "amd")]
+                elif bc.require_nvidia_gpu:
+                    cands = [g for g in cands if matches_brand_preference("GPU", g.get("name") or "", "nvidia")]
+                if cands:
+                    # Ưu tiên card vừa khít ngân sách hiện tại trước, sau đó mới nới rộng
+                    within = [g for g in cands if (g.get("price_vnd") or 0) <= max(4_500_000, effective_mod_budget - other_cost)]
+                    chosen = within[0] if within else cands[0]
+                    mod_build["GPU"] = chosen.get("ten_san_pham") or chosen.get("name")
+        # Khóa các linh kiện không bị yêu cầu đổi + linh kiện cố định, chạy 1 lượt repair chuẩn hóa tương thích & trần ngân sách
+        mod_fixed_cats = untouched_cats | bc.locked_categories
+        mod_build = validate_and_repair_build(
+            mod_build,
+            effective_mod_budget,
+            workload_type=workload_type,
+            strategy="performance",
+            fixed_categories=mod_fixed_cats,
+            brand_preferences=bc.brand_preferences,
+            owned_categories=bc.owned_categories,
+        )
+        bc.enforce_hard_locks(mod_build)
+        mod_rule_check = validate_pc_build_rules(
+            cpu_name=mod_build.get("CPU"),
+            main_name=mod_build.get("Mainboard"),
+            ram_name=mod_build.get("RAM"),
+            gpu_name=mod_build.get("GPU"),
+            psu_name=mod_build.get("PSU"),
+            cooler_name=mod_build.get("Cooler"),
+            case_name=mod_build.get("Case"),
+        )
+        mod_total = _calculate_total_price(mod_build, owned_categories=bc.owned_categories)
+        print(
+            f"   🔧 [MODIFY PREVIOUS BUILD] Giữ nguyên {sorted(untouched_cats)}, "
+            f"cập nhật {sorted(bc.target_modify_categories)} -> GPU={mod_build.get('GPU')} | Tổng: {mod_total:,} VND"
+        )
+        proposals["performance"] = {
+            "strategy": "performance",
+            "components": mod_build,
+            "rule_check": mod_rule_check,
+            "total_price": mod_total,
+            "owned_categories": list(bc.owned_categories),
+        }
+        proposals["value"] = {
+            "strategy": "value",
+            "components": dict(mod_build),
+            "rule_check": mod_rule_check,
+            "total_price": mod_total,
+            "owned_categories": list(bc.owned_categories),
+        }
+        return {"proposals": proposals}
 
     # Tối ưu hóa: Chỉ sinh 2 phương án đối đầu đại diện (Performance A vs Value B)
     # giúp tăng tốc 50% thời gian truy vấn đồ thị Neo4j mà vẫn bảo đảm 100% chất lượng phản biện
@@ -2085,93 +2154,6 @@ def node_critic_debate(state: PCBuildState) -> Dict[str, Any]:
                 warnings.append(f"[BOTTLENECK] {bottleneck['explanation']}")
             elif not bottleneck.get("is_critical") and bottleneck.get("bottleneck_risk") != "mild":
                 notes.append(f"[BALANCE] {bottleneck['explanation']}")
-
-        # e2) Kiểm toán hiệu năng/giá thành tổng quát (Universal P/P Audit cho mọi nhu cầu):
-        # 1. Chặn tản nước AIO / tản quá đắt (>1.1M) cho CPU non-K TDP <= 95W (trừ khi khách yêu cầu đích danh)
-        _u_q_raw = state.get("user_query") or ""
-        _u_q_low = _u_q_raw.lower()
-        _fixed_audit = extract_user_build_preferences(_u_q_raw).get("fixed_components", {})
-        _user_asked_aio = any(k in _u_q_low for k in ["tản nước", "tan nuoc", "aio", "liquid", "360mm", "240mm"])
-        _cpu_low_audit = (cpu_name or "").lower()
-        _is_k_audit = any(k in _cpu_low_audit for k in [
-            "12600k", "13600k", "14600k", "13700k", "14700k", "12900k", "13900k", "14900k",
-            "7800x", "7900x", "7950x", "9800x", "9900x", "9950x", "5900x", "5950x",
-        ])
-        _cpu_tdp_audit = (cpu_comp.get("max_tdp") or cpu_comp.get("base_tdp") or 65) if cpu_comp else 65
-        _is_heavy_audit = (_cpu_tdp_audit >= 125) or _is_k_audit
-        _cooler_name_audit = components.get("Cooler") or ""
-        _cooler_low_audit = _cooler_name_audit.lower()
-        _cooler_price_audit = _get_comp_price(_cooler_name_audit) if _cooler_name_audit else 0
-        if (
-            _cooler_name_audit
-            and not _is_heavy_audit
-            and not _user_asked_aio
-            and "Cooler" not in _fixed_audit
-            and (
-                _cooler_price_audit > 1_100_000
-                or any(ak in _cooler_low_audit for ak in ("360", "240", "liquid", "aio", "nước", "nuoc", "nautilus", "masterliquid", "coreliquid"))
-            )
-        ):
-            criticals.append(
-                f"[COOLER OVERKILL] CPU '{cpu_name}' là dòng tiết kiệm điện/non-K (TDP {_cpu_tdp_audit}W), "
-                f"không cần tản nhiệt cao cấp/AIO '{_cooler_name_audit}' ({_cooler_price_audit:,} VND). "
-                f"Hạ xuống tản khí 4-6 ống đồng (400k-850k) để dồn ngân sách vào CPU/GPU."
-            )
-
-        # 2. Chặn SSD SATA III cổ điển hoặc SSD mini 2230 đắt đỏ khi trong kho có NVMe 2280 kinh tế hơn
-        _storage_name_audit = components.get("Storage") or ""
-        _storage_low_audit = _storage_name_audit.lower()
-        if (
-            _storage_name_audit
-            and "Storage" not in _fixed_audit
-            and (
-                (
-                    any(sk in _storage_low_audit for sk in ("sata", "2.5\"", "2.5 inch", "860 evo", "870 evo"))
-                    and "nvme" not in _storage_low_audit
-                    and "pcie" not in _storage_low_audit
-                )
-                or "2230" in _storage_low_audit
-            )
-        ):
-            criticals.append(
-                f"[SATA SSD OVERPRICED] Ổ cứng '{_storage_name_audit}' không tối ưu cho PC Desktop. "
-                f"Chuyển sang SSD M.2 2280 NVMe PCIe để tối ưu tốc độ và chi phí."
-            )
-
-        # 3. Chặn lỗi VRM Throttling (i7-13700/14700K/i9 ghép Mainboard B760M phổ thông < 4tr)
-        _mb_name_audit = components.get("Mainboard") or ""
-        _mb_low_audit = _mb_name_audit.lower()
-        _mb_price_audit = _get_comp_price(_mb_name_audit) if _mb_name_audit else 0
-        _is_ultra_hot_cpu = any(k in _cpu_low_audit for k in ["13700k", "14700k", "14700", "13900k", "14900k", "13900", "14900"])
-        _is_weak_vrm_mb = (
-            _mb_name_audit
-            and not any(k in _mb_low_audit for k in ["z690", "z790", "z890", "tomahawk", "mortar", "aorus elite", "tuf gaming", "rog strix"])
-            and _mb_price_audit < 4_100_000
-        )
-        if _is_ultra_hot_cpu and _is_weak_vrm_mb and "CPU" not in _fixed_audit and "Mainboard" not in _fixed_audit:
-            criticals.append(
-                f"[VRM THROTTLING] CPU '{cpu_name}' tiêu thụ điện đỉnh rất cao (PL2 >= 219W) không nên ghép với "
-                f"Mainboard tầm trung '{_mb_name_audit}' ({_mb_price_audit:,} VND) dễ gây quá nhiệt VRM."
-            )
-
-        # 4. Chặn lệch pha CPU vs GPU cho Gaming / Đồ họa 3D (CPU ăn > 34% ngân sách và đắt hơn GPU, hoặc GPU < 26% ngân sách ở tầm >= 25M)
-        _is_gpu_priority_wl = any(w in workload_type for w in ["gaming", "content", "creation", "render", "design", "ai_ml"])
-        _cpu_p_audit = _get_comp_price(cpu_name) if cpu_name else 0
-        _gpu_p_audit = _get_comp_price(gpu_name) if gpu_name else 0
-        if (
-            _is_gpu_priority_wl
-            and budget_ceiling >= 25_000_000
-            and cpu_name and gpu_name
-            and "CPU" not in _fixed_audit and "GPU" not in _fixed_audit
-            and (
-                (_cpu_p_audit > budget_ceiling * 0.34 and _cpu_p_audit > _gpu_p_audit)
-                or (_gpu_p_audit < budget_ceiling * 0.26)
-            )
-        ):
-            criticals.append(
-                f"[CPU_GPU_SKEW] Lệch pha ngân sách CPU ({_cpu_p_audit:,} VND) vs GPU ({_gpu_p_audit:,} VND) "
-                f"trong tầm giá {budget_ceiling:,} VND. Cần cân bằng lại CPU tầm trung-khá và dồn ngân sách cho GPU mạnh hơn."
-            )
 
         # f) KIỂM TOÁN CÁC TRƯỜNG HỢP CHUYÊN BIỆT (SPECIALIZED WORKLOAD AUDIT):
         # 1. Giả lập Android nhiều tab (NoxPlayer, LDPlayer, Memu)
@@ -3034,6 +3016,7 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                             break
 
         # Tự động đồng bộ và sửa chữa toàn bộ xung đột phần cứng (4 quan hệ Neo4j) và ngân sách
+        build = validate_and_repair_build(build, budget_ceiling, workload_type=workload_type, strategy=build_key)
         # BẮT BUỘC truyền fixed_categories & brand_preferences để KHÔNG BAO GIỜ ghi đè linh kiện khách đã chỉ định (VD: RTX 3060)
         owned_cats_ref = {categorize_owned_component(c) for c in (state.get("owned_components") or []) if categorize_owned_component(c)}
         fixed_cats_ref = set(user_fixed_comps.keys()) | owned_cats_ref

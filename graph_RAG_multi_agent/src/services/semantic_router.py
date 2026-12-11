@@ -267,19 +267,23 @@ def _sanitize_router_result(
     }
 
 
-def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 5.0) -> Optional[str]:
-    """Gọi trực tiếp Groq OpenAI-compatible Chat Completions với JSON mode ổn định, ưu tiên model 20B siêu tốc."""
+def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 6.0) -> Optional[str]:
+    """
+    Gọi trực tiếp Groq OpenAI-compatible Chat Completions với JSON mode ổn định:
+    Ưu tiên openai/gpt-oss-120b với reasoning_effort='low' (~0.9s, giữ nguyên độ chính xác hiểu đa lượt 120B),
+    fallback sang openai/gpt-oss-20b nếu 120B gặp lỗi/rate-limit.
+    """
     groq_key = os.getenv("GROQ_API_KEY", "").strip()
     if not groq_key:
         return None
 
     import httpx
 
-    fast_router_model = (os.getenv("GROQ_ROUTER_MODEL") or os.getenv("GROQ_FAST_MODEL") or "openai/gpt-oss-20b").strip()
-    configured_model = (os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-120b").strip()
-    models_to_try = [fast_router_model]
-    if configured_model not in models_to_try:
-        models_to_try.append(configured_model)
+    primary_router_model = (os.getenv("GROQ_ROUTER_MODEL") or os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-120b").strip()
+    fallback_router_model = (os.getenv("GROQ_FAST_MODEL") or "openai/gpt-oss-20b").strip()
+    models_to_try = [primary_router_model]
+    if fallback_router_model not in models_to_try:
+        models_to_try.append(fallback_router_model)
 
     for model_id in models_to_try:
         try:
@@ -290,7 +294,7 @@ def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 5.0) -> Op
                     {"role": "user", "content": user_prompt},
                 ],
                 "temperature": 0.0,
-                "max_tokens": 450,
+                "max_tokens": 500,
                 "response_format": {"type": "json_object"},
             }
             if "gpt-oss" in model_id:

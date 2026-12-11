@@ -20,6 +20,8 @@ class BuildContextMemory:
         self._insights: Dict[str, List[Dict[str, Any]]] = {}
         # Phân vùng quản lý chuỗi so sánh (Comparison Context): session_id -> comparison state
         self._comparison_contexts: Dict[str, Dict[str, Any]] = {}
+        # Phân vùng quản lý sản phẩm vừa tra cứu (Inquiry Context — tách biệt hoàn toàn khỏi Build PC 8 món và So sánh)
+        self._inquiry_contexts: Dict[str, List[Dict[str, Any]]] = {}
         # Lưu trữ ngân sách gần nhất đã trao đổi: session_id -> budget_vnd
         self._last_budgets: Dict[str, int] = {}
         # Lưu trữ yêu cầu build PC đang chờ người dùng bổ sung thông tin (Clarification First)
@@ -200,13 +202,21 @@ class BuildContextMemory:
         self._comparison_contexts[session_id] = ctx
         return ctx
 
+    def set_inquiry_items(self, session_id: str, items: List[Dict[str, Any]]):
+        """Lưu danh sách sản phẩm vừa tra cứu vào ngăn riêng `active_inquiry` (không làm ô nhiễm `active_build` 8 món)."""
+        if items:
+            self._touch_session(session_id)
+            self._inquiry_contexts[session_id] = list(items[:8])
+
+    def get_inquiry_items(self, session_id: str = "default_user") -> List[Dict[str, Any]]:
+        """Lấy danh sách sản phẩm vừa tra cứu trong phiên."""
+        return list(self._inquiry_contexts.get(session_id) or [])
+
     def get_candidate_pool(self, session_id: str = "default_user") -> List[str]:
-        """Lấy toàn bộ danh sách các ứng viên đã tham gia chuỗi so sánh."""
+        """Lấy danh sách ứng viên thuộc ngăn SO SÁNH (`comparison_context`) — KHÔNG bao giờ kéo 8 linh kiện Build PC vào so sánh."""
         ctx = self.get_comparison_context(session_id)
         pool = ctx.get("candidate_pool") or []
-        if pool:
-            return list(pool)
-        return self.get_recent_components(session_id)
+        return list(pool)
 
     def reset_comparison_context(self, session_id: str):
         """
@@ -344,6 +354,7 @@ class BuildContextMemory:
         self._build_contexts.pop(session_id, None)
         self._insights.pop(session_id, None)
         self._comparison_contexts.pop(session_id, None)
+        self._inquiry_contexts.pop(session_id, None)
         self._last_budgets.pop(session_id, None)
         self._pending_clarifications.pop(session_id, None)
         self._pending_options.pop(session_id, None)

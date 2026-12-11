@@ -1572,6 +1572,8 @@ def node_component_comparison_handler(state: PCBuildState) -> Dict[str, Any]:
             if len(components) >= 2:
                 break
 
+    from src.services.live_store_client import overlay_live_store_stock
+    overlay_live_store_stock(components)
     return {
         "comparison_result": {
             "components": components,

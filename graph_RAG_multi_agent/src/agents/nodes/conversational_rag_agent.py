@@ -257,40 +257,9 @@ def _execute_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     return {"tool": name, "found": False, "products": [], "summary": ""}
 
 
-def _overlay_live_store_stock(products: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """
-    Lấy tồn kho thời gian thực trực tiếp từ Web Store Backend (localhost:5000, <5ms) theo SKU
-    để ghi đè tồn kho Neo4j nếu có độ trễ đồng bộ — đảm bảo AI luôn khớp 100% với trang Web.
-    """
-    if not products:
-        return products
-    skus = [str(p.get("sku") or "").strip() for p in products if str(p.get("sku") or "").strip()]
-    if not skus:
-        return products
-    store_url = (os.getenv("STORE_API_URL") or "http://127.0.0.1:5000").rstrip("/")
-    try:
-        import httpx
-        resp = httpx.get(
-            f"{store_url}/api/products/stock-by-sku",
-            params={"skus": ",".join(skus)},
-            timeout=httpx.Timeout(1.0, connect=0.25),
-        )
-        if resp.status_code == 200:
-            live_map = resp.json()
-            if isinstance(live_map, dict):
-                lower_map = {str(k).strip().lower(): int(v) for k, v in live_map.items()}
-                for p in products:
-                    psku = str(p.get("sku") or "").strip().lower()
-                    if psku in lower_map:
-                        p["stock"] = lower_map[psku]
-                        p["stock_status"] = "Còn hàng" if lower_map[psku] > 0 else "Hết hàng"
-    except Exception:
-        pass
-    return products
-
-
 def _format_products_block(products: List[Dict[str, Any]]) -> str:
-    _overlay_live_store_stock(products)
+    from src.services.live_store_client import overlay_live_store_stock
+    overlay_live_store_stock(products)
     lines = []
     for idx, p in enumerate(products, 1):
         name = p.get("name", "Sản phẩm")
@@ -480,10 +449,10 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
                 for p in collected_products[:8]
                 if p.get("name")
             ]
+            agent_memory.set_inquiry_items(session_id, cart_items)
             agent_memory.update_build_context(
                 session_id,
                 {
-                    "recent_components": [c["name"] for c in cart_items],
                     "last_cart_items": cart_items,
                 },
             )
