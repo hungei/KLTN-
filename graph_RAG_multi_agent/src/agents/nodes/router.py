@@ -287,6 +287,8 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         agent_memory.clear_pending_options(session_id)
 
     rule_intent = classify_user_intent(raw_query)
+    if rule_intent in ("store_policy", "component_inquiry"):
+        rule_intent = "conversational_rag"
     if rule_intent == "deep_consultation" and not state.get("budget_vnd"):
         rule_intent = "clarification_needed"
         agent_memory.set_pending_clarification(session_id, raw_query)

@@ -461,56 +461,6 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
     return result
 
 
-_FOLLOWUP_CLASSIFIER_PROMPT = """Bạn là bộ phân tích ngữ cảnh hội thoại tự nhiên cho trợ lý bán hàng AI Build.
-Cho biết tin nhắn gần nhất của trợ lý AI, danh sách sản phẩm vừa được đề cập, và câu trả lời mới của khách hàng.
-Hãy xác định ý định thực sự của khách hàng (hiểu mọi cách diễn đạt tiếng Việt tự nhiên, tiếng lóng, câu ngắn/dài) và trả về DUY NHẤT 1 JSON:
-
-1. Nếu khách ĐỒNG Ý hoặc YÊU CẦU THÊM sản phẩm vừa tư vấn vào giỏ hàng (VD: "có", "ok", "múc luôn đi", "cho vô giỏ giúp mình", "lấy con đó bỏ giỏ", "thêm hết vào giỏ nhé", "chốt đơn con 1"):
-   {"action": "add_to_cart", "selected_names": ["tên sản phẩm khách muốn thêm (hoặc [] nếu thêm tất cả sản phẩm vừa tư vấn)"]}
-
-2. Nếu khách muốn BUILD / RÁP PC dựa trên 1 linh kiện đã nhắc ở lượt trước mà không ghi lại tên model (VD: "lấy em nó làm nền ráp bộ 30 củ", "xây dàn quanh món ban nãy", "dựa vào card vừa tìm kiếm hãy build PC 30 triệu"):
-   {"action": "reuse_for_build", "component_name": "tên chính xác 1 linh kiện phù hợp nhất từ danh sách vừa đề cập"}
-
-3. Mọi trường hợp khác (câu hỏi mới, từ chối, hỏi thêm thông số/chính sách, so sánh...):
-   {"action": "none"}
-
-QUY TẮC: Chỉ trả về JSON hợp lệ, không giải thích."""
-
-
-def classify_contextual_followup_with_llm(
-    query: str,
-    last_bot_msg: str,
-    recent_items: List[str],
-) -> Dict[str, Any]:
-    """Hiểu ngữ cảnh đa lượt tổng quát bằng LLM (không dùng danh sách cụm từ cứng)."""
-    if not query or not recent_items:
-        return {"action": "none"}
-    try:
-        from src.agents.definition import get_fast_llm
-        llm = get_fast_llm()
-        if not llm:
-            return {"action": "none"}
-        items_str = "\n".join(f"- {name}" for name in recent_items[:8])
-        bot_tail = (last_bot_msg or "")[-500:]
-        resp = llm.call([
-            {"role": "system", "content": _FOLLOWUP_CLASSIFIER_PROMPT},
-            {
-                "role": "user",
-                "content": (
-                    f"[SẢN PHẨM VỪA ĐỀ CẬP]:\n{items_str}\n\n"
-                    f"[CUỐI TIN NHẮN TRƯỚC CỦA AI]:\n{bot_tail}\n\n"
-                    f"[CÂU MỚI CỦA KHÁCH]:\n{query}"
-                ),
-            },
-        ])
-        parsed = _extract_json_object(resp or "")
-        if parsed and parsed.get("action") in ("add_to_cart", "reuse_for_build", "none"):
-            return parsed
-    except Exception as e:
-        print(f"[ContextualFollowup] LLM error: {e}")
-    return {"action": "none"}
-
-
 def node_add_to_cart_handler(state: PCBuildState) -> Dict[str, Any]:
     """
     Xử lý yêu cầu thêm sản phẩm vừa tư vấn vào giỏ hàng bằng Structured Action [[CART_ACTION:...]]

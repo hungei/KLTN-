@@ -38,15 +38,12 @@ from src.agents.nodes.fast_lane_nodes import (
     node_troubleshoot_handler,
     node_basic_compatibility_handler,
     node_greeting_handler,
-    node_component_inquiry_handler,
     node_component_comparison_handler,
     node_upgrade_consultation_handler,
     node_laptop_consultation_handler,
     node_desktop_consultation_handler,
     node_general_qa_handler,
-    node_store_policy_handler,
     node_crewai_deep_consultation_handler,
-    node_out_of_scope_guardrail,
     node_out_of_scope_handler,
     node_security_guardrail,
     node_clarification_handler,
@@ -402,12 +399,10 @@ def build_hybrid_orchestrator(use_cache: bool = True):
         workflow.add_node("triage_router", node_triage_router)
         workflow.add_node("greeting_handler", node_greeting_handler)
         workflow.add_node("general_qa_handler", node_general_qa_handler)
-        workflow.add_node("component_inquiry_handler", node_component_inquiry_handler)
         workflow.add_node("component_comparison_handler", node_component_comparison_handler)
         workflow.add_node("upgrade_consultation_handler", node_upgrade_consultation_handler)
         workflow.add_node("troubleshoot_handler", node_troubleshoot_handler)
         workflow.add_node("basic_compatibility_handler", node_basic_compatibility_handler)
-        workflow.add_node("store_policy_handler", node_store_policy_handler)
         workflow.add_node("laptop_consultation_handler", node_laptop_consultation_handler)
         workflow.add_node("desktop_consultation_handler", node_desktop_consultation_handler)
         workflow.add_node("crewai_deep_consultation_handler", node_crewai_deep_consultation_handler)
@@ -427,12 +422,12 @@ def build_hybrid_orchestrator(use_cache: bool = True):
             {
                 "greeting": "greeting_handler",
                 "general_qa": "general_qa_handler",
-                "component_inquiry": "component_inquiry_handler",
+                "component_inquiry": "conversational_rag_handler",
                 "component_comparison": "component_comparison_handler",
                 "upgrade_consultation": "upgrade_consultation_handler",
                 "troubleshoot": "troubleshoot_handler",
                 "basic_compatibility": "basic_compatibility_handler",
-                "store_policy": "store_policy_handler",
+                "store_policy": "conversational_rag_handler",
                 "laptop_consultation": "laptop_consultation_handler",
                 "desktop_consultation": "desktop_consultation_handler",
                 "deep_consultation": "crewai_deep_consultation_handler",
@@ -447,12 +442,10 @@ def build_hybrid_orchestrator(use_cache: bool = True):
 
         workflow.add_edge("greeting_handler", "hybrid_finalize")
         workflow.add_edge("general_qa_handler", "hybrid_finalize")
-        workflow.add_edge("component_inquiry_handler", "hybrid_finalize")
         workflow.add_edge("component_comparison_handler", "hybrid_finalize")
         workflow.add_edge("upgrade_consultation_handler", "hybrid_finalize")
         workflow.add_edge("troubleshoot_handler", "hybrid_finalize")
         workflow.add_edge("basic_compatibility_handler", "hybrid_finalize")
-        workflow.add_edge("store_policy_handler", "hybrid_finalize")
         workflow.add_edge("laptop_consultation_handler", "hybrid_finalize")
         workflow.add_edge("desktop_consultation_handler", "hybrid_finalize")
         workflow.add_edge("crewai_deep_consultation_handler", "hybrid_finalize")
@@ -608,8 +601,8 @@ def run_hybrid_orchestrator(
             s1 = {**s0, **node_greeting_handler(s0)}
         elif intent == "general_qa":
             s1 = {**s0, **node_general_qa_handler(s0)}
-        elif intent == "component_inquiry":
-            s1 = {**s0, **node_component_inquiry_handler(s0)}
+        elif intent in ("component_inquiry", "store_policy", "conversational_rag"):
+            s1 = {**s0, **node_conversational_rag_handler(s0)}
         elif intent == "component_comparison":
             s1 = {**s0, **node_component_comparison_handler(s0)}
         elif intent == "upgrade_consultation":
@@ -618,8 +611,6 @@ def run_hybrid_orchestrator(
             s1 = {**s0, **node_troubleshoot_handler(s0)}
         elif intent == "basic_compatibility":
             s1 = {**s0, **node_basic_compatibility_handler(s0)}
-        elif intent == "store_policy":
-            s1 = {**s0, **node_store_policy_handler(s0)}
         elif intent == "laptop_consultation":
             s1 = {**s0, **node_laptop_consultation_handler(s0)}
         elif intent == "desktop_consultation":
@@ -628,8 +619,6 @@ def run_hybrid_orchestrator(
             s1 = {**s0, **node_out_of_scope_handler(s0)}
         elif intent == "clarification_needed":
             s1 = {**s0, **node_clarification_handler(s0)}
-        elif intent == "conversational_rag":
-            s1 = {**s0, **node_conversational_rag_handler(s0)}
         elif intent == "add_to_cart":
             s1 = {**s0, **node_add_to_cart_handler(s0)}
         elif intent == "email_quote":

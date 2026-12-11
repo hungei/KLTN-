@@ -402,13 +402,3 @@ def create_workload_aware_refiner(llm: Optional[Any] = None) -> Agent:
 def create_candidate_proposer(llm: Optional[Any] = None) -> Agent:
     """Alias tương thích ngược cho create_performance_proposer (Proposer A)."""
     return create_performance_proposer(llm=llm)
-
-
-def create_critic_agent(llm: Optional[Any] = None) -> Agent:
-    """Alias tương thích ngược cho create_system_evaluator_critic (Critic)."""
-    return create_system_evaluator_critic(llm=llm)
-
-
-def create_refiner_master(llm: Optional[Any] = None) -> Agent:
-    """Alias tương thích ngược cho create_workload_aware_refiner (Refiner)."""
-    return create_workload_aware_refiner(llm=llm)

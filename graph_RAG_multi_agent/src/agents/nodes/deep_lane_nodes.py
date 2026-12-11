@@ -481,26 +481,11 @@ def _is_negated_component_mention(q_low: str, match_start: int) -> bool:
     return bool(_NEGATED_COMP_RE.search(clause_core))
 
 
-def _strip_replaced_component_clauses(text: str) -> str:
-    """
-    Loại bỏ vế linh kiện CŨ mà khách yêu cầu BỎ / THAY THẾ trước khi trích xuất linh kiện cố định hoặc hãng ưu tiên.
-    VD: 'thay VGA ASRock AMD Radeon RX 7800 XT Challenger 16GB OC thành VGA NVIDIA' -> 'thay thành VGA NVIDIA'
-    """
-    if not text:
-        return ""
-    cleaned = re.sub(
-        r"\b(?:thay(?:\s+thế)?|đổi|bỏ|chuyển(?:\s+từ)?)\s+[^,\.\n]{2,110}?\s+(?=thành\b|sang\b|bằng\b|qua\b|lên\b|xuống\b)",
-        "thay ",
-        text,
-        flags=re.IGNORECASE,
-    )
-    cleaned = re.sub(
-        r"\b(?:thay\s+vì|không\s+(?:dùng|lấy|mua|chọn)|loại\s+bỏ|tránh)\s+[^,\.\n]{2,90}",
-        " ",
-        cleaned,
-        flags=re.IGNORECASE,
-    )
-    return cleaned
+from src.services.build_constraints import (
+    is_entry_mainboard,
+    is_high_tdp_cpu,
+    strip_replaced_clauses,
+)
 
 
 def resolve_fixed_components_from_neo4j(
@@ -518,7 +503,7 @@ def resolve_fixed_components_from_neo4j(
 
     brand_prefs = brand_prefs or {}
     # Loại bỏ linh kiện cũ bị thay thế/bỏ để không bao giờ khóa nhầm linh kiện khách muốn bỏ!
-    effective_query = _strip_replaced_component_clauses(user_query)
+    effective_query = strip_replaced_clauses(user_query)
     q_low = effective_query.lower()
     valid_8 = {"CPU", "GPU", "Mainboard", "RAM", "Storage", "PSU", "Cooler", "Case"}
     resolved: Dict[str, Dict[str, Any]] = {}
@@ -712,7 +697,7 @@ def extract_user_build_preferences(user_query: str) -> Dict[str, Any]:
     if not user_query:
         return {"fixed_components": {}, "brand_preferences": {}}
 
-    effective_pref_query = _strip_replaced_component_clauses(user_query)
+    effective_pref_query = strip_replaced_clauses(user_query)
     q_low = effective_pref_query.lower()
     brand_prefs: Dict[str, str] = {}
 
@@ -2812,9 +2797,8 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                         limit=5,
                     )
                     if _compat_mbs:
-                        _cpu_l_mb = (build.get("CPU") or "").lower()
-                        _is_hot_mb_cpu = any(k in _cpu_l_mb for k in ("13600", "14600", "13700", "14700", "13900", "14900", "5800x", "5900x", "7700x", "7800x3d", "7900", "7950"))
-                        _safe_mbs = [m for m in _compat_mbs if not (_is_hot_mb_cpu and any(e in (m.get("name") or "").lower() for e in ("h610", "a520")))]
+                        _is_hot_mb_cpu = is_high_tdp_cpu(build.get("CPU") or "")
+                        _safe_mbs = [m for m in _compat_mbs if not (_is_hot_mb_cpu and is_entry_mainboard(m.get("name") or ""))]
                         build["Mainboard"] = (_safe_mbs[0] if _safe_mbs else _compat_mbs[0])["name"]
                         _compat_rs = get_compatible_rams(build["Mainboard"], max_price=None, sort_by="value", limit=8)
                         if _compat_rs:
@@ -2893,9 +2877,9 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                 # d. Nếu vẫn vượt trần ngân sách, hạ bo mạch chủ hoặc GPU một nấc
                 cpu_name = build.get("CPU")
                 if _calculate_total_price(build) > budget_ceiling and main_name and cpu_name:
-                    _is_hot_bud_cpu = any(k in cpu_name.lower() for k in ("13600", "14600", "13700", "14700", "13900", "14900", "5800x", "5900x", "7700x", "7800x3d", "7900", "7950"))
+                    _is_hot_bud_cpu = is_high_tdp_cpu(cpu_name)
                     cheap_ms = get_compatible_mainboards(cpu_name, max_price=None, sort_by="price_asc", limit=5)
-                    cheap_ms = [m for m in (cheap_ms or []) if not (_is_hot_bud_cpu and any(e in (m.get("name") or "").lower() for e in ("h610", "a520")))]
+                    cheap_ms = [m for m in (cheap_ms or []) if not (_is_hot_bud_cpu and is_entry_mainboard(m.get("name") or ""))]
                     if cheap_ms and _get_comp_price(cheap_ms[0]["name"]) < _get_comp_price(main_name):
                         build["Mainboard"] = cheap_ms[0]["name"]
                 if _calculate_total_price(build) > budget_ceiling and build.get("GPU") and "GPU" not in user_fixed_comps:
