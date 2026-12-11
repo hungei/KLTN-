@@ -690,7 +690,20 @@ def validate_and_repair_build(
             if not pref_cat_brand and cat == "GPU":
                 pref_cat_brand = (brand_preferences or {}).get("GPU_vendor")
             if pref_cat_brand:
-                b_items = [it for it in all_cat_items if pref_cat_brand in (it.get("name") or "").lower()]
+                def _match_brand_item(it_name: str, b_pref: str, c_type: str) -> bool:
+                    nl = (it_name or "").lower()
+                    bp = b_pref.lower()
+                    if c_type == "GPU" and bp == "nvidia":
+                        return any(k in nl for k in ("rtx", "gtx", "geforce", "nvidia")) and not any(k in nl for k in ("radeon", "rx ", "amd", "arc"))
+                    if c_type == "GPU" and bp == "amd":
+                        return any(k in nl for k in ("radeon", "rx ", "amd")) and not any(k in nl for k in ("rtx", "gtx", "geforce", "nvidia"))
+                    if c_type == "CPU" and bp == "intel":
+                        return any(k in nl for k in ("intel", "core i", "core ultra", "i3-", "i5-", "i7-", "i9-"))
+                    if c_type == "CPU" and bp == "amd":
+                        return any(k in nl for k in ("amd", "ryzen"))
+                    return bp in nl
+
+                b_items = [it for it in all_cat_items if _match_brand_item(it.get("name") or "", pref_cat_brand, cat)]
                 if b_items:
                     all_cat_items = b_items
                 else:
@@ -811,8 +824,9 @@ def validate_and_repair_build(
         has_discrete_gpu = bool(curr_gpu and curr_gpu_clean not in ("", "n/a", "none") and not any(k in curr_gpu_clean for k in ["igpu", "đồ họa tích hợp", "tích hợp"]))
         
         # Chỉ nâng cấp GPU khi không phải chiến lược "value" (để bảo vệ khoản tiết kiệm cho khách)
-        # và không phải tác vụ "emulator_multitab" (giả lập ưu tiên dồn tiền nâng cấp CPU/RAM)
-        skip_gpu_upgrade = (strategy in ("value", "upgrade")) or (workload_type == "emulator_multitab")
+        # và không phải tác vụ "emulator_multitab" (giả lập ưu tiên dồn tiền nâng cấp CPU/RAM), và KHÔNG ghi đè GPU khách đã khóa cứng
+        skip_gpu_upgrade = (strategy in ("value", "upgrade")) or (workload_type == "emulator_multitab") or ("GPU" in fixed_set)
+        gpu_brand_pref = ((brand_preferences or {}).get("GPU") or "").lower()
         if has_discrete_gpu and remaining_budget >= 400_000 and not skip_gpu_upgrade:
             curr_gpu_comp = get_component_by_name(curr_gpu, category="GPU")
             curr_vram = (curr_gpu_comp.get("vram_gb") or 0) if curr_gpu_comp else 0
@@ -831,8 +845,10 @@ def validate_and_repair_build(
                 and not ("3050" in (g.get("name") or "").lower() and curr_vram >= 8)
                 # Tuyệt đối không hạ dung lượng VRAM khi nâng cấp (ví dụ không đổi RTX 3060 12GB lấy RTX 4060 Ti 8GB trong AI/Đồ họa)
                 and ((g.get("vram_gb") or 0) >= curr_vram if curr_vram >= 12 else True)
-                # Tác vụ AI bắt buộc giữ GPU NVIDIA
-                and (not (workload_type == "ai_ml" and any(k in (g.get("name") or "").lower() for k in ["radeon", "arc"])))
+                # Tác vụ AI hoặc khách yêu cầu hãng NVIDIA -> BẮT BUỘC giữ GPU NVIDIA
+                and (not ((workload_type == "ai_ml" or gpu_brand_pref == "nvidia") and (any(k in (g.get("name") or "").lower() for k in ["radeon", "rx ", "amd", "arc"]) or not any(k in (g.get("name") or "").lower() for k in ["rtx", "gtx", "geforce", "nvidia"]))))
+                # Khách yêu cầu hãng AMD -> BẮT BUỘC giữ GPU AMD
+                and (not (gpu_brand_pref == "amd" and not any(k in (g.get("name") or "").lower() for k in ["radeon", "rx ", "amd"])))
                 # Tác vụ giả lập loại bỏ Intel Arc
                 and (not (workload_type == "emulator_multitab" and any(k in (g.get("name") or "").lower() for k in ["arc"])))
             ]
@@ -850,10 +866,12 @@ def validate_and_repair_build(
                         remaining_budget = budget_vnd - actual_total
                         break
 
-        # 4b. Nâng cấp CPU nếu còn dư tiền (Tương thích Socket và Tản nhiệt CAN_COOL_CPU)
+        # 4b. Nâng cấp CPU nếu còn dư tiền (Tương thích Socket, VRM Mainboard và Tản nhiệt CAN_COOL_CPU)
         curr_cpu = repaired_build.get("CPU", "")
         curr_cpu_p = get_component_price(curr_cpu, category="CPU")
-        if curr_cpu and remaining_budget >= 500_000 and repaired_build.get("Mainboard"):
+        curr_mb_low = (repaired_build.get("Mainboard") or "").lower()
+        is_entry_mb = any(k in curr_mb_low for k in ("h610", "a520", "a320", "h510"))
+        if curr_cpu and "CPU" not in fixed_set and remaining_budget >= 500_000 and repaired_build.get("Mainboard"):
             curr_cpu_comp = get_component_by_name(curr_cpu, category="CPU")
             curr_cpu_score = float(curr_cpu_comp.get("expert_score") or 0.0) if curr_cpu_comp else 0.0
             curr_cpu_mark = int(curr_cpu_comp.get("passmark_cpu_mark") or 0) if curr_cpu_comp else 0
@@ -878,8 +896,11 @@ def validate_and_repair_build(
                 all_better_cpus.sort(key=lambda x: (float(x.get("expert_score") or 0), int(x.get("passmark_cpu_mark") or 0), x.get("price_vnd", 0)), reverse=True)
                 for cand_c in all_better_cpus:
                     c_name = cand_c.get("ten_san_pham") or cand_c.get("name")
-                    is_k = any(k in c_name.lower() for k in ["12600k", "13600k", "14600k", "13700k", "14700k", "12900k", "13900k", "14900k"])
+                    is_k = any(k in c_name.lower() for k in ["12600k", "13600k", "14600k", "13700k", "14700k", "12900k", "13900k", "14900k", "5800x", "5900x", "7700x", "7800x3d", "7900x", "7950x"])
                     tdp = cand_c.get("max_tdp") or cand_c.get("base_tdp") or 65
+                    # Tuyệt đối không ép CPU dòng K / TDP cao lên bo mạch chủ cỏ H610 / A520 không có tản VRM
+                    if is_entry_mb and (is_k or tdp >= 105):
+                        continue
                     if (is_k or tdp >= 125) and remaining_budget < 400_000:
                         continue
                     old_cpu = repaired_build.get("CPU")

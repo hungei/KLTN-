@@ -457,6 +457,28 @@ def _is_negated_component_mention(q_low: str, match_start: int) -> bool:
     return bool(_NEGATED_COMP_RE.search(clause_core))
 
 
+def _strip_replaced_component_clauses(text: str) -> str:
+    """
+    Loại bỏ vế linh kiện CŨ mà khách yêu cầu BỎ / THAY THẾ trước khi trích xuất linh kiện cố định hoặc hãng ưu tiên.
+    VD: 'thay VGA ASRock AMD Radeon RX 7800 XT Challenger 16GB OC thành VGA NVIDIA' -> 'thay thành VGA NVIDIA'
+    """
+    if not text:
+        return ""
+    cleaned = re.sub(
+        r"\b(?:thay(?:\s+thế)?|đổi|bỏ|chuyển(?:\s+từ)?)\s+[^,\.\n]{2,110}?\s+(?=thành\b|sang\b|bằng\b|qua\b|lên\b|xuống\b)",
+        "thay ",
+        text,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        r"\b(?:thay\s+vì|không\s+(?:dùng|lấy|mua|chọn)|loại\s+bỏ|tránh)\s+[^,\.\n]{2,90}",
+        " ",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    return cleaned
+
+
 def resolve_fixed_components_from_neo4j(
     user_query: str,
     brand_prefs: Optional[Dict[str, str]] = None,
@@ -471,7 +493,9 @@ def resolve_fixed_components_from_neo4j(
         return {}
 
     brand_prefs = brand_prefs or {}
-    q_low = user_query.lower()
+    # Loại bỏ linh kiện cũ bị thay thế/bỏ để không bao giờ khóa nhầm linh kiện khách muốn bỏ!
+    effective_query = _strip_replaced_component_clauses(user_query)
+    q_low = effective_query.lower()
     valid_8 = {"CPU", "GPU", "Mainboard", "RAM", "Storage", "PSU", "Cooler", "Case"}
     resolved: Dict[str, Dict[str, Any]] = {}
 
@@ -487,7 +511,7 @@ def resolve_fixed_components_from_neo4j(
         ORDER BY size(n.name) DESC
         LIMIT 8
         """
-        exact_recs = neo4j_db.execute_query(exact_q, {"q": user_query})
+        exact_recs = neo4j_db.execute_query(exact_q, {"q": effective_query})
         for rec in (exact_recs or []):
             lbls = rec.get("lbls") or []
             matched_cat = next((l for l in lbls if l in valid_8), None)
@@ -664,7 +688,8 @@ def extract_user_build_preferences(user_query: str) -> Dict[str, Any]:
     if not user_query:
         return {"fixed_components": {}, "brand_preferences": {}}
 
-    q_low = user_query.lower()
+    effective_pref_query = _strip_replaced_component_clauses(user_query)
+    q_low = effective_pref_query.lower()
     brand_prefs: Dict[str, str] = {}
 
     # 1. Nhận diện ưu tiên HÃNG (Brand Preferences)
@@ -2598,6 +2623,7 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                 req_nvidia = (
                     "[3D GPU VRAM]" in issue
                     or "[AI GPU VENDOR]" in issue
+                    or brand_prefs.get("GPU") == "nvidia"
                     or any(k in user_q_l for k in ["render", "blender", "3d", "ai", "deep learning"])
                     or workload_type in ("content_creation", "ai_ml")
                 )
@@ -2804,7 +2830,10 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                         limit=5,
                     )
                     if _compat_mbs:
-                        build["Mainboard"] = _compat_mbs[0]["name"]
+                        _cpu_l_mb = (build.get("CPU") or "").lower()
+                        _is_hot_mb_cpu = any(k in _cpu_l_mb for k in ("13600", "14600", "13700", "14700", "13900", "14900", "5800x", "5900x", "7700x", "7800x3d", "7900", "7950"))
+                        _safe_mbs = [m for m in _compat_mbs if not (_is_hot_mb_cpu and any(e in (m.get("name") or "").lower() for e in ("h610", "a520")))]
+                        build["Mainboard"] = (_safe_mbs[0] if _safe_mbs else _compat_mbs[0])["name"]
                         _compat_rs = get_compatible_rams(build["Mainboard"], max_price=None, sort_by="value", limit=8)
                         if _compat_rs:
                             _need_32 = wp.get("constraints", {}).get("ram_min_gb", 16) >= 32 or budget_ceiling >= 28_000_000
@@ -2827,8 +2856,10 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                     _tot_now = _calculate_total_price(build)
                     _curr_gpu_p = _get_comp_price(build["GPU"])
                     _max_gpu_p = _curr_gpu_p + max(0, budget_ceiling - _tot_now)
-                    _req_nv_skew = workload_type in ("content_creation", "ai_ml") or any(
-                        k in (state.get("user_query") or "").lower() for k in ["render", "blender", "3d", "ai", "cuda"]
+                    _req_nv_skew = (
+                        brand_prefs.get("GPU") == "nvidia"
+                        or workload_type in ("content_creation", "ai_ml")
+                        or any(k in (state.get("user_query") or "").lower() for k in ["render", "blender", "3d", "ai", "cuda"])
                     )
                     _top_gpus = get_gpu_candidates_for_workload(
                         workload_type,
@@ -2838,6 +2869,8 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                         require_nvidia=_req_nv_skew,
                         limit=5,
                     )
+                    if brand_prefs.get("GPU") == "amd":
+                        _top_gpus = [g for g in _top_gpus if any(k in (g.get("name") or "").lower() for k in ("radeon", "rx ", "amd"))]
                     for _tg in _top_gpus:
                         _tp = _tg.get("price_vnd") or 0
                         if _tp > _curr_gpu_p and (_tot_now - _curr_gpu_p + _tp) <= budget_ceiling:
@@ -2878,9 +2911,11 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                 # d. Nếu vẫn vượt trần ngân sách, hạ bo mạch chủ hoặc GPU một nấc
                 cpu_name = build.get("CPU")
                 if _calculate_total_price(build) > budget_ceiling and main_name and cpu_name:
-                    cheap_m = get_compatible_mainboards(cpu_name, max_price=None, sort_by="price_asc", limit=1)
-                    if cheap_m and _get_comp_price(cheap_m[0]["name"]) < _get_comp_price(main_name):
-                        build["Mainboard"] = cheap_m[0]["name"]
+                    _is_hot_bud_cpu = any(k in cpu_name.lower() for k in ("13600", "14600", "13700", "14700", "13900", "14900", "5800x", "5900x", "7700x", "7800x3d", "7900", "7950"))
+                    cheap_ms = get_compatible_mainboards(cpu_name, max_price=None, sort_by="price_asc", limit=5)
+                    cheap_ms = [m for m in (cheap_ms or []) if not (_is_hot_bud_cpu and any(e in (m.get("name") or "").lower() for e in ("h610", "a520")))]
+                    if cheap_ms and _get_comp_price(cheap_ms[0]["name"]) < _get_comp_price(main_name):
+                        build["Mainboard"] = cheap_ms[0]["name"]
                 if _calculate_total_price(build) > budget_ceiling and build.get("GPU") and "GPU" not in user_fixed_comps:
                     overage = _calculate_total_price(build) - budget_ceiling
                     curr_gpu_price = _get_comp_price(build["GPU"])
@@ -2889,6 +2924,7 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                         max_price=max(curr_gpu_price - overage, 2_000_000),
                         vram_min_gb=wp.get("constraints", {}).get("vram_min_gb", 0),
                         strategy="value",
+                        require_nvidia=(workload_type == "ai_ml" or brand_prefs.get("GPU") == "nvidia"),
                         limit=1
                     )
                     if safer_gpus:
@@ -2969,7 +3005,7 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                     max_price=curr_gpu_p + remaining_budget,
                     vram_min_gb=wp.get("constraints", {}).get("vram_min_gb", 0),
                     strategy="performance",
-                    require_nvidia=(workload_type == "ai_ml"),
+                    require_nvidia=(workload_type == "ai_ml" or brand_prefs.get("GPU") == "nvidia"),
                     limit=5
                 )
                 for cand_g in better_gpus:
@@ -3217,6 +3253,8 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
             "QUY TẮC CỨNG:\n"
             "- KHÔNG dùng icon/emoji.\n"
             "- KHÔNG tự vẽ lại bảng Markdown (|...|), KHÔNG tự cộng lại tiền.\n"
+            "- KHÔNG mở đầu bằng câu hỏi xác nhận lại khách kiểu 'Bạn muốn ..., đúng không?'; hãy vào thẳng câu trả lời khẳng định đã cập nhật/chốt cấu hình.\n"
+            "- BẮT BUỘC nhận xét CHÍNH XÁC tên CPU, GPU, Mainboard, RAM, Nguồn có trong 'Cấu hình 8 linh kiện đã chốt' bên dưới; TUYỆT ĐỐI KHÔNG nhắc tên card/CPU khác không có trong bảng.\n"
             "- KHÔNG dùng thuật ngữ hàn lâm (P_Chuan, Headroom, Transient Spikes, lợi ích cận biên, P/P)."
         )
         user_msg = (
