@@ -52,11 +52,51 @@ def node_analyze_workload(state: PCBuildState) -> Dict[str, Any]:
 
     effective_budget = profile.budget_vnd
 
+    # Tự động trích ngân sách Màn hình thật từ Neo4j nếu khách yêu cầu "bao gồm / kèm / cả màn hình"
+    selected_monitor: Optional[Dict[str, Any]] = None
+    total_budget_with_monitor: Optional[int] = None
+    q_mon = f"{state.get('user_query', '')} {(state.get('metadata') or {}).get('original_query', '')}".lower()
+    neg_mon = re.search(
+        r"(?:không\s*(?:bao\s*)?gồm|chưa\s*(?:bao\s*)?gồm|chưa\s*tính|đã\s*có|có\s*sẵn|chỉ\s*(?:lấy|mua|build)?\s*(?:thùng\s*máy|case))\s*[^,\.\n]{0,20}màn\s*hình",
+        q_mon,
+    )
+    want_mon = bool(
+        re.search(
+            r"(?:bao\s*gồm|gồm\s*luôn|gồm\s*cả|kèm\s*(?:luôn|theo)?|tính\s*luôn|có\s*luôn|mua\s*(?:kèm|thêm|luôn)|cả)\s*[^,\.\n]{0,20}màn\s*hình",
+            q_mon,
+        )
+    ) and not neg_mon
+    if want_mon and effective_budget and effective_budget >= 12_000_000:
+        try:
+            mon_cap = min(7_000_000, max(2_500_000, int(effective_budget * 0.20)))
+            mons = get_components_by_category("Monitor", max_price=mon_cap, sort_by="price_desc", limit=3)
+            if not mons:
+                mons = get_components_by_category("Monitor", max_price=int(effective_budget * 0.28), sort_by="price_asc", limit=3)
+            if mons:
+                m_pick = mons[0]
+                m_price = int(m_pick.get("price_vnd") or m_pick.get("price") or 0)
+                if 1_000_000 <= m_price <= int(effective_budget * 0.35) and (effective_budget - m_price) >= 10_000_000:
+                    total_budget_with_monitor = int(effective_budget)
+                    selected_monitor = {
+                        "name": m_pick.get("name"),
+                        "price_vnd": m_price,
+                        "sku": m_pick.get("sku") or "",
+                    }
+                    effective_budget = int(effective_budget - m_price)
+                    print(
+                        f"🖥️ [MONITOR RESERVATION] Trích {m_price:,} VND cho màn hình '{selected_monitor['name']}' "
+                        f"-> Ngân sách thùng PC còn {effective_budget:,} VND / Tổng {total_budget_with_monitor:,} VND"
+                    )
+        except Exception as me:
+            print(f"[node_analyze_workload] Monitor reservation warning: {me}")
+
     return {
         "workload_profile": {
             "workload_type": profile.workload_type,
             "workload_label": profile.workload_label,
             "budget_vnd": effective_budget,
+            "total_budget_with_monitor": total_budget_with_monitor,
+            "selected_monitor": selected_monitor,
             "has_explicit_budget": profile.has_explicit_budget,
             "parsed_req": {
                 "raw_query": profile.parsed_req.raw_query,
@@ -2702,7 +2742,22 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                             break
 
         # Tự động đồng bộ và sửa chữa toàn bộ xung đột phần cứng (4 quan hệ Neo4j) và ngân sách
-        build = validate_and_repair_build(build, budget_ceiling, workload_type=workload_type, strategy=build_key)
+        # BẮT BUỘC truyền fixed_categories & brand_preferences để KHÔNG BAO GIỜ ghi đè linh kiện khách đã chỉ định (VD: RTX 3060)
+        owned_cats_ref = {categorize_owned_component(c) for c in (state.get("owned_components") or []) if categorize_owned_component(c)}
+        fixed_cats_ref = set(user_fixed_comps.keys()) | owned_cats_ref
+        build = validate_and_repair_build(
+            build,
+            budget_ceiling,
+            workload_type=workload_type,
+            strategy=build_key,
+            fixed_categories=fixed_cats_ref,
+            brand_preferences=brand_prefs,
+            owned_categories=owned_cats_ref,
+        )
+        # Khóa cứng tuyệt đối các linh kiện khách đã chỉ định sau mọi bước repair
+        for fc_cat, fc_name in user_fixed_comps.items():
+            if fc_name and fc_cat not in owned_cats_ref:
+                build[fc_cat] = fc_name
         re_check = validate_pc_build_rules(
             cpu_name=build.get("CPU"),
             main_name=build.get("Mainboard"),
@@ -2774,6 +2829,9 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
         brand_preferences=brand_prefs,
         owned_categories=owned_cats
     )
+    for fc_cat, fc_name in (u_prefs.get("fixed_components") or {}).items():
+        if fc_name and fc_cat not in owned_cats:
+            winner_comps[fc_cat] = fc_name
     runner_comps = validate_and_repair_build(
         runner.get("components", {}),
         budget_ceiling,
@@ -2835,6 +2893,20 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
     deterministic_table, winner_price = render_deterministic_markdown_table(winner_comps, budget_ceiling, owned_categories=owned_cats)
     runner_price = _calculate_total_price(runner_comps, owned_categories=owned_cats)
 
+    selected_monitor = wp.get("selected_monitor")
+    total_with_mon_budget = wp.get("total_budget_with_monitor")
+    if selected_monitor and selected_monitor.get("name"):
+        mon_name = selected_monitor["name"]
+        mon_price = int(selected_monitor.get("price_vnd") or 0)
+        grand_total = winner_price + mon_price
+        deterministic_table = (
+            f"{deterministic_table}\n\n"
+            f"**Màn hình đề xuất đi kèm (đã tính trong tổng ngân sách {int(total_with_mon_budget or grand_total):,} VND):**\n"
+            f"- **{mon_name}** — **{mon_price:,} VND**\n"
+            f"- **Tổng chi phí trọn bộ (Thùng PC + Màn hình):** **{grand_total:,} VND** "
+            f"(Ngân sách tổng: **{int(total_with_mon_budget or grand_total):,} VND**)"
+        )
+
     # LLM viết câu mở đầu + nhận xét + câu kết tự nhiên, đa dạng theo đúng câu hỏi của khách,
     # chèn {{BUILD_TABLE}} để Python điền bảng giá thật từ Neo4j (0% ảo giác, 100% đúng số học).
     llm_full_wrapper = None
@@ -2866,6 +2938,14 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
             if (budget_ceiling > 0 and winner_price > budget_ceiling * 1.10)
             else ""
         )
+        monitor_note = (
+            f"Khách yêu cầu tổng ngân sách {int(total_with_mon_budget or 0):,} VND BAO GỒM CẢ MÀN HÌNH. "
+            f"Hệ thống đã trích riêng màn hình '{selected_monitor['name']}' ({int(selected_monitor.get('price_vnd') or 0):,} VND) "
+            f"nên ngân sách thùng PC là {budget_ceiling:,} VND (tổng PC + Màn hình = {winner_price + int(selected_monitor.get('price_vnd') or 0):,} VND). "
+            f"KHÔNG nói là thiếu màn hình!"
+            if selected_monitor and selected_monitor.get("name")
+            else ""
+        )
 
         sys_msg = (
             "Bạn là chuyên viên tư vấn PC chuyên nghiệp của AI Build — nói chuyện tự nhiên, sắc sảo, hữu ích và dễ hiểu.\n"
@@ -2889,6 +2969,7 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
             f"{req_str}\n"
             f"{owned_note}\n"
             f"{over_budget_note}\n"
+            f"{monitor_note}\n"
             f"Cấu hình 8 linh kiện đã chốt:\n{config_text}\n\n"
             "Hãy viết câu trả lời đầy đủ, thuyết phục có chứa {{BUILD_TABLE}} và 3 ý nhận xét kỹ thuật rõ ràng bên dưới."
         )

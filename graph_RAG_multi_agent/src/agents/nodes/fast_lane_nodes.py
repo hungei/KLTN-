@@ -1388,8 +1388,16 @@ def node_component_comparison_handler(state: PCBuildState) -> Dict[str, Any]:
         "3 con trên", "3 cái trên", "cả 3", "so sánh 3", "so sánh các", "so sánh những",
         "so sánh với cái vừa nêu", "mấy con trên", "mấy cái trên"
     ]
-    is_pick_query = any(kw in q_lower for kw in pick_keywords)
-    is_compare_pool_query = any(kw in q_lower for kw in compare_pool_keywords)
+    import re as _re_pick
+    orig_q_low = str((state.get("metadata") or {}).get("original_query") or "").lower().strip()
+    q_pick_check = f"{q_lower} {orig_q_low}"
+    is_pick_query = any(kw in q_pick_check for kw in pick_keywords) or bool(
+        _re_pick.search(
+            r"(?:cái|con|card|cpu|gpu|vga|mẫu|chiếc|em)\s+nào\b.{0,40}\b(?:tốt\s*hơn|mạnh\s*hơn|ngon\s*hơn|ổn\s*hơn|hợp\s*hơn|đáng\s*(?:mua|tiền)|tốt\s*nhất|mạnh\s*nhất|nên\s*(?:chọn|mua|lấy))\b",
+            q_pick_check,
+        )
+    )
+    is_compare_pool_query = any(kw in q_pick_check for kw in compare_pool_keywords)
 
     # 1. Giải quyết đại từ chỉ định nếu có (ví dụ: 'con ban đầu', 'con này', 'card đó')
     resolved_pronoun_comp = agent_memory.resolve_pronoun_reference(session_id, query)
@@ -2894,11 +2902,18 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
         ]
         orig_q = str(state.get("metadata", {}).get("original_query") or "").lower()
         q_check_pick = f"{q_user} {orig_q}"
-        is_pick_single = any(kw in q_check_pick for kw in pick_keywords)
+        import re as _re_pick_f
+        is_pick_single = any(kw in q_check_pick for kw in pick_keywords) or bool(
+            _re_pick_f.search(
+                r"(?:cái|con|card|cpu|gpu|vga|mẫu|chiếc|em)\s+nào\b.{0,40}\b(?:tốt\s*hơn|mạnh\s*hơn|ngon\s*hơn|ổn\s*hơn|hợp\s*hơn|đáng\s*(?:mua|tiền)|tốt\s*nhất|mạnh\s*nhất|nên\s*(?:chọn|mua|lấy))\b",
+                q_check_pick,
+            )
+        )
 
         if is_pick_single:
-            from src.agents.definition import get_default_llm
-            decision_output = generate_single_pick_decision(comps, query=state.get("user_query", ""), llm=get_default_llm())
+            from src.agents.definition import get_fast_llm
+            pick_q = str(state.get("metadata", {}).get("original_query") or state.get("user_query", ""))
+            decision_output = generate_single_pick_decision(comps, query=pick_q, llm=get_fast_llm())
             # Xác định và khóa linh kiện thắng cuộc (recommended_winner) vào memory để lượt sau "build theo con tốt hơn đó" không bị dính con thua cuộc
             try:
                 from src.agents.memory import agent_memory
