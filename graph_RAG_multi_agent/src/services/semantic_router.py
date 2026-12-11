@@ -277,8 +277,9 @@ def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 6.0) -> Op
     if not groq_key:
         return None
 
-    import httpx
+    from src.agents.nodes.conversational_rag_agent import get_shared_groq_http_client
 
+    client = get_shared_groq_http_client()
     primary_router_model = (os.getenv("GROQ_ROUTER_MODEL") or os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-120b").strip()
     fallback_router_model = (os.getenv("GROQ_FAST_MODEL") or "openai/gpt-oss-20b").strip()
     models_to_try = [primary_router_model]
@@ -299,7 +300,7 @@ def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 6.0) -> Op
             }
             if "gpt-oss" in model_id:
                 payload["reasoning_effort"] = "low"
-            resp = httpx.post(
+            resp = client.post(
                 "https://api.groq.com/openai/v1/chat/completions",
                 headers={
                     "Authorization": f"Bearer {groq_key}",

@@ -47,12 +47,12 @@ def node_troubleshoot_handler(state: PCBuildState) -> Dict[str, Any]:
     session_id = state.get("session_id", "default_user")
 
     from src.agents.memory import agent_memory
-    from src.agents.definition import get_default_llm
+    from src.agents.nodes.conversational_rag_agent import get_direct_fast_llm
 
     conv_context = agent_memory.get_conversation_context_str(session_id=session_id, limit=4)
     diag_ref = diagnose_hardware_symptom(query)
 
-    llm = get_default_llm()
+    llm = get_direct_fast_llm()
     llm_diag_text = None
 
     if llm:
@@ -462,9 +462,9 @@ def node_basic_compatibility_handler(state: PCBuildState) -> Dict[str, Any]:
     if len(detected_parts) < 2:
         # Thay vì trả lỗi cứng "CHƯA ĐỦ THÔNG SỐ", dùng LLM kết hợp ngữ cảnh hội thoại để giải đáp kỹ thuật chính xác
         try:
-            from src.agents.definition import get_default_llm
+            from src.agents.nodes.conversational_rag_agent import get_direct_fast_llm
             from src.agents.memory import agent_memory as _am_c2
-            llm_compat = get_default_llm()
+            llm_compat = get_direct_fast_llm()
             if llm_compat:
                 sess_id = state.get("session_id", "default_user")
                 conv_ctx = _am_c2.get_conversation_context_str(sess_id, limit=4)
@@ -654,8 +654,8 @@ def node_clarification_handler(state: PCBuildState) -> Dict[str, Any]:
 
     clarification_text = ""
     try:
-        from src.agents.definition import get_fast_llm
-        llm = get_fast_llm()
+        from src.agents.nodes.conversational_rag_agent import get_direct_fast_llm
+        llm = get_direct_fast_llm()
         if llm:
             messages = [
                 {
@@ -1814,8 +1814,8 @@ def node_upgrade_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
     all_exceed_budget = bool(budget and budget > 0 and final_candidates and all((c.get("price_vnd") or 0) > budget for c in final_candidates))
 
     # 6. Gọi LLM chuyên gia để tổng hợp báo cáo tư vấn nâng cấp chuyên sâu
-    from src.agents.definition import get_default_llm
-    llm = get_default_llm()
+    from src.agents.nodes.conversational_rag_agent import get_direct_fast_llm
+    llm = get_direct_fast_llm()
     llm_analysis = None
     if llm and final_candidates:
         try:
@@ -2282,8 +2282,8 @@ def node_laptop_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
     )
 
     # 5. Nếu có LLM, tổng hợp lời khuyên chuyên gia ngắn gọn (dùng get_fast_llm nhanh & không icon)
-    from src.agents.definition import get_fast_llm
-    llm = get_fast_llm()
+    from src.agents.nodes.conversational_rag_agent import get_direct_fast_llm
+    llm = get_direct_fast_llm()
     expert_advice = ""
     if llm and laptops:
         try:
@@ -2364,8 +2364,8 @@ def node_desktop_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
     )
 
     # 5. Nếu có LLM, tổng hợp lời khuyên chuyên gia ngắn gọn (dùng get_fast_llm nhanh & không icon)
-    from src.agents.definition import get_fast_llm
-    llm = get_fast_llm()
+    from src.agents.nodes.conversational_rag_agent import get_direct_fast_llm
+    llm = get_direct_fast_llm()
     expert_advice = ""
     if llm and desktops:
         try:
@@ -2913,9 +2913,9 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
         )
 
         if is_pick_single:
-            from src.agents.definition import get_fast_llm
+            from src.agents.nodes.conversational_rag_agent import get_direct_fast_llm
             pick_q = str(state.get("metadata", {}).get("original_query") or state.get("user_query", ""))
-            decision_output = generate_single_pick_decision(comps, query=pick_q, llm=get_fast_llm())
+            decision_output = generate_single_pick_decision(comps, query=pick_q, llm=get_direct_fast_llm())
             # Xác định và khóa linh kiện thắng cuộc (recommended_winner) vào memory để lượt sau "build theo con tốt hơn đó" không bị dính con thua cuộc
             try:
                 from src.agents.memory import agent_memory
@@ -2981,8 +2981,8 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
         # cho người dùng phổ thông (thay vì in nguyên chuỗi thông số thô PL2 253W / 24C/32T / UHD 770).
         plain_analysis = ""
         try:
-            from src.agents.definition import get_fast_llm
-            llm = get_fast_llm()
+            from src.agents.nodes.conversational_rag_agent import get_direct_fast_llm
+            llm = get_direct_fast_llm()
             if llm:
                 comp_facts = []
                 for c in comps:

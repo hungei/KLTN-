@@ -110,6 +110,23 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     pending_clar = agent_memory.get_pending_clarification(session_id)
     pending_opts = agent_memory.get_pending_options(session_id)
 
+    # 2b. TIER-0 FAST-PATH (< 1ms, 0 token LLM): Lời chào / cảm ơn / tạm biệt thuần túy khi không chờ làm rõ
+    if not pending_clar and not pending_opts:
+        import re as _re_t0
+        q_norm = _re_t0.sub(r"[^\w\s]", "", raw_query.lower()).strip()
+        pure_greetings = {
+            "hi", "hello", "hey", "alo", "chào", "xin chào", "chào bạn", "chào shop",
+            "chào ad", "chào admin", "chào bot", "chào ai", "hello shop", "hi shop",
+            "cảm ơn", "cảm ơn bạn", "cảm ơn shop", "thank you", "thanks", "tks",
+            "tạm biệt", "bye", "goodbye", "bạn là ai", "bạn làm được gì",
+        }
+        if q_norm in pure_greetings:
+            current_meta = dict(state.get("metadata") or {})
+            current_meta["original_query"] = raw_query
+            current_meta["router_mode"] = "tier0_fast_path"
+            print(f"\n⚡ [TIER-0 FAST-PATH] '{raw_query}' -> [GREETING] (<1ms, 0 token)")
+            return {"intent": "greeting", "user_query": raw_query, "metadata": current_meta}
+
     # 3. TẦNG CHÍNH: Semantic Router v2 (1 lượt LLM Structured JSON duy nhất — đã gộp cả add_to_cart, bỏ gọi LLM phụ dư thừa)
     from src.services.semantic_router import route_and_rewrite_with_llm
 

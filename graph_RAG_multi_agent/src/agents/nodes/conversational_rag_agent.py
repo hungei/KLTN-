@@ -48,6 +48,21 @@ QUY TẮC:
 - Trả về đúng JSON hợp lệ: {"tool_calls": [{"name": "...", "args": {...}}]}"""
 
 
+_GROQ_HTTP_CLIENT: Optional[Any] = None
+
+
+def get_shared_groq_http_client():
+    """Shared Keep-Alive httpx.Client để tái sử dụng kết nối TCP/TLS tới api.groq.com (~tiết kiệm 0.5-1s/lượt)."""
+    global _GROQ_HTTP_CLIENT
+    if _GROQ_HTTP_CLIENT is None:
+        import httpx
+        _GROQ_HTTP_CLIENT = httpx.Client(
+            limits=httpx.Limits(max_keepalive_connections=10, max_connections=20),
+            timeout=httpx.Timeout(12.0, connect=3.0),
+        )
+    return _GROQ_HTTP_CLIENT
+
+
 def _call_groq_fast_text(
     system_prompt: str,
     user_prompt: str,
@@ -56,12 +71,12 @@ def _call_groq_fast_text(
     json_mode: bool = False,
     timeout_seconds: float = 10.0,
 ) -> Optional[str]:
-    """Gọi trực tiếp Groq API bằng httpx (tránh import crewai nặng ~15-20s ở lượt đầu và hỗ trợ reasoning_effort='low')."""
+    """Gọi trực tiếp Groq API bằng Keep-Alive httpx (0ms import crewai, hỗ trợ reasoning_effort='low')."""
     groq_key = os.getenv("GROQ_API_KEY", "").strip()
     if not groq_key:
         return None
-    import httpx
 
+    client = get_shared_groq_http_client()
     fast_model = (os.getenv("GROQ_FAST_MODEL") or "openai/gpt-oss-20b").strip()
     fallback_model = (os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-120b").strip()
     models = [fast_model]
@@ -83,7 +98,7 @@ def _call_groq_fast_text(
                 payload["response_format"] = {"type": "json_object"}
             if "gpt-oss" in model_id:
                 payload["reasoning_effort"] = "low"
-            resp = httpx.post(
+            resp = client.post(
                 "https://api.groq.com/openai/v1/chat/completions",
                 headers={
                     "Authorization": f"Bearer {groq_key}",
@@ -102,6 +117,50 @@ def _call_groq_fast_text(
             print(f"[ConversationalRAG] Groq {model_id} warning: {e}")
             continue
     return None
+
+
+class _DirectFastGroqLLM:
+    """Adapter tương thích `.call(messages)` dùng Keep-Alive httpx trực tiếp — tránh import nặng crewai ở Fast Lane."""
+    def __init__(self, max_tokens: int = 950, temperature: float = 0.45):
+        self.max_tokens = max_tokens
+        self.temperature = temperature
+
+    def call(self, messages: Any, **kwargs) -> str:
+        sys_parts: List[str] = []
+        user_parts: List[str] = []
+        if isinstance(messages, list):
+            for m in messages:
+                role = (m.get("role") or "user").lower()
+                content = str(m.get("content") or "")
+                if role == "system":
+                    sys_parts.append(content)
+                else:
+                    user_parts.append(content)
+        else:
+            user_parts.append(str(messages or ""))
+        res = _call_groq_fast_text(
+            "\n\n".join(sys_parts) or "Bạn là trợ lý AI phần cứng PC của AI Build.",
+            "\n\n".join(user_parts),
+            max_tokens=int(kwargs.get("max_tokens") or self.max_tokens),
+            temperature=float(kwargs.get("temperature") if kwargs.get("temperature") is not None else self.temperature),
+            json_mode=False,
+            timeout_seconds=10.0,
+        )
+        return res or ""
+
+
+_CACHED_DIRECT_FAST_LLM: Optional[Any] = None
+
+
+def get_direct_fast_llm() -> Optional[Any]:
+    """Trả về LLM siêu tốc dùng Keep-Alive httpx cho toàn bộ Fast Lane (không kéo import crewai)."""
+    global _CACHED_DIRECT_FAST_LLM
+    if os.getenv("GROQ_API_KEY", "").strip():
+        if _CACHED_DIRECT_FAST_LLM is None:
+            _CACHED_DIRECT_FAST_LLM = _DirectFastGroqLLM()
+        return _CACHED_DIRECT_FAST_LLM
+    from src.agents.definition import get_fast_llm
+    return get_fast_llm()
 
 
 def _extract_json_object(text: str) -> Optional[Dict[str, Any]]:
