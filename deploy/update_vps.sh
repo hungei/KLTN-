@@ -43,6 +43,25 @@ if [ -f "$APP_DIR/deploy/nginx_kltn.conf" ]; then
   systemctl reload nginx
 fi
 
+# 4b. Dam bao PostgreSQL (15 bang ERD) duoc cai dat va cau hinh POSTGRES_URL cho Store API
+echo "[4b/5] Kiem tra & kich hoat PostgreSQL (techshop)..."
+if ! command -v psql >/dev/null 2>&1; then
+  DEBIAN_FRONTEND=noninteractive apt-get update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql postgresql-contrib
+fi
+systemctl enable --now postgresql || true
+sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname = 'techshop'" | grep -q 1 || \
+  sudo -u postgres psql -c "CREATE ROLE techshop LOGIN PASSWORD 'techshop';"
+sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname = 'techshop'" | grep -q 1 || \
+  sudo -u postgres psql -c "CREATE DATABASE techshop OWNER techshop;"
+sudo -u postgres psql -d techshop -c "GRANT ALL PRIVILEGES ON SCHEMA public TO techshop;" >/dev/null 2>&1 || true
+
+STORE_ENV="$APP_DIR/KLTN_final/server/.env"
+touch "$STORE_ENV"
+if ! grep -q "^POSTGRES_URL=" "$STORE_ENV"; then
+  echo "POSTGRES_URL=postgresql+asyncpg://techshop:techshop@127.0.0.1:5432/techshop" >> "$STORE_ENV"
+fi
+
 # 5. Khoi dong lai PM2 services va kiem tra Health Check
 echo "[5/5] Restart PM2 services (ai-advisor & store-api)..."
 if pm2 describe ai-advisor >/dev/null 2>&1; then
@@ -62,9 +81,10 @@ fi
 pm2 save
 
 echo "Kiem tra Health Check cuc bo..."
-sleep 4
+sleep 5
 curl -fsS http://127.0.0.1:8000/health && echo " -> AI Advisor OK"
 curl -fsS http://127.0.0.1:5000/health || curl -fsS http://127.0.0.1:5000/docs >/dev/null && echo " -> Store API OK"
+sudo -u postgres psql -d techshop -tc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';" 2>/dev/null | xargs -I{} echo " -> PostgreSQL tables active: {}" || true
 
 echo "=========================================================="
 echo "  DONG BO VPS HOAN TAT THANH CONG!"

@@ -47,6 +47,19 @@ else
   systemctl start mongod || true
 fi
 
+# 3b. Cai dat PostgreSQL (15 bang ERD) neu chua co
+if ! command -v psql >/dev/null 2>&1; then
+  echo "[3b/7] Cai dat PostgreSQL..."
+  DEBIAN_FRONTEND=noninteractive apt-get update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql postgresql-contrib
+fi
+systemctl enable --now postgresql || true
+sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname = 'techshop'" | grep -q 1 || \
+  sudo -u postgres psql -c "CREATE ROLE techshop LOGIN PASSWORD 'techshop';"
+sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname = 'techshop'" | grep -q 1 || \
+  sudo -u postgres psql -c "CREATE DATABASE techshop OWNER techshop;"
+sudo -u postgres psql -d techshop -c "GRANT ALL PRIVILEGES ON SCHEMA public TO techshop;" >/dev/null 2>&1 || true
+
 # 4. Cai dat moi truong Python cho Backend Store (5000) & AI Advisor (8000)
 echo "[4/7] Cai dat thu vien Python..."
 cd "$APP_DIR/KLTN_final/server"
