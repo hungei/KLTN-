@@ -544,7 +544,7 @@ def validate_and_repair_build(
                     actual_total = _calc_current_total(repaired_build)
                     break
 
-    downgrade_order = ["Case", "Cooler", "Storage", "RAM", "GPU", "CPU"]
+    downgrade_order = ["Case", "Cooler", "Storage", "Mainboard", "RAM", "GPU", "CPU"]
 
     loop_limit = 30
     while actual_total > budget_vnd and loop_limit > 0:
@@ -628,9 +628,9 @@ def validate_and_repair_build(
 
             # Lấy danh sách linh kiện rẻ hơn cùng loại
             all_cat_items = get_components_by_category(cat, max_price=curr_price - 10_000, sort_by="price_desc", limit=15)
-            # BUG FIX #6: Loại trừ external storage, HDD, SATA III cũ trong downgrade loop và bảo vệ dung lượng NVMe
+            # BUG FIX #6: Loại trừ external storage, HDD, SATA III cũ, SSD mini 2230 (handheld) trong downgrade loop
             if cat == "Storage":
-                nas_dg_kw = ["wd red", "sn700", "ironwolf", "nas", "enterprise", "synology", "exos", "wd purple"]
+                nas_dg_kw = ["wd red", "sn700", "ironwolf", "nas", "enterprise", "synology", "exos", "wd purple", "2230", "lnmplay"]
                 sata_dg_kw = ["sata", "2.5\"", "2.5 inch", "3.5\"", "hdd", "860 evo", "870 evo", "bx500", "a400", "su650"]
                 def _dg_cap(it_obj):
                     c = it_obj.get("capacity_gb")

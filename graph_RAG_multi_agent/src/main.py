@@ -35,6 +35,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.on_event("startup")
+async def _prewarm_neo4j_cache():
+    """Pre-warm Neo4j Aura connection pool & 8-category read cache in background so first user build is fast."""
+    if os.getenv("NEO4J_SKIP_INIT_CONNECT", "").lower() in ("1", "true", "yes"):
+        return
+
+    def _warm():
+        try:
+            from src.database.cypher_queries import get_components_by_category
+            for cat in ("CPU", "GPU", "Mainboard", "RAM", "Storage", "PSU", "Cooler", "Case"):
+                get_components_by_category(cat, max_price=None, sort_by="price_asc", limit=50)
+            print("[Startup] Pre-warmed Neo4j 8-category read cache.")
+        except Exception as exc:
+            print(f"[Startup] Cache pre-warm skipped: {exc}")
+
+    asyncio.create_task(asyncio.to_thread(_warm))
+
 TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), "templates")
 INDEX_HTML_PATH = os.path.join(TEMPLATE_DIR, "index.html")
 OBSERVATORY_HTML_PATH = os.path.join(TEMPLATE_DIR, "observatory.html")

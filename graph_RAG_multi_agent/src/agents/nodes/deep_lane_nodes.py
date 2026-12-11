@@ -1402,7 +1402,7 @@ def _build_archetype_candidate(
     effective_storage_min = 250 if is_budget_low else (max(storage_min, 1000) if (is_design_workload or target_budget >= 22_000_000) else storage_min)
 
     all_storages = get_components_by_category("Storage", max_price=None, sort_by="price_asc", limit=50)
-    nas_keywords = ["wd red", "sn700", "ironwolf", "nas", "enterprise", "synology", "exos", "wd purple"]
+    nas_keywords = ["wd red", "sn700", "ironwolf", "nas", "enterprise", "synology", "exos", "wd purple", "2230", "lnmplay"]
     external_keywords = [
         "usb 3.2", "usb 3.0", "usb 3", "usb type-c", "portable", "my passport",
         "one touch", "expansion", "thunderbolt", "rugged", "xs1000", "t7 shield",
@@ -2093,19 +2093,59 @@ def node_critic_debate(state: PCBuildState) -> Dict[str, Any]:
                 f"Hạ xuống tản khí 4-6 ống đồng (400k-850k) để dồn ngân sách vào CPU/GPU."
             )
 
-        # 2. Chặn SSD SATA III cổ điển khi trong kho có NVMe nhanh & kinh tế hơn
+        # 2. Chặn SSD SATA III cổ điển hoặc SSD mini 2230 đắt đỏ khi trong kho có NVMe 2280 kinh tế hơn
         _storage_name_audit = components.get("Storage") or ""
         _storage_low_audit = _storage_name_audit.lower()
         if (
             _storage_name_audit
             and "Storage" not in _fixed_audit
-            and any(sk in _storage_low_audit for sk in ("sata", "2.5\"", "2.5 inch", "860 evo", "870 evo"))
-            and "nvme" not in _storage_low_audit
-            and "pcie" not in _storage_low_audit
+            and (
+                (
+                    any(sk in _storage_low_audit for sk in ("sata", "2.5\"", "2.5 inch", "860 evo", "870 evo"))
+                    and "nvme" not in _storage_low_audit
+                    and "pcie" not in _storage_low_audit
+                )
+                or "2230" in _storage_low_audit
+            )
         ):
             criticals.append(
-                f"[SATA SSD OVERPRICED] Ổ cứng '{_storage_name_audit}' dùng chuẩn SATA III cũ tốc độ thấp. "
-                f"Chuyển sang SSD M.2 NVMe PCIe để tăng tốc độ đọc/ghi và tối ưu chi phí."
+                f"[SATA SSD OVERPRICED] Ổ cứng '{_storage_name_audit}' không tối ưu cho PC Desktop. "
+                f"Chuyển sang SSD M.2 2280 NVMe PCIe để tối ưu tốc độ và chi phí."
+            )
+
+        # 3. Chặn lỗi VRM Throttling (i7-13700/14700K/i9 ghép Mainboard B760M phổ thông < 4tr)
+        _mb_name_audit = components.get("Mainboard") or ""
+        _mb_low_audit = _mb_name_audit.lower()
+        _mb_price_audit = _get_comp_price(_mb_name_audit) if _mb_name_audit else 0
+        _is_ultra_hot_cpu = any(k in _cpu_low_audit for k in ["13700k", "14700k", "14700", "13900k", "14900k", "13900", "14900"])
+        _is_weak_vrm_mb = (
+            _mb_name_audit
+            and not any(k in _mb_low_audit for k in ["z690", "z790", "z890", "tomahawk", "mortar", "aorus elite", "tuf gaming", "rog strix"])
+            and _mb_price_audit < 4_100_000
+        )
+        if _is_ultra_hot_cpu and _is_weak_vrm_mb and "CPU" not in _fixed_audit and "Mainboard" not in _fixed_audit:
+            criticals.append(
+                f"[VRM THROTTLING] CPU '{cpu_name}' tiêu thụ điện đỉnh rất cao (PL2 >= 219W) không nên ghép với "
+                f"Mainboard tầm trung '{_mb_name_audit}' ({_mb_price_audit:,} VND) dễ gây quá nhiệt VRM."
+            )
+
+        # 4. Chặn lệch pha CPU vs GPU cho Gaming / Đồ họa 3D (CPU ăn > 34% ngân sách và đắt hơn GPU, hoặc GPU < 26% ngân sách ở tầm >= 25M)
+        _is_gpu_priority_wl = any(w in workload_type for w in ["gaming", "content", "creation", "render", "design", "ai_ml"])
+        _cpu_p_audit = _get_comp_price(cpu_name) if cpu_name else 0
+        _gpu_p_audit = _get_comp_price(gpu_name) if gpu_name else 0
+        if (
+            _is_gpu_priority_wl
+            and budget_ceiling >= 25_000_000
+            and cpu_name and gpu_name
+            and "CPU" not in _fixed_audit and "GPU" not in _fixed_audit
+            and (
+                (_cpu_p_audit > budget_ceiling * 0.34 and _cpu_p_audit > _gpu_p_audit)
+                or (_gpu_p_audit < budget_ceiling * 0.26)
+            )
+        ):
+            criticals.append(
+                f"[CPU_GPU_SKEW] Lệch pha ngân sách CPU ({_cpu_p_audit:,} VND) vs GPU ({_gpu_p_audit:,} VND) "
+                f"trong tầm giá {budget_ceiling:,} VND. Cần cân bằng lại CPU tầm trung-khá và dồn ngân sách cho GPU mạnh hơn."
             )
 
         # f) KIỂM TOÁN CÁC TRƯỜNG HỢP CHUYÊN BIỆT (SPECIALIZED WORKLOAD AUDIT):
@@ -2742,6 +2782,67 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                 ]
                 if _nvme_opts:
                     build["Storage"] = _nvme_opts[0]["name"]
+
+            # 4d. Khắc phục lỗi VRM Throttling & Lệch pha CPU vs GPU ([VRM THROTTLING] / [CPU_GPU_SKEW])
+            elif ("[VRM THROTTLING]" in issue or "[CPU_GPU_SKEW]" in issue) and "CPU" not in user_fixed_comps:
+                # 1. Cân bằng lại CPU về phân khúc hợp lý (<= 26% ngân sách, tối đa ~8.5M ở tầm 30-38M) tránh ngốn tiền của GPU và quá tải VRM
+                _target_cpu_cap = min(int(budget_ceiling * 0.26), 8_500_000) if budget_ceiling < 42_000_000 else int(budget_ceiling * 0.30)
+                _bal_cpus = get_cpu_candidates_for_workload(
+                    workload_type,
+                    max_price=_target_cpu_cap,
+                    strategy="balanced",
+                    min_cores=6,
+                    limit=5,
+                )
+                if _bal_cpus:
+                    build["CPU"] = _bal_cpus[0]["name"]
+                    # Đảm bảo Mainboard tương thích với CPU mới và có giá hợp lý (<= 16% ngân sách)
+                    _compat_mbs = get_compatible_mainboards(
+                        build["CPU"],
+                        max_price=min(4_500_000, int(budget_ceiling * 0.16)),
+                        sort_by="value",
+                        limit=5,
+                    )
+                    if _compat_mbs:
+                        build["Mainboard"] = _compat_mbs[0]["name"]
+                        _compat_rs = get_compatible_rams(build["Mainboard"], max_price=None, sort_by="value", limit=8)
+                        if _compat_rs:
+                            _need_32 = wp.get("constraints", {}).get("ram_min_gb", 16) >= 32 or budget_ceiling >= 28_000_000
+                            if _need_32:
+                                _p16 = [r for r in _compat_rs if (r.get("capacity_gb") or 0) == 16]
+                                build["RAM"] = f"2 x {_p16[0]['name']}" if _p16 else (_compat_rs[0]["name"] if is_ram_kit(_compat_rs[0]) else f"2 x {_compat_rs[0]['name']}")
+                            else:
+                                build["RAM"] = _compat_rs[0]["name"] if is_ram_kit(_compat_rs[0]) else f"2 x {_compat_rs[0]['name']}"
+
+                # 2. Nếu CPU mới là non-K 65W thì đảm bảo dùng tản khí hợp lý (<= 890k)
+                _new_cpu_l = (build.get("CPU") or "").lower()
+                if not any(k in _new_cpu_l for k in ("12600k", "13600k", "14600k", "13700k", "14700k", "14900k", "7800x", "7900x", "7950x")):
+                    if _get_comp_price(build.get("Cooler")) > 950_000 and "Cooler" not in user_fixed_comps:
+                        _hc = get_component_by_name("Cooler Master Hyper 620S") or get_component_by_name("ID-Cooling SE-214-XT")
+                        if _hc:
+                            build["Cooler"] = _hc["name"]
+
+                # 3. Dồn toàn bộ ngân sách dư sang nâng cấp GPU mạnh nhất còn hàng trong kho (giữ <= budget_ceiling)
+                if "GPU" not in user_fixed_comps and build.get("GPU"):
+                    _tot_now = _calculate_total_price(build)
+                    _curr_gpu_p = _get_comp_price(build["GPU"])
+                    _max_gpu_p = _curr_gpu_p + max(0, budget_ceiling - _tot_now)
+                    _req_nv_skew = workload_type in ("content_creation", "ai_ml") or any(
+                        k in (state.get("user_query") or "").lower() for k in ["render", "blender", "3d", "ai", "cuda"]
+                    )
+                    _top_gpus = get_gpu_candidates_for_workload(
+                        workload_type,
+                        max_price=_max_gpu_p,
+                        vram_min_gb=wp.get("constraints", {}).get("vram_min_gb", 8),
+                        strategy="performance",
+                        require_nvidia=_req_nv_skew,
+                        limit=5,
+                    )
+                    for _tg in _top_gpus:
+                        _tp = _tg.get("price_vnd") or 0
+                        if _tp > _curr_gpu_p and (_tot_now - _curr_gpu_p + _tp) <= budget_ceiling:
+                            build["GPU"] = _tg["name"]
+                            break
 
             # 5. Khắc phục lỗi vượt trần ngân sách (Hard Ceiling)
             elif "[BUDGET]" in issue:
