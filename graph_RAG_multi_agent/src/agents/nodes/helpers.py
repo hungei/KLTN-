@@ -628,23 +628,40 @@ def validate_and_repair_build(
 
             # Lấy danh sách linh kiện rẻ hơn cùng loại
             all_cat_items = get_components_by_category(cat, max_price=curr_price - 10_000, sort_by="price_desc", limit=15)
-            # BUG FIX #6: Loại trừ external storage trong downgrade loop (is_external=True) và bảo vệ dung lượng
+            # BUG FIX #6: Loại trừ external storage, HDD, SATA III cũ trong downgrade loop và bảo vệ dung lượng NVMe
             if cat == "Storage":
                 nas_dg_kw = ["wd red", "sn700", "ironwolf", "nas", "enterprise", "synology", "exos", "wd purple"]
+                sata_dg_kw = ["sata", "2.5\"", "2.5 inch", "3.5\"", "hdd", "860 evo", "870 evo", "bx500", "a400", "su650"]
+                def _dg_cap(it_obj):
+                    c = it_obj.get("capacity_gb")
+                    if c and int(c) > 0:
+                        return int(c)
+                    nl = (it_obj.get("name") or "").lower()
+                    mt = re.search(r"(\d+)\s*tb\b", nl)
+                    if mt:
+                        return int(mt.group(1)) * 1000
+                    mg = re.search(r"(\d+)\s*g(?:b)?\b", nl)
+                    return int(mg.group(1)) if mg else 0
+
                 all_cat_items = [
                     it for it in all_cat_items
                     if it.get("is_external") is not True
                     and not any(nk in (it.get("name") or "").lower() for nk in nas_dg_kw)
+                    and "hdd" not in (it.get("name") or "").lower()
                 ]
                 if budget_vnd >= 22_000_000:
-                    all_cat_items = [it for it in all_cat_items if (it.get("capacity_gb") or 0) >= 1000]
+                    all_cat_items = [it for it in all_cat_items if _dg_cap(it) >= 1000]
                 elif budget_vnd >= 12_000_000:
-                    all_cat_items = [it for it in all_cat_items if (it.get("capacity_gb") or 0) >= 500]
-                # Luôn ưu tiên SSD NVMe M.2, loại trừ SSD SATA 2.5" cũ nếu có phương án NVMe
+                    all_cat_items = [it for it in all_cat_items if _dg_cap(it) >= 500]
+                # Luôn ưu tiên SSD NVMe PCIe thực thụ, loại trừ SSD SATA 2.5" / HDD
                 nvme_dg = [
                     it for it in all_cat_items
-                    if any(k in (it.get("name") or "").lower() for k in ["nvme", "m.2", "m2", "pcie", "sn350", "sn5000", "nv3", "wave", "p300", "p320", "p400", "exceria"])
-                    or "nvme" in (it.get("interface") or "").lower()
+                    if (
+                        any(k in (it.get("name") or "").lower() for k in ["nvme", "pcie", "gen3", "gen4", "sn350", "sn5000", "nv3", "wave", "p300", "p320", "p400", "exceria", "nm800"])
+                        or "nvme" in (it.get("interface") or "").lower()
+                        or ("m.2" in (it.get("name") or "").lower() and not any(sk in (it.get("name") or "").lower() for sk in sata_dg_kw))
+                    )
+                    and not (any(sk in (it.get("name") or "").lower() for sk in sata_dg_kw) and "nvme" not in (it.get("name") or "").lower())
                 ]
                 if nvme_dg:
                     all_cat_items = nvme_dg
@@ -917,26 +934,38 @@ def validate_and_repair_build(
                 actual_total = sum(get_component_price(repaired_build.get(c), category=c) for c in ["CPU", "Mainboard", "RAM", "GPU", "Storage", "PSU", "Case", "Cooler"])
                 remaining_budget = budget_vnd - actual_total
 
-        # 4d. Nâng cấp SSD (từ dung lượng thấp lên 1TB NVMe)
+        # 4d. Nâng cấp SSD (từ dung lượng thấp lên 1TB NVMe thực thụ — tuyệt đối không chọn HDD/SATA III)
         curr_ssd = repaired_build.get("Storage", "")
         curr_ssd_p = get_component_price(curr_ssd, category="Storage")
         ssd_comp = get_component_by_name(curr_ssd, category="Storage")
-        s_cap = (ssd_comp.get("capacity_gb") or 500) if ssd_comp else 500
+        def _up_ssd_cap(s_obj, fallback_name=""):
+            c = s_obj.get("capacity_gb") if s_obj else None
+            if c and int(c) > 0:
+                return int(c)
+            nl = ((s_obj.get("name") if s_obj else "") or fallback_name).lower()
+            mt = re.search(r"(\d+)\s*tb\b", nl)
+            if mt:
+                return int(mt.group(1)) * 1000
+            mg = re.search(r"(\d+)\s*g(?:b)?\b", nl)
+            return int(mg.group(1)) if mg else 500
+        s_cap = _up_ssd_cap(ssd_comp, curr_ssd)
         if s_cap < 1000 and remaining_budget >= 400_000:
-            # BUG FIX #5: Nới trần giá SSD upgrade — không hard-code 1.85M mà theo remaining_budget thực tế
-            # Samsung 990 EVO Plus 1TB = 2.59M, WD Black SN770 1TB = 2.69M — đều bị cắt bởi 1.85M cũ
-            nas_kw_upgrade = ["nas", "sn700", "ironwolf", "enterprise", "portable", "passport"]
+            nas_kw_upgrade = ["nas", "sn700", "ironwolf", "enterprise", "portable", "passport", "usb", "hdd", "sata", "2.5\"", "3.5\"", "860 evo", "870 evo"]
             max_ssd_upgrade_price = min(
                 curr_ssd_p + remaining_budget,
-                max(3_500_000, curr_ssd_p + 1_200_000)  # Tối đa 3.5M hoặc +1.2M so với hiện tại
+                max(3_500_000, curr_ssd_p + 1_200_000)
             )
             ssds_1tb = [
-                s for s in get_components_by_category("Storage", max_price=max_ssd_upgrade_price, sort_by="price_asc", limit=15)
-                if (s.get("capacity_gb") or 0) >= 1000
+                s for s in get_components_by_category("Storage", max_price=max_ssd_upgrade_price, sort_by="price_asc", limit=25)
+                if _up_ssd_cap(s) >= 1000
                 and (s.get("price_vnd") or 0) > curr_ssd_p
                 and ((s.get("price_vnd") or 0) - curr_ssd_p) <= remaining_budget
-                and s.get("is_external") is not True  # Dùng field is_external từ DB
+                and s.get("is_external") is not True
                 and not any(nk in (s.get("name") or "").lower() for nk in nas_kw_upgrade)
+                and (
+                    any(k in (s.get("name") or "").lower() for k in ["nvme", "pcie", "gen3", "gen4", "sn350", "nm800", "m.2"])
+                    or "nvme" in (s.get("interface") or "").lower()
+                )
             ]
             if ssds_1tb:
                 repaired_build["Storage"] = ssds_1tb[0].get("ten_san_pham") or ssds_1tb[0].get("name")
