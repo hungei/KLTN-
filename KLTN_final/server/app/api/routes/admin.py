@@ -157,7 +157,12 @@ async def list_orders(_admin=Depends(require_admin)):
 
 
 @router.put("/orders/{order_id}/status")
-async def update_order_status(order_id: int, payload: UpdateOrderStatusRequest, _admin=Depends(require_admin)):
+async def update_order_status(
+    order_id: int,
+    payload: UpdateOrderStatusRequest,
+    background_tasks: BackgroundTasks,
+    _admin=Depends(require_admin),
+):
     if payload.status not in VALID_ORDER_STATUSES:
         raise HTTPException(
             status_code=400,
@@ -168,9 +173,27 @@ async def update_order_status(order_id: int, payload: UpdateOrderStatusRequest, 
         raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng")
     if existing.status == "cancelled" and payload.status != "cancelled":
         raise HTTPException(status_code=400, detail="Đơn đã hủy không thể mở lại. Vui lòng tạo đơn mới.")
+    was_cancelled = existing.status == "cancelled"
     order = store.update_order_status(order_id, payload.status)
     if not order:
         raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng")
+    if payload.status == "cancelled" and not was_cancelled:
+        for item in (getattr(order, "items", None) or []):
+            prod = store.get_product(item.product_id)
+            if prod and getattr(prod, "sku", None):
+                background_tasks.add_task(_notify_ai_advisor_product_sync, {
+                    "id": prod.id,
+                    "name": prod.name,
+                    "sku": prod.sku,
+                    "price": prod.price,
+                    "category": prod.category,
+                    "stock": int(prod.stock),
+                    "description": prod.description,
+                    "productType": prod.product_type,
+                    "component_type": getattr(prod, "component_type", None),
+                    "technical_attributes": getattr(prod, "technical_attributes", {}),
+                    "stock_only": True,
+                })
     return {
         "id": order.id,
         "status": order.status,

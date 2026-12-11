@@ -15,6 +15,7 @@ vào 1 luồng Tool-Use thống nhất, tự nhiên và chống ảo giác 100%.
 from __future__ import annotations
 
 import json
+import os
 import re
 from typing import Any, Dict, List, Optional
 
@@ -47,6 +48,62 @@ QUY TẮC:
 - Trả về đúng JSON hợp lệ: {"tool_calls": [{"name": "...", "args": {...}}]}"""
 
 
+def _call_groq_fast_text(
+    system_prompt: str,
+    user_prompt: str,
+    max_tokens: int = 900,
+    temperature: float = 0.45,
+    json_mode: bool = False,
+    timeout_seconds: float = 10.0,
+) -> Optional[str]:
+    """Gọi trực tiếp Groq API bằng httpx (tránh import crewai nặng ~15-20s ở lượt đầu và hỗ trợ reasoning_effort='low')."""
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not groq_key:
+        return None
+    import httpx
+
+    fast_model = (os.getenv("GROQ_FAST_MODEL") or "openai/gpt-oss-20b").strip()
+    fallback_model = (os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-120b").strip()
+    models = [fast_model]
+    if fallback_model not in models:
+        models.append(fallback_model)
+
+    for model_id in models:
+        try:
+            payload: Dict[str, Any] = {
+                "model": model_id,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+            }
+            if json_mode:
+                payload["response_format"] = {"type": "json_object"}
+            if "gpt-oss" in model_id:
+                payload["reasoning_effort"] = "low"
+            resp = httpx.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {groq_key}",
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+                timeout=timeout_seconds,
+            )
+            if resp.status_code == 200:
+                choices = resp.json().get("choices") or []
+                if choices:
+                    content = (choices[0].get("message") or {}).get("content", "")
+                    if content:
+                        return content
+        except Exception as e:
+            print(f"[ConversationalRAG] Groq {model_id} warning: {e}")
+            continue
+    return None
+
+
 def _extract_json_object(text: str) -> Optional[Dict[str, Any]]:
     if not text:
         return None
@@ -60,11 +117,15 @@ def _extract_json_object(text: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-def _heuristic_tool_plan(query: str) -> List[Dict[str, Any]]:
-    """Kế hoạch gọi tool dự phòng/bổ trợ chắc chắn (deterministic) cho các mẫu câu quan trọng."""
+def _heuristic_tool_plan(
+    query: str,
+    extracted_entities: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, Any]]:
+    """Kế hoạch gọi tool dự phòng/bổ trợ chắc chắn (deterministic), tận dụng luôn entities từ SemanticRouter để bỏ qua LLM Tool Planner."""
     q = (query or "").strip()
     q_low = q.lower()
     calls: List[Dict[str, Any]] = []
+    ent = extracted_entities if isinstance(extracted_entities, dict) else {}
 
     # 1. Tìm theo mã SKU (hỗ trợ cả dạng có tiền tố 'mã'/'sku' và mã có >= 2 dấu gạch nối như '3D-HDD-WD-GREEN-1TB')
     m_sku = re.search(
@@ -78,45 +139,65 @@ def _heuristic_tool_plan(query: str) -> List[Dict[str, Any]]:
             calls.append({"name": "lookup_sku", "args": {"sku": sku_tok}})
             has_direct_sku = True
 
-    # Suy luận category & keyword ngắn
-    cat = None
-    if any(k in q_low for k in ["cpu", "vi xử lý", "i3", "i5", "i7", "i9", "ryzen"]):
-        cat = "CPU"
-    elif any(k in q_low for k in ["gpu", "vga", "card", "rtx", "gtx", "radeon", "nvidia"]):
-        cat = "GPU"
-    elif any(k in q_low for k in ["mainboard", "bo mạch"]):
-        cat = "Mainboard"
-    elif "ram" in q_low:
-        cat = "RAM"
-    elif any(k in q_low for k in ["ssd", "ổ cứng", "nvme", "hdd"]):
-        cat = "Storage"
-    elif any(k in q_low for k in ["psu", "nguồn"]):
-        cat = "PSU"
-    elif any(k in q_low for k in ["cooler", "tản nhiệt", "aio"]):
-        cat = "Cooler"
-    elif any(k in q_low for k in ["case", "vỏ máy", "thùng máy"]):
-        cat = "Case"
-    elif "laptop" in q_low:
-        cat = "Laptop"
+    # Suy luận category & keyword ngắn (ưu tiên kết quả SemanticRouter đã trích xuất sẵn)
+    cat = ent.get("category") or None
+    if not cat:
+        if any(k in q_low for k in ["cpu", "vi xử lý", "i3", "i5", "i7", "i9", "ryzen"]):
+            cat = "CPU"
+        elif any(k in q_low for k in ["gpu", "vga", "card", "rtx", "gtx", "radeon", "nvidia"]):
+            cat = "GPU"
+        elif any(k in q_low for k in ["mainboard", "bo mạch"]):
+            cat = "Mainboard"
+        elif "ram" in q_low:
+            cat = "RAM"
+        elif any(k in q_low for k in ["ssd", "ổ cứng", "nvme", "hdd"]):
+            cat = "Storage"
+        elif any(k in q_low for k in ["psu", "nguồn"]):
+            cat = "PSU"
+        elif any(k in q_low for k in ["cooler", "tản nhiệt", "aio"]):
+            cat = "Cooler"
+        elif any(k in q_low for k in ["case", "vỏ máy", "thùng máy"]):
+            cat = "Case"
+        elif any(k in q_low for k in ["màn hình", "monitor"]):
+            cat = "Monitor"
+        elif any(k in q_low for k in ["chuột", "mouse"]):
+            cat = "Mouse"
+        elif any(k in q_low for k in ["bàn phím", "keyboard", "phím cơ"]):
+            cat = "Keyboard"
+        elif any(k in q_low for k in ["tai nghe", "loa", "headphone", "audio"]):
+            cat = "Audio"
+        elif "laptop" in q_low:
+            cat = "Laptop"
+        elif any(k in q_low for k in ["pc lắp sẵn", "pc đồng bộ", "máy tính để bàn"]):
+            cat = "Desktop"
 
-    m_kw = re.search(
-        r"\b(i[3579](?:[\-\s]\d{4,5}[a-z]*)?|ryzen\s*[3579](?:\s*\d{4}[a-z0-9]*)?|rtx(?:\s*\d{4}(?:\s*(?:ti|super))?)?|gtx(?:\s*\d{3,4})?|rx\s*\d{3,4}(?:\s*xt[x]?)?|ddr[45]|nvme|nvidia|amd|intel|asus|msi|gigabyte|asrock|corsair|kingston|samsung|deepcool|nzxt)\b",
-        q_low,
-    )
-    kw = m_kw.group(1).strip() if m_kw else None
+    ent_comps = [str(c).strip() for c in (ent.get("components") or []) if str(c).strip()]
+    kw = (ent_comps[0] if ent_comps else None) or ent.get("keyword") or None
+    if not kw:
+        m_kw = re.search(
+            r"\b(i[3579](?:[\-\s]\d{4,5}[a-z]*)?|ryzen\s*[3579](?:\s*\d{4}[a-z0-9]*)?|rtx(?:\s*\d{4}(?:\s*(?:ti|super))?)?|gtx(?:\s*\d{3,4})?|rx\s*\d{3,4}(?:\s*xt[x]?)?|ddr[45]|nvme|nvidia|amd|intel|asus|msi|gigabyte|asrock|corsair|kingston|samsung|deepcool|nzxt|logitech|razer|dell|lg|acer|lenovo|hp|wd)\b",
+            q_low,
+        )
+        kw = m_kw.group(1).strip() if m_kw else None
 
     # 2. Hỏi đếm số lượng (chỉ chạy khi KHÔNG phải hỏi tồn kho của 1 mã SKU cụ thể)
     if not has_direct_sku and any(p in q_low for p in ["mấy mặt hàng", "bao nhiêu mặt hàng", "có mấy sản phẩm", "có bao nhiêu sản phẩm", "có mấy mã", "có bao nhiêu mã", "có bao nhiêu card", "có bao nhiêu gpu", "có bao nhiêu cpu", "có mấy con", "có bao nhiêu con", "số lượng"]):
         calls.append({"name": "count_catalog", "args": {"category": cat, "keyword": kw}})
 
-    # 3. Hỏi sản phẩm mới nhất / đắt nhất / rẻ nhất / liệt kê
+    # 3. Hỏi sản phẩm mới nhất / đắt nhất / rẻ nhất / liệt kê / kiểm tra tồn kho
     elif not has_direct_sku and any(p in q_low for p in ["mới nhất", "đời mới nhất", "thế hệ mới nhất", "ra mắt mới nhất"]):
         calls.append({"name": "search_catalog", "args": {"category": cat, "keyword": kw, "sort_by": "latest", "limit": 5}})
     elif not has_direct_sku and any(p in q_low for p in ["đắt nhất", "mắc nhất", "cao cấp nhất", "xịn nhất"]):
         calls.append({"name": "search_catalog", "args": {"category": cat, "keyword": kw, "sort_by": "price_desc", "limit": 5}})
     elif not has_direct_sku and any(p in q_low for p in ["rẻ nhất", "giá rẻ nhất", "thấp nhất"]):
         calls.append({"name": "search_catalog", "args": {"category": cat, "keyword": kw, "sort_by": "price_asc", "limit": 5}})
-    elif not calls and (cat or kw) and any(p in q_low for p in ["có bán", "có những", "danh sách", "giá bao nhiêu", "giá ", "thông số", "tìm ", "xem ", "mẫu nào"]):
+    elif not calls and (cat or kw) and (
+        bool(ent_comps)
+        or any(p in q_low for p in [
+            "có bán", "có những", "danh sách", "giá bao nhiêu", "giá ", "thông số",
+            "tìm ", "xem ", "mẫu nào", "còn hàng", "còn bao nhiêu", "còn mấy", "tồn kho", "sản phẩm"
+        ])
+    ):
         calls.append({"name": "search_catalog", "args": {"category": cat, "keyword": kw, "sort_by": "score", "limit": 5}})
 
     # 4. Hỏi chính sách cửa hàng (có thể chạy SONG SONG cùng tool kho hàng nếu câu hỏi gộp 2 ý!)
@@ -222,20 +303,32 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
             "execution_route": "conversational_rag_free_guard",
         }
 
-    from src.agents.definition import get_default_llm
     from src.agents.memory import agent_memory
 
-    llm = get_default_llm()
     conv_context = agent_memory.get_conversation_context_str(session_id=session_id, limit=4)
+    extracted_entities = (state.get("metadata") or {}).get("extracted_entities") or {}
 
-    # 1. Xác định danh sách công cụ cần gọi (kết hợp Heuristic chắc chắn + LLM Tool Planner cho câu phức tạp)
-    planned_calls = _heuristic_tool_plan(query)
-    if not planned_calls and llm:
+    # 1. Xác định danh sách công cụ cần gọi (kết hợp Heuristic + entities từ SemanticRouter; chỉ gọi LLM Planner khi thật sự cần)
+    planned_calls = _heuristic_tool_plan(query, extracted_entities=extracted_entities)
+    if not planned_calls:
         try:
-            plan_resp = llm.call([
-                {"role": "system", "content": _TOOL_PLANNER_PROMPT},
-                {"role": "user", "content": f"Ngữ cảnh gần đây:\n{conv_context or '(Không có)'}\n\nCâu hỏi của khách: {query}"},
-            ])
+            plan_user_prompt = f"Ngữ cảnh gần đây:\n{conv_context or '(Không có)'}\n\nCâu hỏi của khách: {query}"
+            plan_resp = _call_groq_fast_text(
+                _TOOL_PLANNER_PROMPT,
+                plan_user_prompt,
+                max_tokens=300,
+                temperature=0.0,
+                json_mode=True,
+                timeout_seconds=6.0,
+            )
+            if not plan_resp:
+                from src.agents.definition import get_fast_llm
+                llm = get_fast_llm()
+                if llm:
+                    plan_resp = llm.call([
+                        {"role": "system", "content": _TOOL_PLANNER_PROMPT},
+                        {"role": "user", "content": plan_user_prompt},
+                    ])
             parsed = _extract_json_object(plan_resp or "")
             if parsed and isinstance(parsed.get("tool_calls"), list):
                 planned_calls = [
@@ -271,35 +364,47 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
 
     # 3. Sinh câu trả lời CSKH tự nhiên 3 nhịp, khóa cứng dữ liệu thật từ tool
     answer = None
-    if llm:
-        try:
-            sys_prompt = (
-                "Bạn là Chuyên viên Tư vấn CSKH & Phần cứng của cửa hàng công nghệ **AI Build** (`https://aibuild.ap.vn`, Hotline `1900 1234`, Email `support@aibuild.ap.vn`).\n"
-                "Hãy trả lời khách hàng theo **NHỊP GIAO TIẾP TỰ NHIÊN 3 PHẦN**:\n"
-                "1. **Câu mở trực diện:** Trả lời thẳng vào đúng điều khách vừa hỏi với giọng thân thiện, tự nhiên như người thật (kể cả khi khách dùng tiếng lóng như '10 củ' = 10.000.000 VNĐ, 'đội xanh' = NVIDIA, 'đội đỏ' = AMD hay hỏi đùa). Không dùng tiêu đề thô cứng kiểu '### 🏆 THÔNG TIN...'.\n"
-                "2. **Phần dữ liệu chuẩn xác:** Trình bày rõ ràng số lượng, danh sách sản phẩm, giá niêm yết VND, mã SKU hoặc chính sách dựa **100% VÀO DỮ LIỆU CÔNG CỤ BÊN DƯỚI**. Khi hỏi sản phẩm mới nhất của hãng, nêu rõ 'Trong danh mục hiện có của cửa hàng AI Build...'.\n"
-                "3. **Câu chốt gợi mở (1 câu):** Đặt 1 câu hỏi gợi mở tự nhiên gắn trực tiếp với ngữ cảnh vừa trả lời (VD: hỏi tầm giá/nhu cầu để lọc tiếp, hoặc hỏi khách có muốn thêm sản phẩm vào giỏ hàng không).\n\n"
-                "QUY TẮC KHÓA CỨNG CHỐNG ẢO GIÁC (BẮT BUỘC):\n"
-                "- TUYỆT ĐỐI KHÔNG tự bịa số lượng, giá bán, mã SKU, hoặc sản phẩm không có trong DỮ LIỆU CÔNG CỤ (ví dụ không bịa RTX 5090 nếu kho không có).\n"
-                "- TUYỆT ĐỐI KHÔNG tự bịa mã giảm giá, tên voucher hay chương trình khuyến mãi không có trong tài liệu; nếu khách hỏi voucher mà tài liệu không có mã cụ thể, trả lời trung thực hiện chưa có mã áp dụng sẵn và hướng dẫn xem Vòng quay Voucher trên `https://aibuild.ap.vn` hoặc liên hệ Hotline `1900 1234`.\n"
-                "- KHÔNG tự ý xuất bảng cấu hình trọn bộ 8 linh kiện khi khách chưa yêu cầu build PC.\n"
-                "- Luôn dùng tên thương hiệu **AI Build** (không nhắc TechShop hay LaptopAI)."
-            )
-            user_blocks = []
-            if conv_context:
-                user_blocks.append(f"[NGỮ CẢNH HỘI THOẠI GẦN ĐÂY]:\n{conv_context}")
-            if tool_context:
-                user_blocks.append(f"[DỮ LIỆU CÔNG CỤ THỰC TẾ TỪ HỆ THỐNG AI BUILD]:\n{tool_context}")
-            user_blocks.append(f"[CÂU HỎI CỦA KHÁCH HÀNG]:\n{query}")
+    try:
+        sys_prompt = (
+            "Bạn là Chuyên viên Tư vấn CSKH & Phần cứng của cửa hàng công nghệ **AI Build** (`https://aibuild.ap.vn`, Hotline `1900 1234`, Email `support@aibuild.ap.vn`).\n"
+            "Hãy trả lời khách hàng theo **NHỊP GIAO TIẾP TỰ NHIÊN 3 PHẦN**:\n"
+            "1. **Câu mở trực diện:** Trả lời thẳng vào đúng điều khách vừa hỏi với giọng thân thiện, tự nhiên như người thật (kể cả khi khách dùng tiếng lóng như '10 củ' = 10.000.000 VNĐ, 'đội xanh' = NVIDIA, 'đội đỏ' = AMD hay hỏi đùa). Không dùng tiêu đề thô cứng kiểu '### 🏆 THÔNG TIN...'.\n"
+            "2. **Phần dữ liệu chuẩn xác:** Trình bày rõ ràng số lượng, danh sách sản phẩm, giá niêm yết VND, mã SKU hoặc chính sách dựa **100% VÀO DỮ LIỆU CÔNG CỤ BÊN DƯỚI**. Khi hỏi sản phẩm mới nhất của hãng, nêu rõ 'Trong danh mục hiện có của cửa hàng AI Build...'.\n"
+            "3. **Câu chốt gợi mở (1 câu):** Đặt 1 câu hỏi gợi mở tự nhiên gắn trực tiếp với ngữ cảnh vừa trả lời (VD: hỏi tầm giá/nhu cầu để lọc tiếp, hoặc hỏi khách có muốn thêm sản phẩm vào giỏ hàng không).\n\n"
+            "QUY TẮC KHÓA CỨNG CHỐNG ẢO GIÁC (BẮT BUỘC):\n"
+            "- TUYỆT ĐỐI KHÔNG tự bịa số lượng, giá bán, mã SKU, hoặc sản phẩm không có trong DỮ LIỆU CÔNG CỤ (ví dụ không bịa RTX 5090 nếu kho không có).\n"
+            "- TUYỆT ĐỐI KHÔNG tự bịa mã giảm giá, tên voucher hay chương trình khuyến mãi không có trong tài liệu; nếu khách hỏi voucher mà tài liệu không có mã cụ thể, trả lời trung thực hiện chưa có mã áp dụng sẵn và hướng dẫn xem Vòng quay Voucher trên `https://aibuild.ap.vn` hoặc liên hệ Hotline `1900 1234`.\n"
+            "- KHÔNG tự ý xuất bảng cấu hình trọn bộ 8 linh kiện khi khách chưa yêu cầu build PC.\n"
+            "- Luôn dùng tên thương hiệu **AI Build** (không nhắc TechShop hay LaptopAI)."
+        )
+        user_blocks = []
+        if conv_context:
+            user_blocks.append(f"[NGỮ CẢNH HỘI THOẠI GẦN ĐÂY]:\n{conv_context}")
+        if tool_context:
+            user_blocks.append(f"[DỮ LIỆU CÔNG CỤ THỰC TẾ TỪ HỆ THỐNG AI BUILD]:\n{tool_context}")
+        user_blocks.append(f"[CÂU HỎI CỦA KHÁCH HÀNG]:\n{query}")
+        user_content = "\n\n".join(user_blocks)
 
-            resp = llm.call([
-                {"role": "system", "content": sys_prompt},
-                {"role": "user", "content": "\n\n".join(user_blocks)},
-            ])
-            if resp and len(resp.strip()) > 10:
-                answer = resp.strip()
-        except Exception as e:
-            print(f"[ConversationalRAG] Synthesize fallback: {e}")
+        resp = _call_groq_fast_text(
+            sys_prompt,
+            user_content,
+            max_tokens=950,
+            temperature=0.45,
+            json_mode=False,
+            timeout_seconds=10.0,
+        )
+        if not resp:
+            from src.agents.definition import get_fast_llm
+            llm = get_fast_llm()
+            if llm:
+                resp = llm.call([
+                    {"role": "system", "content": sys_prompt},
+                    {"role": "user", "content": user_content},
+                ])
+        if resp and len(resp.strip()) > 10:
+            answer = resp.strip()
+    except Exception as e:
+        print(f"[ConversationalRAG] Synthesize fallback: {e}")
 
     # Fail-safe nếu LLM lỗi/timeout: trả thẳng dữ liệu thật sạch sẽ từ tool
     if not answer:

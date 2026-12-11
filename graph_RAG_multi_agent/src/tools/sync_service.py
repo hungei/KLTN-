@@ -228,6 +228,30 @@ def sync_single_product_to_neo4j(prod_data: Dict[str, Any]) -> Dict[str, Any]:
     price_vnd = int(prod_data.get("price") or prod_data.get("price_vnd") or 0)
     stock = int(prod_data.get("stock") or 0)
     stock_status = "Còn hàng" if stock > 0 else "Hết hàng"
+
+    # Fast-path: khi chỉ cập nhật tồn kho (thêm/xóa giỏ hàng, hủy đơn) -> 1 câu Cypher duy nhất cho mọi nhãn
+    if prod_data.get("stock_only"):
+        fast_res = neo4j_db.execute_query(
+            """
+            MATCH (n {sku: $sku})
+            SET n.stock = $stock,
+                n.stock_status = $stock_status,
+                n.updated_at = timestamp()
+            RETURN count(n) AS updated, head(collect(n.name)) AS name
+            """,
+            {"sku": sku, "stock": stock, "stock_status": stock_status},
+        )
+        updated_cnt = int(fast_res[0].get("updated", 0)) if fast_res else 0
+        if updated_cnt > 0:
+            return {
+                "status": "success",
+                "action": "stock_synced",
+                "sku": sku,
+                "name": fast_res[0].get("name") or name,
+                "stock": stock,
+                "stock_status": stock_status,
+            }
+
     description = prod_data.get("description", "")
     raw_tech = prod_data.get("technical_attributes") or prod_data.get("technicalAttributes") or {}
     

@@ -76,10 +76,10 @@ def get_default_llm() -> Optional[Any]:
 
     if groq_api_key:
         groq_model = (os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-120b").strip()
-        # Fallback chuẩn trên Groq (Llama 3.3 70B viết tiếng Việt tự nhiên, mạch lạc, ổn định khi model chính bị 429)
-        fallback_model = (os.getenv("GROQ_FALLBACK_MODEL") or "llama-3.3-70b-versatile").strip()
+        # Fallback chuẩn trên Groq (openai/gpt-oss-20b khả dụng trên tài khoản, tốc độ rất nhanh)
+        fallback_model = (os.getenv("GROQ_FALLBACK_MODEL") or "openai/gpt-oss-20b").strip()
         if fallback_model.startswith("openai/qwen"):
-            fallback_model = "llama-3.3-70b-versatile"
+            fallback_model = "openai/gpt-oss-20b"
         try:
             primary_llm = LLM(
                 model=groq_model,
@@ -131,9 +131,8 @@ def get_fast_llm() -> Optional[Any]:
 
     groq_api_key = os.getenv("GROQ_API_KEY")
     if groq_api_key:
-        # Dùng đúng model hợp lệ của tài khoản (GROQ_FAST_MODEL nếu có, mặc định GROQ_MODEL_NAME với max_tokens=950
-        # đủ khoảng trống cho reasoning tokens của model 120B + 3 ý nhận xét kỹ thuật rõ ràng, không bị rơi về fallback 1 dòng)
-        fast_model = (os.getenv("GROQ_FAST_MODEL") or os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-120b").strip()
+        # Ưu tiên model nhẹ, tốc độ cao (openai/gpt-oss-20b) để giảm mạnh độ trễ cho các tác vụ phản hồi nhanh
+        fast_model = (os.getenv("GROQ_FAST_MODEL") or "openai/gpt-oss-20b").strip()
         try:
             fast_primary = LLM(
                 model=fast_model,
@@ -141,7 +140,7 @@ def get_fast_llm() -> Optional[Any]:
                 base_url="https://api.groq.com/openai/v1",
                 api_key=groq_api_key,
                 max_tokens=950,
-                temperature=0.55,
+                temperature=0.45,
             )
             _CACHED_FAST_LLM = ResilientLLM(fast_primary, get_default_llm())
             return _CACHED_FAST_LLM

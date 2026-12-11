@@ -485,6 +485,7 @@ async def sync_single_product_endpoint(
     _verify_internal_sync_token(x_internal_sync_token)
     from src.tools.sync_service import sync_single_product_to_neo4j
     result = sync_single_product_to_neo4j(payload)
+    agent_memory.invalidate_catalog_insights()
     return result
 
 
@@ -499,6 +500,7 @@ async def delete_single_product_endpoint(
     _verify_internal_sync_token(x_internal_sync_token)
     from src.tools.sync_service import delete_single_product_from_neo4j
     result = delete_single_product_from_neo4j(sku)
+    agent_memory.invalidate_catalog_insights()
     return result
 
 
@@ -529,6 +531,7 @@ async def sync_full_catalog_endpoint(
             raise HTTPException(status_code=500, detail=f"Không thể kết nối TechShop Web API ({store_api_url}): {e}")
 
     result = sync_all_products_from_web_store(products_list)
+    agent_memory.invalidate_catalog_insights()
     return result
 
 @app.get("/api/v1/sync/stats")

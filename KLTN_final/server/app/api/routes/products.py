@@ -2,9 +2,10 @@ import math
 import re
 from collections import defaultdict
 from typing import Any
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from app.api.routes.admin import _notify_ai_advisor_product_sync
 from app.services.hardware import build_compatibility_report, list_categories, list_technical_attributes, serialize_product
 from app.services.data_store import store
 
@@ -30,7 +31,11 @@ _CART_RESERVE_HITS: dict[str, list[float]] = {}
 
 
 @router.post("/cart-reserve")
-async def reserve_or_release_cart_stock(payload: CartReserveRequest, request: Request):
+async def reserve_or_release_cart_stock(
+    payload: CartReserveRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+):
     """
     Đồng bộ trừ/hoàn số lượng tồn kho sản phẩm theo thời gian thực ngay khi khách bỏ vào giỏ hàng hoặc chỉnh sửa giỏ hàng:
     - Giới hạn tốc độ theo IP (tối đa 30 yêu cầu/phút) và biên độ |delta| <= 10 để chống tấn công cạn kho (Inventory DoS).
@@ -67,6 +72,23 @@ async def reserve_or_release_cart_stock(payload: CartReserveRequest, request: Re
         product.stock = max(0, int(product.stock or 0)) + delta
 
     store.persist()
+
+    # Đồng bộ tức thì tồn kho mới sang AI Advisor (Neo4j) và xóa cache tồn kho cũ
+    prod_dict = {
+        "id": product.id,
+        "name": product.name,
+        "sku": product.sku,
+        "price": product.price,
+        "category": product.category,
+        "stock": int(product.stock),
+        "description": product.description,
+        "productType": product.product_type,
+        "component_type": getattr(product, "component_type", None),
+        "technical_attributes": getattr(product, "technical_attributes", {}),
+        "stock_only": True,
+    }
+    background_tasks.add_task(_notify_ai_advisor_product_sync, prod_dict)
+
     return {
         "productId": product.id,
         "stock": int(product.stock),

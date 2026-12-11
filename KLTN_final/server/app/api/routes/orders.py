@@ -199,7 +199,11 @@ async def create_order(
 
 
 @router.put("/{order_id}/cancel")
-async def cancel_order(order_id: int, current_user=Depends(get_current_user)):
+async def cancel_order(
+    order_id: int,
+    background_tasks: BackgroundTasks,
+    current_user=Depends(get_current_user),
+):
     order = store.get_order(order_id)
     if not order:
         raise HTTPException(status_code=404, detail='Không tìm thấy đơn hàng')
@@ -213,6 +217,23 @@ async def cancel_order(order_id: int, current_user=Depends(get_current_user)):
     if order.status not in ('pending', 'processing'):
         raise HTTPException(status_code=400, detail='Chỉ có thể hủy đơn đang chờ xử lý hoặc đang xử lý')
     updated = store.update_order_status(order_id, 'cancelled')
+    # Đồng bộ lại tồn kho sau khi hoàn kho do hủy đơn
+    for item in (getattr(updated, 'items', None) or []):
+        prod = store.get_product(item.product_id)
+        if prod and getattr(prod, 'sku', None):
+            background_tasks.add_task(_notify_ai_advisor_product_sync, {
+                "id": prod.id,
+                "name": prod.name,
+                "sku": prod.sku,
+                "price": prod.price,
+                "category": prod.category,
+                "stock": int(prod.stock),
+                "description": prod.description,
+                "productType": prod.product_type,
+                "component_type": getattr(prod, "component_type", None),
+                "technical_attributes": getattr(prod, "technical_attributes", {}),
+                "stock_only": True,
+            })
     return serialize_order(updated)
 
 

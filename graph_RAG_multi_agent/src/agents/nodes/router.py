@@ -104,29 +104,7 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     pending_clar = agent_memory.get_pending_clarification(session_id)
     pending_opts = agent_memory.get_pending_options(session_id)
 
-    # 3. Nhận diện ngữ cảnh thêm giỏ hàng / dùng lại linh kiện vừa xem (chỉ khi KHÔNG đang chờ trả lời ngân sách hoặc chọn phương án)
-    if not pending_clar and not pending_opts and len(raw_query.split()) <= 28:
-        raw_recent_sources = (
-            list(build_ctx.get("last_cart_items") or [])
-            or list(build_ctx.get("components") or [])
-            or list(active_candidates or [])
-        )
-        recent_item_names = []
-        for c in raw_recent_sources:
-            cname = (c.get("name") if isinstance(c, dict) else str(c)).strip()
-            if cname and cname not in recent_item_names:
-                recent_item_names.append(cname)
-
-        if recent_item_names:
-            from src.agents.nodes.conversational_rag_agent import classify_contextual_followup_with_llm
-            followup = classify_contextual_followup_with_llm(raw_query, last_bot_msg, recent_item_names)
-            if followup.get("action") == "add_to_cart":
-                current_meta = dict(state.get("metadata") or {})
-                current_meta["cart_selected_names"] = followup.get("selected_names") or []
-                print(f"\n🛒 [ROUTER SEMANTIC] Thêm giỏ hàng tự nhiên: '{raw_query[:70]}' -> [ADD_TO_CART]")
-                return {"intent": "add_to_cart", "user_query": raw_query, "metadata": current_meta}
-
-    # 4. TẦNG CHÍNH: Semantic Router v2 (1 lượt LLM Structured JSON duy nhất)
+    # 3. TẦNG CHÍNH: Semantic Router v2 (1 lượt LLM Structured JSON duy nhất — đã gộp cả add_to_cart, bỏ gọi LLM phụ dư thừa)
     from src.services.semantic_router import route_and_rewrite_with_llm
 
     comp_winner = comp_ctx.get("recommended_winner")
@@ -202,6 +180,12 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
                     if ac not in raw_comps:
                         raw_comps.append(ac)
             extracted["components"] = raw_comps
+
+        if sem_intent == "add_to_cart":
+            current_meta = dict(state.get("metadata") or {})
+            current_meta["cart_selected_names"] = extracted.get("components") or []
+            print(f"\n🛒 [ROUTER SEMANTIC] Thêm giỏ hàng tự nhiên: '{raw_query[:70]}' -> [ADD_TO_CART]")
+            return {"intent": "add_to_cart", "user_query": raw_query, "metadata": current_meta}
 
         # Gom thống nhất cả chính sách cửa hàng & tra cứu danh mục/sản phẩm vào Conversational RAG Agent
         # (1 công cụ Tool-Use duy nhất tra thẳng Neo4j + Policy RAG, loại bỏ hoàn toàn luồng component_inquiry fallback mù cũ)

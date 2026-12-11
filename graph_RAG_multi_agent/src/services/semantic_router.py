@@ -32,6 +32,7 @@ VALID_INTENTS = {
     "out_of_scope",
     "clarification_needed",
     "email_quote",
+    "add_to_cart",
 }
 
 VALID_CATEGORIES = {
@@ -61,6 +62,7 @@ DANH SÁCH 15 INTENT HỢP LỆ (CHỌN ĐÚNG 1):
 13. "greeting": Chỉ chào hỏi, cảm ơn, tạm biệt hoặc hỏi bot làm được gì (KHÔNG chọn khi khách đang trả lời câu hỏi làm rõ ngân sách ở lượt trước!).
 14. "out_of_scope": Hoàn toàn ngoài lĩnh vực công nghệ PC/Laptop/Phụ kiện (du lịch, nấu ăn, điện thoại iPhone...).
 15. "general_qa": Hỏi đáp kiến thức phần cứng chung, giải thích thuật ngữ.
+16. "add_to_cart": CHỈ chọn khi có [LINH KIỆN VỪA NHẮC TỚI] hoặc [CẤU HÌNH PC ĐANG BÀN] và khách ĐỒNG Ý / YÊU CẦU THÊM sản phẩm vừa tư vấn vào giỏ hàng (VD: "có", "ok", "múc luôn", "cho vô giỏ", "thêm vào giỏ nhé", "chốt đơn con 1"). Điền tên sản phẩm cụ thể khách chọn vào `entities.components` (hoặc để `[]` nếu thêm tất cả sản phẩm vừa tư vấn). KHÔNG chọn nếu khách đang hỏi tìm sản phẩm mới hoặc hỏi lại giá/tồn kho.
 
 QUY TẮC NỐI MẠCH LÀM RÕ (KHI CÓ [YÊU CẦU ĐANG CHỜ LÀM RÕ]):
 - Nếu có [YÊU CẦU ĐANG CHỜ LÀM RÕ] (bot vừa hỏi ngân sách/mục đích) và câu mới của khách cung cấp ngân sách (VD: "tầm 18 triệu", "trên 30 triệu", "bất kể giá", "tẹt ga"):
@@ -265,37 +267,41 @@ def _sanitize_router_result(
     }
 
 
-def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 8.0) -> Optional[str]:
-    """Gọi trực tiếp Groq OpenAI-compatible Chat Completions với JSON mode ổn định."""
+def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 5.0) -> Optional[str]:
+    """Gọi trực tiếp Groq OpenAI-compatible Chat Completions với JSON mode ổn định, ưu tiên model 20B siêu tốc."""
     groq_key = os.getenv("GROQ_API_KEY", "").strip()
     if not groq_key:
         return None
 
     import httpx
 
+    fast_router_model = (os.getenv("GROQ_ROUTER_MODEL") or os.getenv("GROQ_FAST_MODEL") or "openai/gpt-oss-20b").strip()
     configured_model = (os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-120b").strip()
-    models_to_try = [configured_model]
-    if "120b" in configured_model and "openai/gpt-oss-20b" not in models_to_try:
-        models_to_try.append("openai/gpt-oss-20b")
+    models_to_try = [fast_router_model]
+    if configured_model not in models_to_try:
+        models_to_try.append(configured_model)
 
     for model_id in models_to_try:
         try:
+            payload: Dict[str, Any] = {
+                "model": model_id,
+                "messages": [
+                    {"role": "system", "content": _ROUTER_SYSTEM_PROMPT},
+                    {"role": "user", "content": user_prompt},
+                ],
+                "temperature": 0.0,
+                "max_tokens": 450,
+                "response_format": {"type": "json_object"},
+            }
+            if "gpt-oss" in model_id:
+                payload["reasoning_effort"] = "low"
             resp = httpx.post(
                 "https://api.groq.com/openai/v1/chat/completions",
                 headers={
                     "Authorization": f"Bearer {groq_key}",
                     "Content-Type": "application/json",
                 },
-                json={
-                    "model": model_id,
-                    "messages": [
-                        {"role": "system", "content": _ROUTER_SYSTEM_PROMPT},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                    "temperature": 0.0,
-                    "max_tokens": 800,
-                    "response_format": {"type": "json_object"},
-                },
+                json=payload,
                 timeout=timeout_seconds,
             )
             if resp.status_code == 200:

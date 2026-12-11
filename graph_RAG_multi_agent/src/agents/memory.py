@@ -596,7 +596,18 @@ class BuildContextMemory:
         if len(query_tokens) < 3:
             return None
 
+        # Tuyệt đối KHÔNG trả cache tĩnh cho các intent tra cứu tồn kho / giá / danh mục sản phẩm trực tiếp
+        live_inventory_intents = {
+            "conversational_rag",
+            "component_inquiry",
+            "laptop_consultation",
+            "desktop_consultation",
+            "add_to_cart",
+        }
+
         for ins in reversed(insights):
+            if ins.get("intent") in live_inventory_intents:
+                continue
             saved_clean = ins.get("clean_query", "")
             # Trùng khớp tuyệt đối
             if clean_q == saved_clean:
@@ -614,6 +625,23 @@ class BuildContextMemory:
                     return ins
 
         return None
+
+    def invalidate_catalog_insights(self) -> int:
+        """Xóa các insight cache liên quan đến sản phẩm/tồn kho trên toàn bộ phiên khi kho hàng thay đổi."""
+        live_intents = {
+            "conversational_rag",
+            "component_inquiry",
+            "laptop_consultation",
+            "desktop_consultation",
+            "deep_consultation",
+            "add_to_cart",
+        }
+        removed = 0
+        for sid, items in list(self._insights.items()):
+            kept = [ins for ins in items if ins.get("intent") not in live_intents and not ins.get("components")]
+            removed += len(items) - len(kept)
+            self._insights[sid] = kept
+        return removed
 
 
 # Global Memory instance
