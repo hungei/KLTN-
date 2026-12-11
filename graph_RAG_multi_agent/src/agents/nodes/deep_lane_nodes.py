@@ -2840,77 +2840,82 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
     llm_full_wrapper = None
     orig_user_q = (state.get("metadata") or {}).get("original_query") or state.get("user_query", "")
     try:
-        from src.agents.definition import get_fast_llm
-        llm = get_fast_llm()
-        if llm:
-            config_lines = []
-            for c_cat, c_name in winner_comps.items():
-                if c_name:
-                    config_lines.append(f"- {c_cat}: {c_name}")
-            config_text = "\n".join(config_lines)
+        from src.agents.nodes.conversational_rag_agent import _call_groq_fast_text
+        config_lines = []
+        for c_cat, c_name in winner_comps.items():
+            if c_name:
+                config_lines.append(f"- {c_cat}: {c_name}")
+        config_text = "\n".join(config_lines)
 
-            req_notes = []
-            if u_prefs.get("fixed_components"):
-                for fc_k, fc_v in u_prefs["fixed_components"].items():
-                    req_notes.append(f"- Linh kiện khách chỉ định: {fc_k} = {fc_v}")
-            if u_prefs.get("brand_preferences"):
-                for bp_k, bp_v in u_prefs["brand_preferences"].items():
-                    req_notes.append(f"- Hãng ưu tiên: {bp_k} = {bp_v.upper()}")
-            req_str = "\n".join(req_notes) if req_notes else "Không có yêu cầu linh kiện/hãng cố định."
+        req_notes = []
+        if u_prefs.get("fixed_components"):
+            for fc_k, fc_v in u_prefs["fixed_components"].items():
+                req_notes.append(f"- Linh kiện khách chỉ định: {fc_k} = {fc_v}")
+        if u_prefs.get("brand_preferences"):
+            for bp_k, bp_v in u_prefs["brand_preferences"].items():
+                req_notes.append(f"- Hãng ưu tiên: {bp_k} = {bp_v.upper()}")
+        req_str = "\n".join(req_notes) if req_notes else "Không có yêu cầu linh kiện/hãng cố định."
 
-            owned_note = (
-                f"Khách đã có sẵn: {', '.join(state.get('owned_components') or [])} (đã trừ 0 VND)."
-                if state.get("owned_components")
-                else ""
-            )
-            over_budget_note = (
-                f"Lưu ý: Ngân sách khách đặt là {budget_ceiling:,} VND nhưng cấu hình thấp nhất đạt chuẩn hiện là {winner_price:,} VND (chênh +{winner_price - budget_ceiling:,} VND)."
-                if (budget_ceiling > 0 and winner_price > budget_ceiling * 1.10)
-                else ""
-            )
+        owned_note = (
+            f"Khách đã có sẵn: {', '.join(state.get('owned_components') or [])} (đã trừ 0 VND)."
+            if state.get("owned_components")
+            else ""
+        )
+        over_budget_note = (
+            f"Lưu ý: Ngân sách khách đặt là {budget_ceiling:,} VND nhưng cấu hình thấp nhất đạt chuẩn hiện là {winner_price:,} VND (chênh +{winner_price - budget_ceiling:,} VND)."
+            if (budget_ceiling > 0 and winner_price > budget_ceiling * 1.10)
+            else ""
+        )
 
-            messages = [
-                {
-                    "role": "system",
-                    "content": (
-                        "Bạn là chuyên viên tư vấn PC chuyên nghiệp của AI Build — nói chuyện tự nhiên, sắc sảo, hữu ích và dễ hiểu.\n"
-                        "CẤU TRÚC PHẢN HỒI BẮT BUỘC:\n"
-                        "1. Mở đầu 1–2 câu tự nhiên, đáp thẳng vào yêu cầu gốc của khách "
-                        "(nếu khách không nói chơi game thì TUYỆT ĐỐI KHÔNG tự gán nhãn 'Gaming 1080p').\n"
-                        "2. Dòng tiếp theo ghi chính xác token: {{BUILD_TABLE}} (hệ thống sẽ tự chèn bảng 8 linh kiện chuẩn vào vị trí này).\n"
-                        "3. Bên dưới bảng, viết phần **Nhận xét chi tiết** gồm đúng 3 gạch đầu dòng rõ ràng, thực tế (tổng khoảng 110–160 từ):\n"
-                        "   - **Hiệu năng & Cân bằng CPU–GPU:** Đánh giá cụ thể sức mạnh thực tế (chơi game độ phân giải nào / làm đồ họa / AI ra sao) và độ cân đối giữa CPU với GPU.\n"
-                        "   - **Tương thích, Nguồn & Tản nhiệt:** Nêu rõ chuẩn socket/RAM tương thích 100%, công suất nguồn đủ dư tải ổn định và tản nhiệt phù hợp.\n"
-                        "   - **Khả năng nâng cấp & Tối ưu chi phí:** Gợi ý hướng nâng cấp sau này hoặc cách hạ/tăng ngân sách linh hoạt nếu khách muốn điều chỉnh.\n"
-                        "4. Kết bằng 1 câu hỏi mở tự nhiên (hỏi khách có muốn tinh chỉnh linh kiện/ngân sách hay thêm cấu hình này vào giỏ hàng).\n"
-                        "QUY TẮC CỨNG:\n"
-                        "- KHÔNG dùng icon/emoji.\n"
-                        "- KHÔNG tự vẽ lại bảng Markdown (|...|), KHÔNG tự cộng lại tiền.\n"
-                        "- KHÔNG dùng thuật ngữ hàn lâm (P_Chuan, Headroom, Transient Spikes, lợi ích cận biên, P/P)."
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": (
-                        f"Câu hỏi gốc của khách: \"{orig_user_q}\"\n"
-                        f"Tổng giá thực tế của cấu hình: {winner_price:,} VND (Ngân sách khách đặt: {budget_ceiling:,} VND)\n"
-                        f"{req_str}\n"
-                        f"{owned_note}\n"
-                        f"{over_budget_note}\n"
-                        f"Cấu hình 8 linh kiện đã chốt:\n{config_text}\n\n"
-                        "Hãy viết câu trả lời đầy đủ, thuyết phục có chứa {{BUILD_TABLE}} và 3 ý nhận xét kỹ thuật rõ ràng bên dưới."
-                    ),
-                },
+        sys_msg = (
+            "Bạn là chuyên viên tư vấn PC chuyên nghiệp của AI Build — nói chuyện tự nhiên, sắc sảo, hữu ích và dễ hiểu.\n"
+            "CẤU TRÚC PHẢN HỒI BẮT BUỘC:\n"
+            "1. Mở đầu 1–2 câu tự nhiên, đáp thẳng vào yêu cầu gốc của khách "
+            "(nếu khách không nói chơi game thì TUYỆT ĐỐI KHÔNG tự gán nhãn 'Gaming 1080p').\n"
+            "2. Dòng tiếp theo ghi chính xác token: {{BUILD_TABLE}} (hệ thống sẽ tự chèn bảng 8 linh kiện chuẩn vào vị trí này).\n"
+            "3. Bên dưới bảng, viết phần **Nhận xét chi tiết** gồm đúng 3 gạch đầu dòng rõ ràng, thực tế (tổng khoảng 110–160 từ):\n"
+            "   - **Hiệu năng & Cân bằng CPU–GPU:** Đánh giá cụ thể sức mạnh thực tế (chơi game độ phân giải nào / làm đồ họa / AI ra sao) và độ cân đối giữa CPU với GPU.\n"
+            "   - **Tương thích, Nguồn & Tản nhiệt:** Nêu rõ chuẩn socket/RAM tương thích 100%, công suất nguồn đủ dư tải ổn định và tản nhiệt phù hợp.\n"
+            "   - **Khả năng nâng cấp & Tối ưu chi phí:** Gợi ý hướng nâng cấp sau này hoặc cách hạ/tăng ngân sách linh hoạt nếu khách muốn điều chỉnh.\n"
+            "4. Kết bằng 1 câu hỏi mở tự nhiên (hỏi khách có muốn tinh chỉnh linh kiện/ngân sách hay thêm cấu hình này vào giỏ hàng).\n"
+            "QUY TẮC CỨNG:\n"
+            "- KHÔNG dùng icon/emoji.\n"
+            "- KHÔNG tự vẽ lại bảng Markdown (|...|), KHÔNG tự cộng lại tiền.\n"
+            "- KHÔNG dùng thuật ngữ hàn lâm (P_Chuan, Headroom, Transient Spikes, lợi ích cận biên, P/P)."
+        )
+        user_msg = (
+            f"Câu hỏi gốc của khách: \"{orig_user_q}\"\n"
+            f"Tổng giá thực tế của cấu hình: {winner_price:,} VND (Ngân sách khách đặt: {budget_ceiling:,} VND)\n"
+            f"{req_str}\n"
+            f"{owned_note}\n"
+            f"{over_budget_note}\n"
+            f"Cấu hình 8 linh kiện đã chốt:\n{config_text}\n\n"
+            "Hãy viết câu trả lời đầy đủ, thuyết phục có chứa {{BUILD_TABLE}} và 3 ý nhận xét kỹ thuật rõ ràng bên dưới."
+        )
+        resp = _call_groq_fast_text(
+            sys_msg,
+            user_msg,
+            max_tokens=950,
+            temperature=0.45,
+            json_mode=False,
+            timeout_seconds=10.0,
+        )
+        if not resp:
+            from src.agents.definition import get_fast_llm
+            llm = get_fast_llm()
+            if llm:
+                resp = llm.call([
+                    {"role": "system", "content": sys_msg},
+                    {"role": "user", "content": user_msg},
+                ])
+        if resp and resp.strip():
+            cleaned_lines = [
+                l for l in resp.strip().split("\n")
+                if not (l.strip().startswith("|") and l.strip().endswith("|"))
             ]
-            resp = llm.call(messages)
-            if resp and resp.strip():
-                cleaned_lines = [
-                    l for l in resp.strip().split("\n")
-                    if not (l.strip().startswith("|") and l.strip().endswith("|"))
-                ]
-                cleaned_text = "\n".join(cleaned_lines).strip()
-                if cleaned_text:
-                    llm_full_wrapper = cleaned_text
+            cleaned_text = "\n".join(cleaned_lines).strip()
+            if cleaned_text:
+                llm_full_wrapper = cleaned_text
     except Exception as e:
         print(f"[node_finalize_verdict] LLM wrapper notice: {e}")
 

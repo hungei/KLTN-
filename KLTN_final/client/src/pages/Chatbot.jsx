@@ -577,6 +577,10 @@ export default function Chatbot() {
                   if (!isUser && index === 0 && messages.length > 1 && msg.id === 'welcome') {
                     return null
                   }
+                  // Ẩn tin nhắn bot rỗng tạm thời khi đang hiển thị chỉ báo "Đang tạo câu trả lời..." để không bị lặp 2 avatar
+                  if (!isUser && !msg.text && loading && index === messages.length - 1) {
+                    return null
+                  }
                   return (
                     <motion.div
                       key={index}
@@ -666,7 +670,7 @@ export default function Chatbot() {
                 })}
 
                 {/* Friendly AI BUILD Thinking Indicator */}
-                {loading && (
+                {loading && !(messages.length > 0 && messages[messages.length - 1]?.role === 'bot' && messages[messages.length - 1]?.text) && (
                   <motion.div
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -676,7 +680,7 @@ export default function Chatbot() {
                     <div className="flex flex-col gap-2 pt-1 flex-1 max-w-md">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-cyan-700 dark:text-cyan-400">
-                          Đang tìm linh kiện phù hợp và kiểm tra độ tương thích...
+                          Đang tạo câu trả lời...
                         </span>
                         <span className="inline-flex gap-1">
                           <span className="h-1.5 w-1.5 rounded-full bg-cyan-500 animate-bounce" style={{ animationDelay: '0ms' }} />

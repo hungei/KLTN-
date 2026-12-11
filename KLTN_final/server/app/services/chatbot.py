@@ -315,8 +315,9 @@ class ChatEngine:
     ) -> AsyncGenerator[str, None]:
         response = await self.ask(question, session_id=session_id, user_id=user_id, image=image)
         answer = response["answer"]
-        for start in range(0, len(answer), 32):
-            yield answer[start : start + 32]
+        # Trả nguyên khối câu trả lời thay vì cắt từng 32 ký tự (tránh React re-render bảng Markdown hàng trăm lần gây giật từng dòng)
+        if answer:
+            yield answer
 
     async def analyze_image(self, image: str, question: str | None = None) -> dict:
         if settings.ai_advisor_url:
