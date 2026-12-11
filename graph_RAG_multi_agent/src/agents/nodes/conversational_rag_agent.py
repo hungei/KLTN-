@@ -408,7 +408,14 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
             "- TUYỆT ĐỐI KHÔNG tự bịa số lượng, giá bán, mã SKU, hoặc sản phẩm không có trong DỮ LIỆU CÔNG CỤ (ví dụ không bịa RTX 5090 nếu kho không có).\n"
             "- TUYỆT ĐỐI KHÔNG tự bịa mã giảm giá, tên voucher hay chương trình khuyến mãi không có trong tài liệu; nếu khách hỏi voucher mà tài liệu không có mã cụ thể, trả lời trung thực hiện chưa có mã áp dụng sẵn và hướng dẫn xem Vòng quay Voucher trên `https://aibuild.ap.vn` hoặc liên hệ Hotline `1900 1234`.\n"
             "- KHÔNG tự ý xuất bảng cấu hình trọn bộ 8 linh kiện khi khách chưa yêu cầu build PC.\n"
-            "- Luôn dùng tên thương hiệu **AI Build** (không nhắc TechShop hay LaptopAI)."
+            "- Luôn dùng tên thương hiệu **AI Build** (không nhắc TechShop hay LaptopAI).\n"
+            "- ĐƯỜNG DẪN WEBSITE HỢP LỆ (CHỈ ĐƯỢC DÙNG CÁC LINK THẬT SAU, TUYỆT ĐỐI KHÔNG TỰ BỊA LINK VÀ TUYỆT ĐỐI CẤM ĐƯA BẤT KỲ LINK `/admin` NÀO):\n"
+            "  + Tra cứu & hướng dẫn bảo hành: `https://aibuild.ap.vn/warranty` và `https://aibuild.ap.vn/policy/bao-hanh`\n"
+            "  + Chính sách đổi trả & hoàn tiền: `https://aibuild.ap.vn/policy/doi-tra`\n"
+            "  + Chính sách bảo mật: `https://aibuild.ap.vn/policy/chinh-sach-bao-mat` | Điều khoản: `https://aibuild.ap.vn/policy/dieu-khoan`\n"
+            "  + Danh mục sản phẩm: `https://aibuild.ap.vn/products` | Build PC 3D: `https://aibuild.ap.vn/builder` | So sánh: `https://aibuild.ap.vn/compare`\n"
+            "  + Câu hỏi thường gặp (FAQ): `https://aibuild.ap.vn/faq` | Hệ thống cửa hàng: `https://aibuild.ap.vn/stores` | Tin tức: `https://aibuild.ap.vn/news`\n"
+            "  + Giỏ hàng: `https://aibuild.ap.vn/cart` | Đơn hàng của tôi: `https://aibuild.ap.vn/orders`"
         )
         user_blocks = []
         if conv_context:

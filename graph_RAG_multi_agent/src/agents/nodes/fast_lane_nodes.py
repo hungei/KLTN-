@@ -1401,63 +1401,71 @@ def node_component_comparison_handler(state: PCBuildState) -> Dict[str, Any]:
         "vừa nêu", "cái vừa nêu", "các cái vừa nêu", "những cái vừa nêu", "none", "", "linh kien", "san pham"
     }
 
-    # 2.1 Ưu tiên metadata từ Router
-    meta_comps = state.get("metadata", {}).get("extracted_entities", {}).get("components", [])
-    if meta_comps and isinstance(meta_comps, list):
-        for c_raw in meta_comps:
-            clean_raw = str(c_raw).replace("**", "").replace("*", "").replace("`", "").strip()
-            if clean_raw.lower() in noise_tokens:
-                continue
-            sub = get_component_by_name(clean_raw)
-            if sub and not any(existing.get("name") == sub.get("name") for existing in query_comps):
-                query_comps.append(sub)
+    # 2.1 Ưu tiên bóc tách trực tiếp từ câu hỏi hiện tại (tách theo 'và/vs/hay/với' + regex có giới hạn),
+    # tránh bị ô nhiễm bởi danh sách 8 linh kiện của cấu hình PC vừa build ở lượt trước.
+    import re
+    orig_q = (state.get("metadata") or {}).get("original_query") or query
+    active_q = orig_q if re.search(r"\b(?:và|va|vs|versus|hay|với)\b", orig_q, re.IGNORECASE) else query
 
-    # 2.2 Bóc tách bằng Regex nhận diện họ phần cứng phổ biến (GPU, CPU, Main, Cooler, RAM, SSD...)
+    # 2.1a Tách bằng liên từ trong câu hỏi hiện tại: 'và', 'vs', 'versus', 'hay', 'với'
+    parts = re.split(r"\s+(?:và|va|vs|versus|hay|hoặc|với)\s+", active_q, flags=re.IGNORECASE)
+    if len(parts) >= 2:
+        tail_strip_re = re.compile(
+            r"\s*(?:có\s+gì\s+khác\s+nhau|khác\s+gì\s+nhau|khác\s+nhau\s+(?:gì|ở\s+đâu|chỗ\s+nào|như\s+thế\s+nào)|"
+            r"nên\s+(?:chọn|mua|lấy)\s+(?:con|cái)\s+nào|(?:con|cái)\s+nào\s+(?:tốt|ngon|mạnh)\s+hơn|"
+            r"thì\s+sao|thế\s+nào|hơn|nhỉ|ạ|vậy|\?)\s*$",
+            flags=re.IGNORECASE,
+        )
+        head_strip_re = re.compile(
+            r"^(?:hãy\s+)?(?:so\s+sánh(?:\s+cho\s+(?:tôi|mình|em))?|giữa|cho\s+(?:tôi|mình|em)\s+(?:hỏi|biết|so\s+sánh)|hỏi\s+về)\s+",
+            flags=re.IGNORECASE,
+        )
+        for part in parts[:4]:
+            clean_p = part.replace("**", "").replace("*", "").replace("`", "").strip()
+            clean_p = head_strip_re.sub("", clean_p).strip()
+            clean_p = tail_strip_re.sub("", clean_p).strip()
+            if clean_p and clean_p.lower() not in noise_tokens:
+                sub_comp = get_component_by_name(clean_p)
+                if sub_comp and not any(existing.get("name") == sub_comp.get("name") for existing in query_comps):
+                    query_comps.append(sub_comp)
+
+    # 2.1b Bóc tách bằng Regex nhận diện họ phần cứng có giới hạn rõ (không nuốt sang vế sau)
     if len(query_comps) < 2:
-        import re
-        hw_regex = r"\b(?:rtx\s*\d{4}|gtx\s*\d{4}|rx\s*\d{4}|radeon\s*rx\s*\d{4}|core\s*i[3579]\b|ryzen\s*[3579]\b|b[67]60|b[456]50|h610|z[67]90|a520|ak[46]00|cr-?1000)\b[a-zA-Z0-9\s\-]*"
-        matches = re.findall(hw_regex, query, flags=re.IGNORECASE)
+        hw_regex = (
+            r"\b(?:rtx\s*\d{4}(?:\s*(?:ti|super))?|gtx\s*\d{4}(?:\s*(?:ti|super))?|"
+            r"(?:radeon\s*)?rx\s*\d{4}(?:\s*xt[x]?)?|"
+            r"(?:intel\s*)?(?:core\s*)?i[3579][\-\s]*\d{4,5}[a-z]*|"
+            r"(?:amd\s*)?ryzen\s*[3579]\s*\d{4}[a-z0-9]*|"
+            r"b[67]60m?|b[456]50m?|h610m?|z[67]90|a520m?|ak[46]00|cr-?1000)\b"
+        )
+        matches = re.findall(hw_regex, active_q, flags=re.IGNORECASE)
         for m in matches:
             clean_m = m.strip()
-            clean_m = re.sub(r"\s*(?:thì\s+sao|thế\s+nào|hơn|nhỉ|ạ|\?)\s*$", "", clean_m, flags=re.IGNORECASE).strip()
             if clean_m.lower() not in noise_tokens:
                 sub_comp = get_component_by_name(clean_m)
                 if sub_comp and not any(existing.get("name") == sub_comp.get("name") for existing in query_comps):
                     query_comps.append(sub_comp)
 
+    # 2.2 Dùng metadata từ Router nếu vẫn thiếu (chỉ nhận tối đa 4 linh kiện, loại bỏ danh sách 8 món build PC)
+    if len(query_comps) < 2:
+        meta_comps = state.get("metadata", {}).get("extracted_entities", {}).get("components", [])
+        if meta_comps and isinstance(meta_comps, list) and len(meta_comps) <= 4:
+            for c_raw in meta_comps:
+                clean_raw = str(c_raw).replace("**", "").replace("*", "").replace("`", "").strip()
+                if clean_raw.lower() in noise_tokens:
+                    continue
+                sub = get_component_by_name(clean_raw)
+                if sub and not any(existing.get("name") == sub.get("name") for existing in query_comps):
+                    query_comps.append(sub)
+
     # 2.3 Thử làm sạch tiền tố / hậu tố so sánh ("thế còn so với RTX 3060 thì sao" -> "RTX 3060")
     if len(query_comps) < 2:
-        import re
         cleaned_p = re.sub(r"^(?:thế\s+)?(?:còn\s+)?(?:so\s+)?(?:với|vs)\s+", "", query, flags=re.IGNORECASE).strip()
         cleaned_p = re.sub(r"\s*(?:thì\s+sao|thế\s+nào|thì\s+thế\s+nào|hơn|nhỉ|ạ|vậy|\?)\s*$", "", cleaned_p, flags=re.IGNORECASE).strip()
         if len(cleaned_p) >= 3 and cleaned_p.lower() not in noise_tokens:
             sub_comp = get_component_by_name(cleaned_p)
             if sub_comp and not any(existing.get("name") == sub_comp.get("name") for existing in query_comps):
                 query_comps.append(sub_comp)
-
-    # 2.4 Tách bằng liên từ trong query: 'và', 'vs', 'versus', 'hay', 'với'
-    if len(query_comps) < 2:
-        import re
-        parts = re.split(r"\s+(?:và|va|vs|versus|hay|hoặc|với)\s+", query, flags=re.IGNORECASE)
-        if len(parts) >= 2:
-            tail_strip_re = re.compile(
-                r"\s*(?:có\s+gì\s+khác\s+nhau|khác\s+gì\s+nhau|khác\s+nhau\s+(?:gì|ở\s+đâu|chỗ\s+nào|như\s+thế\s+nào)|"
-                r"nên\s+(?:chọn|mua|lấy)\s+(?:con|cái)\s+nào|(?:con|cái)\s+nào\s+(?:tốt|ngon|mạnh)\s+hơn|"
-                r"thì\s+sao|thế\s+nào|hơn|nhỉ|ạ|vậy|\?)\s*$",
-                flags=re.IGNORECASE,
-            )
-            head_strip_re = re.compile(
-                r"^(?:so\s+sánh|giữa|cho\s+(?:tôi|mình|em)\s+(?:hỏi|biết|so\s+sánh)|hỏi\s+về)\s+",
-                flags=re.IGNORECASE,
-            )
-            for part in parts[:3]:
-                clean_p = part.replace("**", "").replace("*", "").replace("`", "").strip()
-                clean_p = head_strip_re.sub("", clean_p).strip()
-                clean_p = tail_strip_re.sub("", clean_p).strip()
-                if clean_p and clean_p.lower() not in noise_tokens:
-                    sub_comp = get_component_by_name(clean_p)
-                    if sub_comp and not any(existing.get("name") == sub_comp.get("name") for existing in query_comps):
-                        query_comps.append(sub_comp)
 
     # 2.5 Khớp chuỗi trực tiếp trên đồ thị Neo4j
     if len(query_comps) < 2:

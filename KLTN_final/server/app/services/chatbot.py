@@ -36,6 +36,13 @@ def _sanitize_bot_text(text: str) -> str:
         (r"(?i)Knowledge Graph", "kho dữ liệu phần cứng"),
         (r"(?i)\bNeo4j\b", "AI Build"),
         (r"(?i)\bTechShop\b", "AI Build"),
+        # Tuyệt đối chặn mọi link /admin và sửa link chính sách ảo sang route thật
+        (r"(?i)\[([^\]]+)\]\((?:https?://[^\s\)]+)?/admin(?:/[^\s\)]*)?\)", r"\1"),
+        (r"(?i)https?://[^\s\)\"']+/admin(?:/[^\s\)\"']*)?", "https://aibuild.ap.vn"),
+        (r"(?i)(?<!\w)`?/admin(?:/[a-zA-Z0-9_\-]+)*`?", ""),
+        (r"(?i)/chinh-sach-bao-hanh\b", "/policy/bao-hanh"),
+        (r"(?i)/huong-dan-bao-hanh\b", "/warranty"),
+        (r"(?i)/chinh-sach-doi-tra\b", "/policy/doi-tra"),
     ]
     res = text
     for pat, repl in patterns:

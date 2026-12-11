@@ -169,17 +169,21 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
             # Xóa pending_options sau khi đã giải quyết hoặc khách chuyển hướng sang câu hỏi khác
             agent_memory.clear_pending_options(session_id)
 
-        # Kế thừa ứng viên so sánh nếu thiếu < 2 linh kiện
+        # Kế thừa ứng viên so sánh CHỈ từ comparison candidate_pool (tối đa 4 linh kiện) khi câu hỏi KHÔNG tự nêu rõ 2 linh kiện mới
+        # Tuyệt đối KHÔNG đổ toàn bộ 8 linh kiện từ build PC cũ vào danh sách so sánh!
         if sem_intent == "component_comparison":
+            import re as _re_cmp
             raw_comps = list(extracted.get("components") or [])
-            if len(raw_comps) < 2:
+            has_explicit_pair = bool(_re_cmp.search(r"\b(?:và|va|vs|versus|hay|với)\b", raw_query.lower()))
+            if len(raw_comps) < 2 and not has_explicit_pair:
+                comp_pool = list(comp_ctx.get("candidate_pool") or [])[:4]
                 anchor = comp_ctx.get("base_component")
                 if anchor and anchor not in raw_comps:
                     raw_comps.insert(0, anchor)
-                for ac in active_candidates:
+                for ac in comp_pool:
                     if ac not in raw_comps:
                         raw_comps.append(ac)
-            extracted["components"] = raw_comps
+            extracted["components"] = raw_comps[:4]
 
         if sem_intent == "add_to_cart":
             current_meta = dict(state.get("metadata") or {})

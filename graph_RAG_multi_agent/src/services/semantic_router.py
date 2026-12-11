@@ -52,7 +52,7 @@ DANH SÁCH 15 INTENT HỢP LỆ (CHỌN ĐÚNG 1):
 3. "basic_compatibility": Kiểm tra tương thích phần cứng giữa 2+ linh kiện (VD: CPU + Mainboard, GPU + Nguồn W, Tản AIO + Case).
 4. "troubleshoot": Báo lỗi, triệu chứng hỏng hóc, sập nguồn, màn hình xanh/đen/sọc, giật lag, quá nhiệt.
 5. "component_inquiry": Tìm mua, xem danh sách, hỏi giá hoặc thông số 1 linh kiện / 1 danh mục sản phẩm lẻ.
-6. "component_comparison": So sánh 2+ linh kiện hoặc hỏi "con nào tốt hơn / đáng mua hơn / chốt con nào" giữa các ứng viên đang bàn.
+6. "component_comparison": So sánh 2+ linh kiện HOẶC hỏi tiếp dựa trên cặp linh kiện vừa so sánh ("con nào tốt hơn / cái nào tốt hơn nếu tôi muốn chơi game / đáng mua hơn / chốt con nào"). Khi khách tự nêu rõ 2 linh kiện mới (VD: "so sánh RTX 3060 và RTX 4060"), BẮT BUỘC điền đúng 2 tên linh kiện đó vào `entities.components`, KHÔNG lấy lại linh kiện từ cấu hình PC cũ!
 7. "upgrade_consultation": Đã có máy cũ và muốn nâng cấp / thay lẻ 1-2 linh kiện.
 8. "laptop_consultation": Tư vấn hoặc tìm mua Laptop / máy tính xách tay.
 9. "desktop_consultation": CHỈ chọn khi khách hỏi rõ về PC LẮP SẴN / MÁY TÍNH ĐỒNG BỘ nguyên chiếc của hãng (VD: "PC lắp sẵn", "PC đồng bộ Dell/HP/Phong Vũ", "máy tính để bàn nguyên bộ"). Mọi câu nói chung kiểu "mần/làm/build/kiếm cái PC có chip i9 / card 4070..." là BUILD PC TÙY CHỈNH ("deep_consultation" hoặc "clarification_needed"), TUYỆT ĐỐI KHÔNG chọn "desktop_consultation".

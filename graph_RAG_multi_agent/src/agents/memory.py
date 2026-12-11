@@ -567,31 +567,31 @@ class BuildContextMemory:
         if any(kw in q_lower for kw in context_dependent_keywords):
             return None
 
-        # 0b. Tuyệt đối KHÔNG dùng cache tương đồng tĩnh cho các câu hỏi tư vấn build trọn bộ PC
-        # (Yêu cầu tư vấn cấu hình luôn cần tính toán trực tiếp từ Knowledge Graph và thuật toán phân bổ mới nhất)
-        is_pc_build_req = any(k in q_lower for k in ["build pc", "tư vấn", "dàn pc", "cấu hình", "mua pc", "lắp pc"]) and any(k in q_lower for k in ["triệu", "tr", "k", "vnd", "dong", "đ"])
-        if is_pc_build_req:
-            # Chỉ cho phép trích xuất khi người dùng chủ động yêu cầu nhắc lại kết quả vừa tư vấn
-            if not any(kw in q_lower for kw in ["nhắc lại", "nói lại", "cấu hình lúc nãy", "cấu hình nãy", "dàn nãy"]):
-                return None
+        # 0b. Nếu khách đang yêu cầu CHỈNH SỬA / ĐỔI linh kiện / XIN PHƯƠNG ÁN KHÁC -> không dùng cache cũ
+        modify_keywords = [
+            "đổi ", "thay ", "sửa ", "chỉnh ", "nâng ", "hạ ", "bỏ ", "cắt giảm",
+            "phương án khác", "cấu hình khác", "hướng 1", "hướng 2", "cách 1", "cách 2", "tối ưu lại",
+        ]
+        if any(mk in q_lower for mk in modify_keywords):
+            return None
 
         # 1. Phát hiện yêu cầu nhắc lại cấu hình / kết quả vừa tư vấn
         recall_keywords = [
-            "nhắc lại", "nói lại", "cấu hình lúc nãy", "cấu hình nãy", "dàn máy nãy",
+            "nhắc lại", "nói lại", "xem lại", "gửi lại", "cấu hình lúc nãy", "cấu hình nãy", "dàn máy nãy",
             "dàn pc nãy", "dàn vừa tư vấn", "cấu hình vừa nãy", "cấu hình vừa tư vấn",
             "dàn máy vừa nãy", "tóm lại cấu hình nãy", "tóm lại dàn nãy"
         ]
         if any(kw in q_lower for kw in recall_keywords):
-            # Trả về insight tư vấn cấu hình gần nhất
+            # Trả về insight tư vấn cấu hình gần nhất (tiết kiệm 100% token tranh luận lại)
             for ins in reversed(insights):
-                if ins.get("intent") in ("deep_consultation", "general", None) or ins.get("components"):
+                if ins.get("intent") in ("deep_consultation", "component_comparison", "general", None) or ins.get("components"):
                     return {
-                        "answer": f"> 💡 *[Trích xuất nhanh từ kết quả tư vấn trước đó trong phiên chat của bạn]:*\n\n{ins['answer']}",
+                        "answer": f"> 💡 *[Trích xuất nhanh từ lịch sử phiên tư vấn của bạn — không cần chạy lại quá trình tranh luận]:*\n\n{ins['answer']}",
                         "intent": ins.get("intent", "recalled_consultation"),
                         "matched_query": ins["query"]
                     }
 
-        # 2. Phát hiện câu hỏi trùng khớp hoặc có độ tương đồng rất cao (Jaccard similarity >= 0.80)
+        # 2. Phát hiện câu hỏi trùng khớp hoặc có độ tương đồng rất cao (tái sử dụng kết quả build PC / so sánh / Q&A cũ để tiết kiệm token)
         # Chỉ áp dụng cho các câu hỏi độc lập có độ dài đủ lớn (tránh câu ngắn cụt lặp lại gây nhầm lẫn)
         if len(query_tokens) < 3:
             return None
@@ -605,23 +605,29 @@ class BuildContextMemory:
             "add_to_cart",
         }
 
+        # Trích xuất số tiền (nếu có) để tránh trả nhầm cấu hình khác ngân sách (VD: 20 triệu vs 30 triệu)
+        q_nums = set(re.findall(r"\b\d+(?:[.,]\d+)?\b", q_lower))
+
         for ins in reversed(insights):
             if ins.get("intent") in live_inventory_intents:
                 continue
             saved_clean = ins.get("clean_query", "")
-            # Trùng khớp tuyệt đối
+            saved_nums = set(re.findall(r"\b\d+(?:[.,]\d+)?\b", saved_clean))
+            if q_nums != saved_nums:
+                continue
+
+            # Trùng khớp tuyệt đối -> lấy thẳng từ lịch sử (0 token LLM)
             if clean_q == saved_clean:
                 return ins
 
-            # So khớp tập token
+            # So khớp tập token (ngưỡng 0.85 cho build PC/so sánh để tránh khớp nhầm nhưng vẫn tái sử dụng tốt)
             saved_tokens = set(ins.get("tokens", []))
             if query_tokens and saved_tokens:
                 intersection = query_tokens.intersection(saved_tokens)
                 union = query_tokens.union(saved_tokens)
                 similarity = len(intersection) / len(union) if union else 0.0
-
-                # Nếu độ tương đồng cao và có cùng ngân sách (nếu có số tiền)
-                if similarity >= 0.80:
+                min_sim = 0.85 if ins.get("intent") == "deep_consultation" else 0.80
+                if similarity >= min_sim:
                     return ins
 
         return None

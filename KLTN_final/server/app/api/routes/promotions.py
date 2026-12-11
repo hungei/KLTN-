@@ -79,12 +79,24 @@ def _get_customer_recipients() -> List[str]:
     return [e for e in all_targets if is_deliverable_email(e)]
 
 
+def _purge_test_promotions() -> None:
+    """Tự động dọn bỏ các banner test nội bộ (như 'Test Promo Admin') khỏi runtime store."""
+    to_delete = [
+        p.id
+        for p in store.list_promotions(active_only=False)
+        if "test promo" in (getattr(p, "title", "") or "").lower()
+    ]
+    for pid in to_delete:
+        store.delete_promotion(pid)
+
+
 # ─────────────────── Public Endpoint (Cho Trang Chủ Banner) ───────────────────
 
 @router.get("")
 @router.get("/")
 async def get_active_promotions():
     """Lấy danh sách các chương trình khuyến mãi đang hoạt động để chạy banner trang chủ."""
+    _purge_test_promotions()
     promos = store.list_promotions(active_only=True)
     return [_serialize_promotion(p) for p in promos]
 
@@ -95,6 +107,7 @@ async def get_active_promotions():
 @router.get("/admin-list")
 async def list_admin_promotions(_admin=Depends(require_admin)):
     """Admin lấy danh sách toàn bộ chương trình khuyến mãi kèm số liệu thống kê."""
+    _purge_test_promotions()
     promos = store.list_promotions(active_only=False)
     recipients_count = len(_get_customer_recipients())
     return {

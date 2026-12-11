@@ -112,10 +112,20 @@ _SECRET_OUTPUT_PATTERNS = [
 
 
 def sanitize_sensitive_output(text: str) -> str:
-    """Lọc đầu ra để ngăn chặn rò rỉ vô ý các khóa bí mật hoặc chuỗi kết nối DB."""
+    """Lọc đầu ra để ngăn chặn rò rỉ khóa bí mật, link quản trị /admin và tự sửa link ảo phổ biến."""
     if not text:
         return text
     cleaned = text
     for pat, repl in _SECRET_OUTPUT_PATTERNS:
         cleaned = pat.sub(repl, cleaned)
+
+    # 1. Tuyệt đối chặn mọi đường dẫn liên quan đến /admin (Markdown link, full URL hoặc path tương đối)
+    cleaned = re.sub(r"\[([^\]]+)\]\((?:https?://[^\s\)]+)?/admin(?:/[^\s\)]*)?\)", r"\1", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"https?://[^\s\)\"']+/admin(?:/[^\s\)\"']*)?", "https://aibuild.ap.vn", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"(?<!\w)`?/admin(?:/[a-zA-Z0-9_\-]+)*`?", "", cleaned, flags=re.IGNORECASE)
+
+    # 2. Chuẩn hóa các đường dẫn chính sách ảo hay bị LLM bịa sang đúng route thật trên website AI Build
+    cleaned = re.sub(r"/chinh-sach-bao-hanh\b", "/policy/bao-hanh", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"/huong-dan-bao-hanh\b", "/warranty", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"/chinh-sach-doi-tra\b", "/policy/doi-tra", cleaned, flags=re.IGNORECASE)
     return cleaned
