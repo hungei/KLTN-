@@ -27,6 +27,23 @@ async def get_live_stock_map():
     return {str(p.id): max(0, int(p.stock or 0)) for p in store.products.values()}
 
 
+@router.get("/stock-by-sku")
+async def get_live_stock_by_sku(skus: str | None = None):
+    """Trả về tồn kho thời gian thực theo mã SKU ({sku: stock}) để AI Advisor đọc trực tiếp (<2ms, không lệch kho)."""
+    if skus:
+        wanted = {s.strip().lower() for s in skus.split(",") if s.strip()}
+        return {
+            str(p.sku).strip(): max(0, int(p.stock or 0))
+            for p in store.products.values()
+            if getattr(p, "sku", None) and str(p.sku).strip().lower() in wanted
+        }
+    return {
+        str(p.sku).strip(): max(0, int(p.stock or 0))
+        for p in store.products.values()
+        if getattr(p, "sku", None)
+    }
+
+
 _CART_RESERVE_HITS: dict[str, list[float]] = {}
 
 
