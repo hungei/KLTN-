@@ -44,6 +44,21 @@ async def get_live_stock_by_sku(skus: str | None = None):
     }
 
 
+@router.get("/meta-by-sku")
+async def get_live_meta_by_sku(skus: str | None = None):
+    """Trả về tồn kho + ID sản phẩm thật ({sku: {id, stock}}) để AI Advisor gắn hyperlink /products/{id} chính xác."""
+    wanted = {s.strip().lower() for s in (skus or "").split(",") if s.strip()} if skus else None
+    out = {}
+    for p in store.products.values():
+        psku = str(getattr(p, "sku", "") or "").strip()
+        if not psku:
+            continue
+        if wanted is not None and psku.lower() not in wanted:
+            continue
+        out[psku] = {"id": p.id, "stock": max(0, int(p.stock or 0))}
+    return out
+
+
 _CART_RESERVE_HITS: dict[str, list[float]] = {}
 
 

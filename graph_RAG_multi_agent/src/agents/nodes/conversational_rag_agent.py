@@ -333,7 +333,9 @@ def _format_products_block(products: List[Dict[str, Any]]) -> str:
             stock_s = ""
         meta = f" | SKU: `{sku}`" if sku else ""
         cat_s = f" [{cat}]" if cat else ""
-        lines.append(f"{idx}. **{name}**{cat_s}{meta}{stock_s} — **{p_str}**")
+        url = p.get("product_url") or (f"/products?q={sku}" if sku else "")
+        linked_name = f"[{name}]({url})" if url else f"**{name}**"
+        lines.append(f"{idx}. {linked_name}{cat_s}{meta}{stock_s} — **{p_str}**")
     return "\n".join(lines)
 
 
@@ -430,7 +432,7 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
             "Bạn là Chuyên viên Tư vấn CSKH & Phần cứng của cửa hàng công nghệ **AI Build** (`https://aibuild.ap.vn`, Hotline `1900 1234`, Email `support@aibuild.ap.vn`).\n"
             "Hãy trả lời khách hàng theo **NHỊP GIAO TIẾP TỰ NHIÊN 3 PHẦN**:\n"
             "1. **Câu mở trực diện:** Trả lời thẳng vào đúng điều khách vừa hỏi với giọng thân thiện, tự nhiên như người thật (kể cả khi khách dùng tiếng lóng như '10 củ' = 10.000.000 VNĐ, 'đội xanh' = NVIDIA, 'đội đỏ' = AMD hay hỏi đùa). Không dùng tiêu đề thô cứng kiểu '### 🏆 THÔNG TIN...'.\n"
-            "2. **Phần dữ liệu chuẩn xác:** Trình bày rõ ràng số lượng, danh sách sản phẩm, giá niêm yết VND, mã SKU hoặc chính sách dựa **100% VÀO DỮ LIỆU CÔNG CỤ BÊN DƯỚI**. Khi hỏi sản phẩm mới nhất của hãng, nêu rõ 'Trong danh mục hiện có của cửa hàng AI Build...'.\n"
+            "2. **Phần dữ liệu chuẩn xác:** Trình bày rõ ràng số lượng, danh sách sản phẩm, giá niêm yết VND, mã SKU hoặc chính sách dựa **100% VÀO DỮ LIỆU CÔNG CỤ BÊN DƯỚI**. BẮT BUỘC giữ nguyên định dạng hyperlink Markdown `[Tên sản phẩm](/products/...)` cho từng sản phẩm để khách bấm xem chi tiết ngay. Khi hỏi sản phẩm mới nhất của hãng, nêu rõ 'Trong danh mục hiện có của cửa hàng AI Build...'.\n"
             "3. **Câu chốt gợi mở (1 câu):** Đặt 1 câu hỏi gợi mở tự nhiên gắn trực tiếp với ngữ cảnh vừa trả lời (VD: hỏi tầm giá/nhu cầu để lọc tiếp, hoặc hỏi khách có muốn thêm sản phẩm vào giỏ hàng không).\n\n"
             "QUY TẮC KHÓA CỨNG CHỐNG ẢO GIÁC (BẮT BUỘC):\n"
             "- TUYỆT ĐỐI KHÔNG tự bịa số lượng, giá bán, mã SKU, hoặc sản phẩm không có trong DỮ LIỆU CÔNG CỤ (ví dụ không bịa RTX 5090 nếu kho không có).\n"
