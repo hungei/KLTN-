@@ -656,13 +656,25 @@ export default function PCBuilder() {
             </div>
 
             {/* 2. Compatibility Badge (Blue / Rose) */}
-            <div className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold border ${
-              isCompatible
-                ? 'bg-sky-500/10 border-sky-500/30 text-sky-600 dark:text-sky-400'
-                : 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400'
-            }`}>
+            <div
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold border ${
+                isCompatible
+                  ? 'bg-sky-500/10 border-sky-500/30 text-sky-600 dark:text-sky-400'
+                  : 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400'
+              }`}
+              title={
+                report?.engine === 'neo4j_knowledge_graph'
+                  ? 'Đã kiểm định tương thích trực tiếp bằng Đồ thị Tri thức Neo4j Knowledge Graph'
+                  : 'Kiểm tra tương thích phần cứng tự động'
+              }
+            >
               {isCompatible ? <CircleCheckBig className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
               <span>{isCompatible ? 'Tương thích 100%' : 'Có xung đột chân cắm'}</span>
+              {report?.engine === 'neo4j_knowledge_graph' && (
+                <span className="ml-1 rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400">
+                  Neo4j KG
+                </span>
+              )}
             </div>
 
             {/* 3. Wattage Badge (Orange) */}

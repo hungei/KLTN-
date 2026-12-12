@@ -572,6 +572,49 @@ async def get_sync_stats():
         "categories": stats
     }
 
+class BuildValidateRequest(BaseModel):
+    cpu: Optional[str] = None
+    mainboard: Optional[str] = None
+    ram: Optional[str] = None
+    gpu: Optional[str] = None
+    psu: Optional[str] = None
+    cooler: Optional[str] = None
+    case: Optional[str] = None
+    storage: Optional[str] = None
+
+
+@app.post("/api/v1/validate-build")
+async def validate_build_with_neo4j(payload: BuildValidateRequest):
+    """
+    Kiểm tra tương thích cấu hình PC trực tiếp bằng Neo4j Knowledge Graph (thuần Cypher, không gọi LLM, ~150-300ms).
+    Dùng chung 1 nguồn tri thức duy nhất (Single Source of Truth) cho cả AI Advisor và Phòng ráp PC 3D.
+    """
+    from src.database.cypher_queries import validate_pc_build_rules
+
+    res = await asyncio.to_thread(
+        validate_pc_build_rules,
+        cpu_name=payload.cpu,
+        main_name=payload.mainboard,
+        ram_name=payload.ram,
+        gpu_name=payload.gpu,
+        psu_name=payload.psu,
+        cooler_name=payload.cooler,
+        case_name=payload.case,
+    )
+    failed = list(res.get("failed_rules") or [])
+    warnings = list(res.get("warnings") or [])
+    passed = list(res.get("passed_rules") or [])
+    details = res.get("details") or {}
+    return {
+        "compatible": len(failed) == 0,
+        "errors": failed,
+        "warnings": warnings,
+        "passedRules": passed,
+        "details": details,
+        "engine": "neo4j_knowledge_graph",
+    }
+
+
 @app.get("/health")
 async def health_check():
     """
