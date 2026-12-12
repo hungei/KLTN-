@@ -717,7 +717,7 @@ class InMemoryStore:
                 target = self._storage_file
                 tmp_path = target.with_name(f"{target.name}.tmp.{os.getpid()}.{threading.get_ident()}")
                 with open(tmp_path, "w", encoding="utf-8") as f:
-                    json.dump(data, f, ensure_ascii=False, indent=2)
+                    json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
                     f.flush()
                     os.fsync(f.fileno())
                 os.replace(tmp_path, target)
@@ -797,11 +797,13 @@ class InMemoryStore:
                 for tx in data.get("sepay_transactions", [])
                 if isinstance(tx, dict) and tx.get("id") is not None
             }
-            self.payment_audit_logs = [
+            raw_audit_logs = [
                 PaymentAuditLog(**self._filter_dc(PaymentAuditLog, log))
                 for log in data.get("payment_audit_logs", [])
                 if isinstance(log, dict) and log.get("id") is not None
+                and not (log.get("event_type") == "reconciliation_run" and log.get("actor") == "auto_polling")
             ]
+            self.payment_audit_logs = raw_audit_logs[-300:]
             self.subscribers = data.get("subscribers", [])
             self.notifications = data.get("notifications", [])
             self.chat_sessions = {
@@ -2982,6 +2984,8 @@ class InMemoryStore:
             metadata=metadata or {},
         )
         self.payment_audit_logs.append(log)
+        if len(self.payment_audit_logs) > 300:
+            self.payment_audit_logs = self.payment_audit_logs[-300:]
         self.persist()
         return log
 

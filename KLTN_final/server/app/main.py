@@ -81,13 +81,21 @@ async def _realtime_bidirectional_watcher_loop():
             # Chỉ poll PostgreSQL ngoài mỗi 7.5s (3 tick) để không tải thừa DB
             if tick % 3 == 0:
                 await poll_external_db_changes_once(store)
-            unpaid_bank_orders = [
-                o
-                for o in list(store.orders.values())[-5:]
-                if getattr(o, "payment_method", "cod") != "cod"
-                and getattr(o, "payment_status", "unpaid") != "paid"
-                and o.status not in ("cancelled", "delivered")
-            ]
+            from datetime import datetime as _dt, timedelta as _td
+            cutoff = _dt.now() - _td(hours=2)
+            unpaid_bank_orders = []
+            for o in list(store.orders.values())[-5:]:
+                if (
+                    getattr(o, "payment_method", "cod") != "cod"
+                    and getattr(o, "payment_status", "unpaid") != "paid"
+                    and o.status not in ("cancelled", "delivered")
+                ):
+                    try:
+                        created_dt = _dt.fromisoformat(str(getattr(o, "created_at", "") or "").replace("Z", "").split("+")[0])
+                        if created_dt >= cutoff:
+                            unpaid_bank_orders.append(o)
+                    except Exception:
+                        unpaid_bank_orders.append(o)
             for uo in unpaid_bank_orders:
                 await sync_order_payment_from_sepay(uo)
         except Exception:

@@ -907,11 +907,14 @@ async def reconcile_with_sepay_api(
         "unsyncedOrderIds": unsynced_orders,
     }
 
-    store.add_payment_audit_log(
-        event_type="reconciliation_run",
-        action="run_payment_reconciliation",
-        actor=actor,
-        reason=f"Đối soát hoàn tất: {len(all_txs)} giao dịch, {len(unmatched)} chưa rõ đơn, {len(amount_mismatch)} lệch tiền.",
-        metadata=summary,
-    )
+    # Chỉ ghi audit log khi Admin bấm đối soát thủ công HOẶC thực sự phát hiện giao dịch mới
+    # (tránh phình hàng chục nghìn bản ghi payment_audit_logs gây đóng băng event loop khi auto_polling chạy nền)
+    if actor != "auto_polling" or newly_ingested > 0:
+        store.add_payment_audit_log(
+            event_type="reconciliation_run",
+            action="run_payment_reconciliation",
+            actor=actor,
+            reason=f"Đối soát hoàn tất: {len(all_txs)} giao dịch, {len(unmatched)} chưa rõ đơn, {len(amount_mismatch)} lệch tiền.",
+            metadata=summary,
+        )
     return summary
