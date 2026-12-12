@@ -43,28 +43,36 @@ def _get_pg_dsn() -> str:
     return raw.replace("postgresql+asyncpg://", "postgresql://")
 
 
+_MONGO_CLIENT = None
+_MONGO_LAST_FAIL_TS: float = 0.0
+_MONGO_RETRY_COOLDOWN_SEC: float = 300.0
+_LAST_LOCAL_WRITE_TS: float = 0.0
+
+
 def _get_mongo_uri() -> str:
-    return os.getenv("MONGO_URL", "mongodb://mongo:27017")
+    return (os.getenv("MONGO_URL") or "").strip()
 
 
 def _get_mongo_client():
-    global _MONGO_CLIENT
+    global _MONGO_CLIENT, _MONGO_LAST_FAIL_TS
     if _MONGO_CLIENT is not None:
         return _MONGO_CLIENT
+    import time as _t
+    now = _t.time()
+    if _MONGO_LAST_FAIL_TS and (now - _MONGO_LAST_FAIL_TS) < _MONGO_RETRY_COOLDOWN_SEC:
+        return None
+    uri = _get_mongo_uri()
+    if not uri:
+        _MONGO_LAST_FAIL_TS = now
+        return None
     try:
         from pymongo import MongoClient
-        uri = _get_mongo_uri()
-        try:
-            client = MongoClient(uri, serverSelectionTimeoutMS=2500)
-            client.admin.command("ping")
-            _MONGO_CLIENT = client
-            return _MONGO_CLIENT
-        except Exception:
-            client = MongoClient("mongodb://localhost:27017", serverSelectionTimeoutMS=2000)
-            client.admin.command("ping")
-            _MONGO_CLIENT = client
-            return _MONGO_CLIENT
+        client = MongoClient(uri, serverSelectionTimeoutMS=800, connectTimeoutMS=800)
+        client.admin.command("ping")
+        _MONGO_CLIENT = client
+        return _MONGO_CLIENT
     except Exception:
+        _MONGO_LAST_FAIL_TS = now
         return None
 
 
@@ -1334,6 +1342,9 @@ async def _async_sync_all(snapshot: dict, force_all: bool = False) -> None:
 
 def run_sync_now(snapshot: dict, force_all: bool = False) -> None:
     """Chạy đồng bộ trực tiếp (Synchronous) sang cả PostgreSQL và MongoDB."""
+    global _LAST_LOCAL_WRITE_TS
+    import time as _t
+    _LAST_LOCAL_WRITE_TS = _t.time()
     try:
         loop = asyncio.get_running_loop()
     except RuntimeError:
@@ -1345,12 +1356,14 @@ def run_sync_now(snapshot: dict, force_all: bool = False) -> None:
         done_evt = threading.Event()
 
         def _inline_worker():
+            global _LAST_LOCAL_WRITE_TS
             with _SYNC_LOCK:
                 try:
                     asyncio.run(_async_sync_all(snapshot, force_all=force_all))
                 except Exception as e:
                     print(f"[DB_SYNC] Inline sync error: {e}")
                 finally:
+                    _LAST_LOCAL_WRITE_TS = _t.time()
                     done_evt.set()
 
         t = threading.Thread(target=_inline_worker, daemon=True)
@@ -1378,6 +1391,11 @@ async def poll_external_db_changes_once(store: "InMemoryStore") -> bool:
     đổi trạng thái đơn hàng, sửa điểm/quyền người dùng), tự động nạp ngược vào InMemoryStore
     và đồng bộ sang DB còn lại!
     """
+    # Chống ghi đè ngược khi Web vừa mới lưu dữ liệu (chờ background sync ghi xong xuống PG)
+    import time as _t
+    if _LAST_LOCAL_WRITE_TS and (_t.time() - _LAST_LOCAL_WRITE_TS) < 6.0:
+        return False
+
     changed_from_pg = False
     changed_from_mongo = False
     dsn = _get_pg_dsn()
@@ -1507,10 +1525,14 @@ async def poll_external_db_changes_once(store: "InMemoryStore") -> bool:
         if conn:
             await conn.close()
 
-    # 2. Nếu không có thay đổi từ PG, kiểm tra thay đổi trực tiếp từ MongoDB Compass
-    if not changed_from_pg:
-        client = _get_mongo_client()
-        if client is not None:
+    # 2. Nếu không có thay đổi từ PG và có cấu hình MONGO_URL, kiểm tra MongoDB trong thread riêng (KHÔNG chặn event loop)
+    if not changed_from_pg and _get_mongo_uri():
+        def _poll_mongo_sync() -> bool:
+            nonlocal store
+            client = _get_mongo_client()
+            if client is None:
+                return False
+            local_changed = False
             try:
                 db = client["techshop"]
                 coupon_codes_changed_in_mongo = set()
@@ -1529,7 +1551,7 @@ async def poll_external_db_changes_once(store: "InMemoryStore") -> bool:
                                 if str(sp.get("code", "")).upper() == code:
                                     sp["quantity"] = c_obj.quantity
                                     sp["discountPercent"] = c_obj.discount_percent
-                            changed_from_mongo = True
+                            local_changed = True
 
                 for doc in db["spin_prizes"].find({}):
                     pid = str(doc.get("id") or "")
@@ -1542,7 +1564,7 @@ async def poll_external_db_changes_once(store: "InMemoryStore") -> bool:
                             sp["quantity"] = int(doc["quantity"])
                             if code in store.coupons:
                                 store.coupons[code].quantity = sp["quantity"]
-                            changed_from_mongo = True
+                            local_changed = True
 
                 for doc in db["products"].find({}, {"id": 1, "price": 1, "stock": 1, "name": 1}):
                     pid = int(doc.get("id") or 0)
@@ -1554,7 +1576,7 @@ async def poll_external_db_changes_once(store: "InMemoryStore") -> bool:
                         ):
                             p_obj.price = int(doc.get("price", p_obj.price))
                             p_obj.stock = int(doc.get("stock", p_obj.stock))
-                            changed_from_mongo = True
+                            local_changed = True
 
                 for doc in db["orders"].find({}):
                     oid = int(doc.get("id") or 0)
@@ -1567,7 +1589,7 @@ async def poll_external_db_changes_once(store: "InMemoryStore") -> bool:
                             o_obj.status = str(doc.get("status", o_obj.status))
                             o_obj.payment_status = str(doc.get("payment_status", "unpaid"))
                             store.check_and_award_order_points(o_obj)
-                            changed_from_mongo = True
+                            local_changed = True
 
                 for doc in db["notifications"].find({}):
                     nid = int(doc.get("id") or 0)
@@ -1582,7 +1604,7 @@ async def poll_external_db_changes_once(store: "InMemoryStore") -> bool:
                             n_obj["message"] = str(doc.get("message") or "")
                             n_obj["text"] = str(doc.get("message") or "")
                             n_obj["is_read"] = bool(doc.get("is_read", False))
-                            changed_from_mongo = True
+                            local_changed = True
 
                 for doc in db["users"].find({}):
                     uid = int(doc.get("id") or 0)
@@ -1594,9 +1616,12 @@ async def poll_external_db_changes_once(store: "InMemoryStore") -> bool:
                         ):
                             u_obj.role = str(doc.get("role", u_obj.role))
                             u_obj.points = int(doc.get("points", u_obj.points))
-                            changed_from_mongo = True
+                            local_changed = True
             except Exception:
                 pass
+            return local_changed
+
+        changed_from_mongo = await asyncio.to_thread(_poll_mongo_sync)
 
     if changed_from_pg or changed_from_mongo:
         _LAST_PG_HASHES.clear()

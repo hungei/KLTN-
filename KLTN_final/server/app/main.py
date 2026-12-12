@@ -73,10 +73,14 @@ async def _realtime_bidirectional_watcher_loop():
     2. Tự động kiểm tra biến động thanh toán SePay cho các đơn hàng chuyển khoản đang chờ (`unpaid`)
        để cập nhật trạng thái `paid` đồng bộ trên cả Web, DBeaver và MongoDB Compass.
     """
+    tick = 0
     while True:
         try:
             await asyncio.sleep(2.5)
-            await poll_external_db_changes_once(store)
+            tick += 1
+            # Chỉ poll PostgreSQL ngoài mỗi 7.5s (3 tick) để không tải thừa DB
+            if tick % 3 == 0:
+                await poll_external_db_changes_once(store)
             unpaid_bank_orders = [
                 o
                 for o in list(store.orders.values())[-5:]
