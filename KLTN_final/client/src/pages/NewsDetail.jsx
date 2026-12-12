@@ -323,10 +323,10 @@ export default function NewsDetail() {
                 <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0" />
                 <div className="text-xs">
                   <p className="font-bold text-slate-900 dark:text-white">
-                    Chuyên trang Tin tức & Đánh giá Công nghệ AI BUILD — AI BUILD
+                    Chuyên trang Tin tức & Đánh giá Công nghệ — AI BUILD
                   </p>
                   <p className="text-slate-500 dark:text-slate-400">
-                    Nội dung được kiểm duyệt và cập nhật tự động định kỳ trên hệ thống
+                    Biên tập và kiểm duyệt bởi đội ngũ kỹ thuật phần cứng AI BUILD
                   </p>
                 </div>
               </div>

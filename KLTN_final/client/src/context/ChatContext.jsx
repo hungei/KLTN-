@@ -148,17 +148,50 @@ export function ChatProvider({ children }) {
     refreshSessions()
   }, [refreshSessions])
 
-  // Lắng nghe thay đổi đăng nhập / đăng xuất để xóa sạch dữ liệu chat
+  const messagesRef = useRef(messages)
   useEffect(() => {
+    messagesRef.current = messages
+  }, [messages])
+
+  // Lắng nghe thay đổi đăng nhập / đăng xuất:
+  // - Đăng xuất hoặc đổi sang tài khoản khác -> xóa sạch lịch sử cũ để bảo mật
+  // - Đăng nhập từ trạng thái Khách (Guest -> User) -> GIỮ NGUYÊN đoạn chat đang tư vấn và tự lưu vào tài khoản
+  useEffect(() => {
+    const prevId = prevUserIdRef.current || null
     const currentId = user?.id || null
-    if (prevUserIdRef.current !== currentId) {
-      clearAllChat()
-      if (currentId) {
+    if (prevId !== currentId) {
+      if (prevId && !currentId) {
+        // Đăng xuất
+        clearAllChat()
+      } else if (prevId && currentId && prevId !== currentId) {
+        // Đổi sang tài khoản khác
+        clearAllChat()
         refreshSessions()
+      } else if (!prevId && currentId) {
+        // Khách vừa đăng nhập -> giữ nguyên đoạn chat đang có (VD: bấm Xem mô hình 3D rồi đăng nhập)
+        const guestMsgs = messagesRef.current || []
+        if (guestMsgs.length > 1) {
+          const firstUserMsg = guestMsgs.find(m => m.role === 'user' && m.text)
+          const title = firstUserMsg ? String(firstUserMsg.text).slice(0, 60) : 'Tư vấn cấu hình PC'
+          saveChatSession({
+            session_id: activeSessionId || undefined,
+            title,
+            messages: guestMsgs,
+          })
+            .then((saved) => {
+              if (saved?.id) setActiveSessionId(saved.id)
+              refreshSessions()
+            })
+            .catch(() => {
+              refreshSessions()
+            })
+        } else {
+          refreshSessions()
+        }
       }
       prevUserIdRef.current = currentId
     }
-  }, [user?.id, clearAllChat, refreshSessions])
+  }, [user?.id, activeSessionId, clearAllChat, refreshSessions])
 
   // Lắng nghe sự kiện đăng xuất tức thời
   useEffect(() => {

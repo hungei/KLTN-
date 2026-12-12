@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { useAuth } from '../context/AuthContext.jsx'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { Mail, Lock, Eye, EyeOff, Sparkles, ShieldCheck, Zap, BrainCircuit, Loader2 } from 'lucide-react'
 import { fadeSlideUp, EASE_PREMIUM } from '../utils/motion.js'
 import aiBuildLogo from '../assets/images/ai_build_logo.jpg'
@@ -15,6 +15,11 @@ const BENEFITS = [
 export default function Login() {
   const { login } = useAuth()
   const nav = useNavigate()
+  const location = useLocation()
+  const fromLoc = location.state?.from
+  const redirectTo = fromLoc?.pathname
+    ? `${fromLoc.pathname}${fromLoc.search || ''}${fromLoc.hash || ''}`
+    : '/'
 
   const [email,    setEmail]    = useState('')
   const [password, setPassword] = useState('')
@@ -28,7 +33,7 @@ export default function Login() {
     setLoading(true)
     try {
       await login(email, password)
-      nav('/')
+      nav(redirectTo, { replace: true })
     } catch (e) {
       setErr(e?.response?.data?.detail || 'Đăng nhập thất bại. Vui lòng kiểm tra lại.')
     } finally {

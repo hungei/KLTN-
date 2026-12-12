@@ -32,10 +32,10 @@ export default function InvoiceModal({ isOpen, onClose, order, currentUser }) {
   const [sentSuccess, setSentSuccess] = useState(false)
 
   useEffect(() => {
-    if (order?.customerEmail || currentUser?.email) {
-      setRecipientEmail(order?.customerEmail || currentUser?.email || '')
-    }
-  }, [order, currentUser])
+    if (!isOpen) return
+    setRecipientEmail(order?.customerEmail || currentUser?.email || '')
+    setSentSuccess(false)
+  }, [isOpen, order?.id])
 
   useEffect(() => {
     if (!isOpen) return

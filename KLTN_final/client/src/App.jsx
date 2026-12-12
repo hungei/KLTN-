@@ -77,6 +77,7 @@ import { ChatProvider } from './context/ChatContext.jsx'
 
 function GuestRoute({ children }) {
   const { user, loading } = useAuth()
+  const location = useLocation()
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0B0F19]">
@@ -85,7 +86,11 @@ function GuestRoute({ children }) {
     )
   }
   if (user) {
-    return <Navigate to={user.role === 'admin' ? '/admin' : '/'} replace />
+    const fromLoc = location.state?.from
+    const target = fromLoc?.pathname
+      ? `${fromLoc.pathname}${fromLoc.search || ''}${fromLoc.hash || ''}`
+      : (user.role === 'admin' ? '/admin' : '/')
+    return <Navigate to={target} replace />
   }
   return children
 }
