@@ -71,7 +71,16 @@ async def check_compatibility(payload: BuilderCompatibilityRequest):
         if resp.status_code == 200:
             kg = resp.json()
             kg_errors = list(kg.get("errors") or [])
-            kg_warnings = list(kg.get("warnings") or [])
+            # Lọc bỏ các cảnh báo nội bộ CSDL / gợi ý RAM đơn kênh gây nhiễu trên giao diện 3D
+            _noisy_warn_kw = (
+                "chưa đủ thông số xác thực trong csdl",
+                "không tìm thấy bản ghi tương ứng",
+                "cấu hình ram đơn kênh",
+            )
+            kg_warnings = [
+                w for w in (kg.get("warnings") or [])
+                if not any(k in str(w).lower() for k in _noisy_warn_kw)
+            ]
             # Giữ thêm cảnh báo khe M.2 từ kiểm tra cục bộ nếu có
             for lw in local_report.get("warnings") or []:
                 if "M.2" in lw and lw not in kg_warnings:

@@ -743,19 +743,13 @@ export default function PCBuilder() {
 
         {/* ── LEFT 8 COLS: 3D STUDIO VIEWPORT & TELEMETRY DECK ── */}
         <div className="lg:col-span-8 flex flex-col gap-4">
-          {/* Compatibility Errors / Warnings — pinned prominently ABOVE 3D Viewer */}
-          {report && ((report.errors && report.errors.length > 0) || (report.warnings && report.warnings.length > 0)) && (
+          {/* Compatibility Errors — chỉ hiện lỗi xung đột nghiêm trọng phía trên khung 3D, ẩn cảnh báo phụ gây rối */}
+          {report && report.errors && report.errors.length > 0 && (
             <div className="space-y-2">
-              {report.errors?.map((err, i) => (
+              {report.errors.map((err, i) => (
                 <div key={`err-${i}`} className="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/80 border-2 border-rose-300 dark:border-rose-700 px-3.5 py-2.5 rounded-xl shadow-sm">
                   <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
                   <span>{err}</span>
-                </div>
-              ))}
-              {report.warnings?.map((warn, i) => (
-                <div key={`warn-${i}`} className="flex items-center gap-2.5 text-xs font-semibold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 px-3.5 py-2 rounded-xl">
-                  <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span>{warn}</span>
                 </div>
               ))}
             </div>
