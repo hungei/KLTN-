@@ -288,16 +288,14 @@ export function ChatProvider({ children }) {
   }, [activeSessionId, sessions, stopGenerating])
 
   /**
-   * Xóa một đoạn chat trong lịch sử
+   * Xóa một đoạn chat trong lịch sử (Optimistic UI — phản hồi tức thì 0ms, đồng bộ xóa nền lên server)
    */
-  const removeSession = useCallback(async (sessionId) => {
-    try {
-      await deleteChatSession(sessionId)
-    } catch {}
+  const removeSession = useCallback((sessionId) => {
     setSessions(prev => prev.filter(s => s.id !== sessionId))
     if (activeSessionId === sessionId) {
       createNewSession()
     }
+    deleteChatSession(sessionId).catch(() => {})
   }, [activeSessionId, createNewSession])
 
   /**

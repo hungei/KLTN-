@@ -186,7 +186,7 @@ function OrderItemCard({ order, onStatusChange, onRefreshOrders }) {
     <>
       <motion.div
         variants={fadeSlideUp}
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-4"
+        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs space-y-3"
       >
         {/* Top Metadata Strip */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 pb-3 border-b border-slate-100 dark:border-slate-800 text-xs">
@@ -453,7 +453,7 @@ export default function OrderHistory() {
   if (!orders && !error) return <Loading />
 
   return (
-    <div className="page-container max-w-5xl mx-auto py-6 sm:py-10 space-y-5 sm:space-y-6">
+    <div className="page-container max-w-7xl mx-auto py-6 sm:py-10 space-y-5 sm:space-y-6">
       {/* Header & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -519,7 +519,7 @@ export default function OrderHistory() {
           </Link>
         </div>
       ) : (
-        <div className="space-y-4 sm:space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
           {filteredOrders.map(order => (
             <OrderItemCard
               key={order.id}
