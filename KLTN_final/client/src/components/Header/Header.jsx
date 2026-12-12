@@ -292,7 +292,7 @@ export default function Header() {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 8, scale: 0.98 }}
                     transition={{ duration: 0.18 }}
-                    className="absolute top-full left-0 mt-2 w-full bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden z-50 p-2"
+                    className="absolute top-full left-0 sm:left-auto sm:right-0 mt-2 w-[340px] sm:w-[420px] max-w-[92vw] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden overflow-x-hidden z-50 p-2"
                   >
                     <div className="flex items-center justify-between px-2 py-1 mb-1 border-b border-slate-100 dark:border-slate-800">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sản phẩm gợi ý</span>

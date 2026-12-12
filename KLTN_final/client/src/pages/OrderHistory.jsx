@@ -137,6 +137,10 @@ function OrderItemCard({ order, onStatusChange, onRefreshOrders }) {
   const [showInvoice, setShowInvoice] = useState(false)
   const [showQrModal, setShowQrModal] = useState(false)
 
+  useEffect(() => {
+    setLocalStatus(order.status || 'pending')
+  }, [order.status])
+
   const meta = STATUS_MAP[localStatus] || STATUS_MAP.pending
   const payBadge = PAYMENT_STATUS_BADGES[order.paymentStatus || 'unpaid'] || PAYMENT_STATUS_BADGES.unpaid
   const isPaidOrPartial = order.paymentStatus === 'paid' || order.paymentStatus === 'partially_paid'
@@ -422,6 +426,18 @@ export default function OrderHistory() {
 
   useEffect(() => {
     fetchOrders()
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        fetchOrders()
+      }
+    }
+    const handleFocus = () => fetchOrders()
+    window.addEventListener('focus', handleFocus)
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => {
+      window.removeEventListener('focus', handleFocus)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
   }, [])
 
   const handleStatusChange = (orderId, newStatus) => {

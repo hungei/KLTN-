@@ -76,6 +76,7 @@ QUY TẮC PHÂN TÍCH NGÂN SÁCH (budget):
 - "range": Nêu khoảng ("40-50 triệu", "từ 35 đến 45 củ") -> {"mode": "range", "min_vnd": 40000000, "max_vnd": 50000000}
 - "floor": Nêu ngưỡng sàn tối thiểu ("trên 30 triệu", "từ 30tr trở lên", "hơn 30 củ", "30tr+") -> {"mode": "floor", "min_vnd": 30000000, "max_vnd": null}
 - "unlimited": Không giới hạn tiền ("bất kể giá", "tẹt ga", "không giới hạn", "bao nhiêu cũng được", "tiền không thiếu", "khủng nhất") -> {"mode": "unlimited", "min_vnd": null, "max_vnd": null}
+- QUAN TRỌNG VỀ TIẾNG LÓNG / ƯỚC LƯỢNG MƠ HỒ: Nếu khách dùng cách nói ước lượng mơ hồ KHÔNG có con số cụ thể (VD: "dăm chục chiệu", "vài chục củ", "mấy chục triệu", "loanh quanh vài củ", hoặc viết sai chính tả/tiếng lóng dày đặc gây khó hiểu ngân sách), TUYỆT ĐỐI KHÔNG tự đoán một con số (như 10 triệu hay 50 triệu). BẮT BUỘC đặt `budget = {"mode": "none", "min_vnd": null, "max_vnd": null}`, `intent = "clarification_needed"`, và đưa `"budget"` vào `missing_info` để yêu cầu khách nhập lại rõ ràng hơn.
 
 QUY TẮC NỐI MẠCH CHỌN PHƯƠNG ÁN (KHI CÓ [CÁC PHƯƠNG ÁN ĐANG CHỜ KHÁCH CHỌN]):
 - Nếu có [CÁC PHƯƠNG ÁN ĐANG CHỜ KHÁCH CHỌN] (VD: Phương án 1: Nâng ngân sách / Phương án 2: Giữ nguyên ngân sách và đổi linh kiện cân bằng hơn) và khách hàng chọn một phương án — dù chọn theo số thứ tự ("hướng 2", "cách thứ 2", "làm theo hướng xử lý thứ 2", "chọn 1", "phương án 1", "ok cái 2") HAY chọn theo ý nghĩa ("giữ nguyên 30 triệu đổi linh kiện khác", "nâng ngân sách lên 32 triệu đi"):
@@ -238,6 +239,25 @@ def _sanitize_router_result(
         for m in (raw_missing if isinstance(raw_missing, list) else [])
         if str(m).strip().lower() in valid_missing
     ]
+
+    # Guard chống đoán sai ngân sách khi khách dùng tiếng lóng / ước lượng mơ hồ (VD: "dăm chục chiệu", "vài chục củ")
+    orig_low = (original_query or "").lower()
+    has_vague_slang_budget = bool(re.search(
+        r"\b(dăm\s*chục|vài\s*chục|mấy\s*chục|vài\s*củ|mấy\s*củ|dăm\s*ba\s*chục|loanh\s*quanh\s*chục)\b",
+        orig_low,
+    ))
+    has_explicit_budget_number = bool(re.search(
+        r"\b\d+(?:[.,]\d+)?\s*(?:tr|triệu|trieu|chiệu|chieu|củ|cu|m)\b",
+        orig_low,
+    ))
+    if has_vague_slang_budget and not has_explicit_budget_number:
+        b_mode = "none"
+        min_vnd = None
+        max_vnd = None
+        if intent in ("deep_consultation", "laptop_consultation", "desktop_consultation"):
+            intent = "clarification_needed"
+            if "budget" not in missing_info:
+                missing_info.insert(0, "budget")
 
     raw_selected_opt = parsed.get("selected_option_id")
     selected_option_id: Optional[str] = None

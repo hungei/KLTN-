@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import re
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -597,13 +598,20 @@ async def process_sepay_webhook(
                     from app.services.email_service import send_vat_invoice_email
                     user_obj = store.get_user(order.user_id)
                     if user_obj and getattr(user_obj, "email", None):
-                        send_vat_invoice_email(
-                            recipient_email=user_obj.email,
-                            order=order,
-                            user_name=getattr(user_obj, "full_name", None) or user_obj.email,
-                        )
+                        _rec_email = user_obj.email
+                        _rec_name = getattr(user_obj, "full_name", None) or user_obj.email
+                        def _send_invoice_bg():
+                            try:
+                                send_vat_invoice_email(
+                                    recipient_email=_rec_email,
+                                    order=order,
+                                    user_name=_rec_name,
+                                )
+                            except Exception as _bg_err:
+                                print(f"[SepayService] Gửi email hóa đơn VAT nền gặp lỗi: {_bg_err}")
+                        threading.Thread(target=_send_invoice_bg, daemon=True).start()
                 except Exception as _mail_err:
-                    print(f"[SepayService] Gửi email hóa đơn VAT tự động gặp lỗi: {_mail_err}")
+                    print(f"[SepayService] Khởi tạo luồng gửi email hóa đơn VAT lỗi: {_mail_err}")
         elif new_paid_total < required_amount:
             # Trường hợp B: Thanh toán thiếu
             order.payment_status = "partially_paid"
@@ -761,7 +769,7 @@ async def sync_order_payment_from_sepay(order: Order, force: bool = False) -> No
 
     token = (settings.sepay_api_token or "").strip()
     now = time.time()
-    if token and (force or (now - _LAST_REMOTE_SYNC_TS >= 2.5)):
+    if token and (force or (now - _LAST_REMOTE_SYNC_TS >= 1.5)):
         _LAST_REMOTE_SYNC_TS = now
         try:
             await reconcile_with_sepay_api(actor="auto_polling")
@@ -831,18 +839,21 @@ async def reconcile_with_sepay_api(
             f"https://my.sepay.vn/userapi/transactions/list?{qs}",
             f"{settings.sepay_api_base_url.rstrip('/')}/transactions?{qs}",
         ]
+        def _fetch_remote_json(target_url: str, bearer_token: str) -> dict:
+            req = urllib.request.Request(
+                target_url,
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {bearer_token}",
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                return json.loads(resp.read().decode("utf-8", errors="replace"))
+
         for url in api_urls:
             try:
-                req = urllib.request.Request(
-                    url,
-                    headers={
-                        "Content-Type": "application/json",
-                        "Authorization": f"Bearer {token}",
-                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-                    },
-                )
-                with urllib.request.urlopen(req, timeout=8) as resp:
-                    body = json.loads(resp.read().decode("utf-8", errors="replace"))
+                body = await asyncio.to_thread(_fetch_remote_json, url, token)
                 remote_txs = body.get("transactions") or body.get("data") or []
                 if isinstance(remote_txs, list) and len(remote_txs) > 0:
                     fetched_from_remote = len(remote_txs)

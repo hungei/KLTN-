@@ -125,12 +125,15 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
     setCountdown(INITIAL_TIME)
     setIsExpired(false)
     fetchFullPaymentInfo()
+    if (order?.paymentStatus !== 'paid') {
+      autoPollSePayBalance()
+    }
 
     const pollInterval = setInterval(() => {
       if (!successTriggeredRef.current) {
         autoPollSePayBalance()
       }
-    }, 2500)
+    }, 2000)
 
     const timer = setInterval(() => {
       setCountdown((prev) => {

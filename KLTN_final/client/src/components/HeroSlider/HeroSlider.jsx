@@ -11,6 +11,7 @@ import accessoriesHeroImg from '../../assets/images/accessories_hero.png'
 import aiBuildLogo from '../../assets/images/ai_build_logo.jpg'
 import componentCategoryImg from '../../assets/images/home-hardware/gpu.webp'
 import { fetchPublicPromotions } from '../../services/promotion.service.js'
+import { useToast } from '../../context/ToastContext.jsx'
 import './HeroSlider.css'
 
 const BANNER_SLIDES = [
@@ -99,6 +100,37 @@ export default function HeroSlider() {
   const touchStartX = useRef(0)
   const touchEndX = useRef(0)
   const navigate = useNavigate()
+  const { addToast } = useToast()
+
+  const handleCopyCoupon = (e, code) => {
+    e.stopPropagation()
+    if (!code) return
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(code).catch(() => {})
+    }
+    addToast(`Đã sao chép mã giảm giá: ${code}`, 'success')
+  }
+
+  const handleFeatureClick = (e, feat, slide) => {
+    e.stopPropagation()
+    const lower = String(feat || '').toLowerCase()
+    if (lower.includes('voucher') && slide.couponCode) {
+      handleCopyCoupon(e, slide.couponCode)
+      return
+    }
+    if (lower.includes('bảo hành')) {
+      navigate('/policy/bao-hanh')
+      return
+    }
+    if (lower.includes('giao hàng') || lower.includes('đổi trả') || lower.includes('1 đổi 1')) {
+      navigate('/policy/doi-tra')
+      return
+    }
+    if (lower.includes('trả góp')) {
+      navigate('/policy/tra-gop')
+      return
+    }
+  }
 
   useEffect(() => {
     let isMounted = true
@@ -240,12 +272,7 @@ export default function HeroSlider() {
                     <div
                       className="hero-coupon-pill"
                       title="Nhấn để copy mã giảm giá"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        if (navigator.clipboard) {
-                          navigator.clipboard.writeText(slide.couponCode)
-                        }
-                      }}
+                      onClick={(e) => handleCopyCoupon(e, slide.couponCode)}
                     >
                       <span>🎟️ Voucher:</span>
                       <span className="hero-coupon-code">{slide.couponCode}</span>
@@ -255,7 +282,12 @@ export default function HeroSlider() {
 
                   <div className="hero-slide-features">
                     {slide.features.map((feat, fIdx) => (
-                      <span key={fIdx} className="hero-feature-tag">
+                      <span
+                        key={fIdx}
+                        className="hero-feature-tag"
+                        style={{ cursor: 'pointer' }}
+                        onClick={(e) => handleFeatureClick(e, feat, slide)}
+                      >
                         <CheckCircle2 className="hero-feature-icon" aria-hidden="true" />
                         {feat}
                       </span>

@@ -73,34 +73,148 @@ export default function Compare() {
     return map
   }, [compareList])
 
-  // Spec definition matrix matching Reference Image 1
-  const SPEC_SECTIONS = [
-    {
-      title: 'Thông số Sản phẩm',
-      rows: [
-        { label: 'Hãng sản xuất', get: p => p.brand || p.technicalAttributes?.brand || 'Chính hãng' },
-        { label: 'Danh mục', get: p => (p.category === 'laptop' ? 'Notebook / Laptop' : p.category === 'pc' ? 'Máy tính bộ PC' : 'Linh kiện phần cứng') },
-        { label: 'Mã sản phẩm (SKU)', get: p => p.sku || `LP-${p.id}` },
-      ],
-    },
-    {
-      title: 'Vi xử lý & Bộ nhớ',
-      rows: [
-        { label: 'Bộ vi xử lý (CPU)', get: p => p.technicalAttributes?.cpu || p.technicalAttributes?.series || p.specs?.cpu || p.cpu || 'Intel Core / AMD Ryzen' },
-        { label: 'Dung lượng RAM', get: p => p.technicalAttributes?.ram || p.technicalAttributes?.memory_type || p.specs?.ramType || p.ram || '16GB DDR5' },
-        { label: 'Card đồ họa (GPU)', get: p => p.technicalAttributes?.gpu || p.technicalAttributes?.gpuSeries || p.specs?.vramGb ? `RTX ${p.specs?.vramGb || ''}GB` : (p.vga || 'Đồ họa tích hợp / RTX') },
-        { label: 'Ổ cứng lưu trữ', get: p => p.technicalAttributes?.storage || p.technicalAttributes?.storageType || p.storage || '512GB NVMe PCIe SSD' },
-      ],
-    },
-    {
-      title: 'Màn hình & Điện năng',
-      rows: [
-        { label: 'Màn hình hiển thị', get: p => p.technicalAttributes?.screen || p.technicalAttributes?.display || (p.category === 'laptop' ? '15.6" FHD IPS chống chói' : 'Tùy chọn theo cấu hình') },
-        { label: 'Chuẩn Socket / Khe cắm', get: p => p.technicalAttributes?.socket || p.specs?.socket || p.technicalAttributes?.form_factor || 'Chuẩn quốc tế' },
-        { label: 'Công suất tiêu thụ', get: p => (p.estimatedWattage ? `${p.estimatedWattage}W` : p.technicalAttributes?.wattage ? `${p.technicalAttributes.wattage}W` : p.specs?.wattage ? `${p.specs.wattage}W` : 'Tiết kiệm điện năng') },
-      ],
-    },
-  ]
+  // Spec definition matrix — hiển thị đúng thông số thật theo từng loại sản phẩm, KHÔNG bịa cấu hình Laptop cho linh kiện rời
+  const SPEC_SECTIONS = useMemo(() => {
+    const hasSystemDevice = compareList.some(p => p.category === 'laptop' || p.category === 'pc')
+
+    const COMP_TYPE_LABELS = {
+      cpu: 'Vi xử lý (CPU)',
+      gpu: 'Card đồ họa (VGA)',
+      motherboard: 'Bo mạch chủ (Mainboard)',
+      ram: 'Bộ nhớ RAM',
+      storage: 'Ổ cứng SSD/HDD',
+      psu: 'Nguồn máy tính (PSU)',
+      case: 'Vỏ thùng Case',
+      cooler: 'Tản nhiệt CPU',
+      cpu_cooler: 'Tản nhiệt CPU',
+      monitor: 'Màn hình',
+      keyboard: 'Bàn phím',
+      mouse: 'Chuột máy tính',
+      audio: 'Tai nghe & Âm thanh',
+    }
+
+    const ATTR_LABELS = {
+      cpu: 'Bộ vi xử lý (CPU)',
+      gpu: 'Card đồ họa (GPU)',
+      ram: 'Bộ nhớ RAM',
+      storage: 'Ổ cứng lưu trữ',
+      display: 'Màn hình hiển thị',
+      screen: 'Màn hình hiển thị',
+      socket: 'Chuẩn Socket',
+      chipset: 'Chipset',
+      form_factor: 'Chuẩn kích thước',
+      memory_type: 'Chuẩn RAM',
+      capacity: 'Dung lượng',
+      bus_speed: 'Tốc độ Bus',
+      wattage: 'Công suất danh định',
+      cong_suat_w: 'Công suất danh định',
+      chuan_nguon: 'Chuẩn nguồn',
+      chung_nhan_hieu_suat: 'Chứng nhận hiệu suất',
+      chieu_dai_psu_mm: 'Chiều dài nguồn',
+      hang_gpu: 'Hãng chip GPU',
+      dong_gpu: 'Dòng GPU',
+      dung_luong_vram_gb: 'Dung lượng VRAM',
+      cong_suat_tieu_thu_w: 'Công suất tiêu thụ (TDP)',
+      cong_suat_nguon_khuyen_nghi_w: 'Nguồn khuyến nghị',
+      chieu_dai_gpu_mm: 'Chiều dài card (mm)',
+      so_luong_khe_ram: 'Số khe cắm RAM',
+      chuan_ram: 'Chuẩn RAM hỗ trợ',
+      so_luong_khe_m2: 'Số khe M.2',
+      kich_thuoc_mainboard: 'Kích thước Mainboard',
+      socket_ho_tro: 'Socket hỗ trợ',
+      loai_tan_nhiet: 'Loại tản nhiệt',
+      tdp_w: 'TDP',
+      weight: 'Trọng lượng',
+      battery: 'Pin',
+      warranty: 'Bảo hành',
+    }
+
+    const formatAttrVal = (key, val) => {
+      if (val == null || val === '') return '—'
+      if (Array.isArray(val)) return val.join(', ')
+      if (typeof val === 'object') return JSON.stringify(val)
+      const str = String(val).trim()
+      if (!str) return '—'
+      if ((key === 'wattage' || key === 'cong_suat_w' || key === 'cong_suat_tieu_thu_w' || key === 'cong_suat_nguon_khuyen_nghi_w' || key === 'tdp_w') && /^\d+$/.test(str)) {
+        return `${str}W`
+      }
+      if (key === 'dung_luong_vram_gb' && /^\d+$/.test(str)) return `${str} GB`
+      if (key.endsWith('_mm') && /^\d+$/.test(str)) return `${str} mm`
+      return str
+    }
+
+    const sections = [
+      {
+        title: 'Thông tin chung',
+        rows: [
+          { label: 'Hãng sản xuất', get: p => p.brand || p.technicalAttributes?.brand || 'Chính hãng' },
+          {
+            label: 'Danh mục / Phân loại',
+            get: p => {
+              const ct = (p.componentType || '').toLowerCase()
+              if (COMP_TYPE_LABELS[ct]) return COMP_TYPE_LABELS[ct]
+              if (p.category === 'laptop') return 'Notebook / Laptop'
+              if (p.category === 'pc') return 'Máy tính bộ PC'
+              return 'Linh kiện phần cứng'
+            },
+          },
+          { label: 'Mã sản phẩm (SKU)', get: p => p.sku || `SP-${p.id}` },
+          { label: 'Tình trạng kho', get: p => ((p.stock ?? 0) > 0 ? `Còn hàng (${p.stock})` : 'Tạm hết hàng') },
+        ],
+      },
+    ]
+
+    if (hasSystemDevice) {
+      sections.push({
+        title: 'Cấu hình Laptop / PC',
+        rows: [
+          { label: 'Bộ vi xử lý (CPU)', get: p => p.technicalAttributes?.cpu || p.technicalAttributes?.series || p.specs?.cpu || p.cpu || '—' },
+          { label: 'Bộ nhớ RAM', get: p => p.technicalAttributes?.ram || p.technicalAttributes?.memory_type || p.specs?.ramType || p.ram || '—' },
+          { label: 'Card đồ họa (GPU)', get: p => p.technicalAttributes?.gpu || p.technicalAttributes?.gpuSeries || (p.specs?.vramGb ? `${p.specs.vramGb}GB VRAM` : (p.vga || '—')) },
+          { label: 'Ổ cứng lưu trữ', get: p => p.technicalAttributes?.storage || p.technicalAttributes?.storageType || p.storage || '—' },
+          { label: 'Màn hình hiển thị', get: p => p.technicalAttributes?.screen || p.technicalAttributes?.display || '—' },
+        ],
+      })
+    }
+
+    // Gom tất cả thông số kỹ thuật thật từ technicalAttributes của các sản phẩm đang so sánh
+    const hiddenKeys = new Set(['brand', 'source', 'sourceurl', 'referenceurl', 'vendor', 'sourceprice', 'url'])
+    const usedKeys = new Set(hasSystemDevice ? ['cpu', 'gpu', 'ram', 'storage', 'display', 'screen'] : [])
+    const dynamicKeys = []
+    compareList.forEach(p => {
+      const attrs = p.technicalAttributes || {}
+      Object.keys(attrs).forEach(k => {
+        const kl = k.toLowerCase()
+        if (hiddenKeys.has(kl) || usedKeys.has(kl)) return
+        const v = attrs[k]
+        if (v == null || v === '' || (Array.isArray(v) && v.length === 0)) return
+        usedKeys.add(kl)
+        dynamicKeys.push(k)
+      })
+    })
+
+    const techRows = dynamicKeys.slice(0, 12).map(key => ({
+      label: ATTR_LABELS[key] || ATTR_LABELS[key.toLowerCase()] || key.replace(/_/g, ' '),
+      get: p => formatAttrVal(key, p.technicalAttributes?.[key]),
+    }))
+
+    const hasWattage = compareList.some(p => Number(p.estimatedWattage || 0) > 0)
+    if (hasWattage) {
+      techRows.push({
+        label: 'Công suất tiêu thụ ước tính',
+        get: p => (Number(p.estimatedWattage || 0) > 0 ? `${p.estimatedWattage}W` : '—'),
+      })
+    }
+
+    if (techRows.length > 0) {
+      sections.push({
+        title: 'Thông số kỹ thuật chi tiết',
+        rows: techRows,
+      })
+    }
+
+    return sections
+  }, [compareList])
 
   const availableToAdd = allProducts.filter(
     p => !compareList.some(c => c.id === p.id) &&

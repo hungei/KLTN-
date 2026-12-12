@@ -1,13 +1,62 @@
 import { requestJson } from './api.js'
 
+const CACHE_TTL_MS = 30_000
+const _productsCache = new Map()
+const _inflightRequests = new Map()
+
+function _buildCacheKey(prefix, params = {}) {
+  const entries = Object.entries(params || {})
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .sort(([a], [b]) => a.localeCompare(b))
+  return `${prefix}:${JSON.stringify(entries)}`
+}
+
+export function invalidateProductsCache() {
+  _productsCache.clear()
+}
+
 export async function getProducts(params = {}) {
-  const { data } = await requestJson('get', '/products', { params })
-  return data
+  const key = _buildCacheKey('products', params)
+  const now = Date.now()
+  const cached = _productsCache.get(key)
+  if (cached && now - cached.ts < CACHE_TTL_MS) {
+    return cached.data
+  }
+  if (_inflightRequests.has(key)) {
+    return _inflightRequests.get(key)
+  }
+  const promise = requestJson('get', '/products', { params })
+    .then(({ data }) => {
+      _productsCache.set(key, { ts: Date.now(), data })
+      return data
+    })
+    .finally(() => {
+      _inflightRequests.delete(key)
+    })
+  _inflightRequests.set(key, promise)
+  return promise
 }
 
 export async function getFeaturedProducts(limit = 4) {
-  const { data } = await requestJson('get', '/products/featured', { params: { limit } })
-  return data
+  const key = _buildCacheKey('featured', { limit })
+  const now = Date.now()
+  const cached = _productsCache.get(key)
+  if (cached && now - cached.ts < CACHE_TTL_MS) {
+    return cached.data
+  }
+  if (_inflightRequests.has(key)) {
+    return _inflightRequests.get(key)
+  }
+  const promise = requestJson('get', '/products/featured', { params: { limit } })
+    .then(({ data }) => {
+      _productsCache.set(key, { ts: Date.now(), data })
+      return data
+    })
+    .finally(() => {
+      _inflightRequests.delete(key)
+    })
+  _inflightRequests.set(key, promise)
+  return promise
 }
 
 export async function getProduct(id) {

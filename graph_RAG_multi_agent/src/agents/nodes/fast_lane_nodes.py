@@ -607,6 +607,19 @@ def node_clarification_handler(state: PCBuildState) -> Dict[str, Any]:
     if "budget" not in missing_info:
         missing_info.insert(0, "budget")
 
+    # Nếu câu hỏi dùng nhiều tiếng lóng / ước lượng mơ hồ khiến chưa rõ ngân sách -> phản hồi nhanh, lịch sự hướng dẫn nhập lại rõ ràng
+    orig_low = (orig_query or "").lower()
+    if re.search(r"\b(dăm\s*chục|vài\s*chục|mấy\s*chục|vài\s*củ|mấy\s*củ|dăm\s*ba\s*chục|loanh\s*quanh\s*chục)\b", orig_low) and not re.search(r"\b\d+(?:[.,]\d+)?\s*(?:tr|triệu|trieu|chiệu|chieu|củ|cu|m)\b", orig_low):
+        slang_reply = (
+            "Mình nhận thấy yêu cầu của bạn có dùng cách diễn đạt ước lượng/tiếng lóng nên mình chưa xác định chính xác mức ngân sách bạn mong muốn.\n\n"
+            "Để mình tư vấn bộ cấu hình chuẩn xác và tối ưu nhất, bạn vui lòng nhập lại rõ ràng hơn bằng tiếng Việt phổ thông kèm **mức ngân sách cụ thể** (ví dụ: *\"Build PC 45 triệu làm AI, 3D và chơi game\"* hoặc *\"Build PC khoảng 50 triệu, chưa gồm màn hình\"*) nhé!"
+        )
+        return {
+            "final_response": slang_reply,
+            "execution_route": "langgraph_clarification_needed",
+            "needs_clarification": True,
+        }
+
     # Tra cứu linh kiện cụ thể (nếu khách có nhắc) trực tiếp từ Neo4j
     resolved_items: Dict[str, Dict[str, Any]] = {}
     try:

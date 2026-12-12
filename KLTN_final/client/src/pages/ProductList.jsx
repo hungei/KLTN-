@@ -221,7 +221,18 @@ export default function ProductList() {
     }
     if (priceMin > 0) copy = copy.filter(p => Number(p.price) >= priceMin)
     if (priceMax > 0) copy = copy.filter(p => Number(p.price) <= priceMax)
-    if (brand) copy = copy.filter(p => (p.brand || '').toUpperCase() === brand.toUpperCase())
+    if (brand) {
+      const bUp = brand.trim().toUpperCase()
+      copy = copy.filter(p => {
+        const pb = (p.brand || '').trim().toUpperCase()
+        if (pb === bUp) return true
+        const haystack = `${p.name || ''} ${p.description || ''} ${JSON.stringify(p.technicalAttributes || {})}`
+        if (bUp === 'NVIDIA') return /nvidia|geforce|\brtx\b|\bgtx\b/i.test(haystack)
+        if (bUp === 'AMD') return /\bamd\b|radeon|ryzen|\brx\s*\d{3,4}/i.test(haystack)
+        if (bUp === 'INTEL') return /\bintel\b|core\s*i[3579]|core\s*ultra/i.test(haystack)
+        return false
+      })
+    }
     if (selectedTheme) {
       const tf = THEME_FILTERS.find(t => t.key === selectedTheme)
       if (tf) copy = copy.filter(p => tf.keyword.test(p.name + ' ' + (p.description || '')))
@@ -716,7 +727,11 @@ export default function ProductList() {
                             <Link to={`/products/${p.id}`} className="text-sm font-bold text-slate-900 dark:text-white hover:text-indigo-600 line-clamp-1">
                               {p.name}
                             </Link>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">{p.description}</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
+                              {(p.description || '')
+                                .replace(/Linh kiện gắn mô hình 3D thực tế\s*\([^)]*\.glb\)/gi, 'Linh kiện chính hãng, hỗ trợ mô phỏng 3D trực quan trong PC Builder.')
+                                .replace(/\s*\(\/models\/[^)]+\.glb\)/gi, '')}
+                            </p>
                           </div>
                         </div>
 

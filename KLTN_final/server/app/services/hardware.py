@@ -38,6 +38,16 @@ def serialize_product(product: Product) -> dict[str, Any]:
     review_count = len(rev_ratings)
     avg_rating = round(sum(rev_ratings) / review_count, 1) if review_count > 0 else 0.0
 
+    clean_description = str(product.description or "")
+    if "/models/" in clean_description or ".glb" in clean_description.lower():
+        clean_description = re.sub(
+            r"Linh kiện gắn mô hình 3D thực tế\s*\([^)]*\.glb\)",
+            "Linh kiện chính hãng, hỗ trợ mô phỏng 3D trực quan trong PC Builder.",
+            clean_description,
+            flags=re.IGNORECASE,
+        )
+        clean_description = re.sub(r"\s*\(/models/[^)]+\.glb\)", "", clean_description, flags=re.IGNORECASE).strip()
+
     return {
         "id": product.id,
         "name": product.name,
@@ -49,7 +59,7 @@ def serialize_product(product: Product) -> dict[str, Any]:
         "rating": avg_rating,
         "avgRating": avg_rating,
         "reviewCount": review_count,
-        "description": product.description,
+        "description": clean_description,
         "productType": product.product_type,
         "componentType": product.component_type,
         "technicalAttributes": clean_specs,

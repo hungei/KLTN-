@@ -146,12 +146,32 @@ export default function ProductDetail() {
         }
 
         // Load reviews and related products in parallel
+        const relatedParams = prod.category ? { category: prod.category } : {}
+        if (prod.componentType) relatedParams.component_type = prod.componentType
         Promise.all([
           getReviews(id),
-          getProducts({ type: prod.category })
+          getProducts(relatedParams)
         ]).then(([revs, all]) => {
           setReviews(revs)
-          setRelated(all.filter(x => x.id !== prod.id).slice(0, 4))
+          const list = Array.isArray(all) ? all : (all?.items || [])
+          const prodPrice = Number(prod.price || 0)
+          const prodComp = (prod.componentType || '').toLowerCase()
+          const candidates = list.filter(x => {
+            if (String(x.id) === String(prod.id)) return false
+            const price = Number(x.price || 0)
+            const stock = Number(x.stock ?? 0)
+            const nameTrim = String(x.name || '').trim()
+            if (price < 50000 || stock <= 0) return false
+            if (nameTrim.length < 4 || /^\d+$/.test(nameTrim)) return false
+            return true
+          })
+          // Ưu tiên cùng loại linh kiện (nếu có) và sắp xếp theo mức giá gần nhất cùng phân khúc
+          const sameComp = prodComp
+            ? candidates.filter(x => (x.componentType || '').toLowerCase() === prodComp)
+            : candidates
+          const pool = sameComp.length >= 4 ? sameComp : candidates
+          pool.sort((a, b) => Math.abs(Number(a.price || 0) - prodPrice) - Math.abs(Number(b.price || 0) - prodPrice))
+          setRelated(pool.slice(0, 4))
         }).catch(() => {})
       })
       .catch(() => setP(null))
