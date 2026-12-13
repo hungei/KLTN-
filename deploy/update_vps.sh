@@ -61,6 +61,15 @@ touch "$STORE_ENV"
 if ! grep -q "^POSTGRES_URL=" "$STORE_ENV"; then
   echo "POSTGRES_URL=postgresql+asyncpg://techshop:techshop@127.0.0.1:5432/techshop" >> "$STORE_ENV"
 fi
+if ! grep -q "^MONGO_URL=" "$STORE_ENV"; then
+  echo "MONGO_URL=mongodb://127.0.0.1:27017" >> "$STORE_ENV"
+fi
+
+AI_ENV="$APP_DIR/graph_RAG_multi_agent/.env"
+touch "$AI_ENV"
+if ! grep -q "^MONGO_URI=" "$AI_ENV"; then
+  echo "MONGO_URI=mongodb://127.0.0.1:27017" >> "$AI_ENV"
+fi
 
 # 5. Khoi dong lai PM2 services va kiem tra Health Check
 echo "[5/5] Restart PM2 services (ai-advisor & store-api)..."
