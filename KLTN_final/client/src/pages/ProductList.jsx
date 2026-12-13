@@ -307,9 +307,6 @@ export default function ProductList() {
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
               {categoryName}
             </h1>
-            <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">
-              {loading ? 'Đang cập nhật...' : `${items.length} sản phẩm`}
-            </span>
           </div>
         </div>
 
