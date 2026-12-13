@@ -1877,46 +1877,49 @@ def node_critic_debate(state: PCBuildState) -> Dict[str, Any]:
                     f"[PSU SUFFICIENCY] ⚠️ Cảnh báo công suất nguồn (Đồ thị SUFFICIENT_FOR): {psu_gpu_synergy.get('reason')}"
                 )
 
-        # 3B. KIỂM TOÁN TẢN NHIỆT & NHIỆT ĐỘ CPU (THERMAL AUDIT & CAN_COOL_CPU) - 🔴 CRITICAL
+        # 3B. KIỂM TOÁN TẢN NHIỆT & HÀM MỤC TIÊU ĐA TIÊU CHÍ (PL2 THỰC TẾ, TỶ TRỌNG NGÂN SÁCH, VRAM, RAM 32GB, CPU-F)
+        from src.services.build_optimizer import evaluate_build_objective
         cooler_name = components.get("Cooler")
         cooler_comp = get_component_by_name(cooler_name) if cooler_name else None
-        cooler_price = _get_comp_price(cooler_name) if cooler_name else 0
         c_name_lower = (cpu_name or "").lower()
-        cooler_name_lower = (cooler_name or "").lower()
         is_k_series = any(k in c_name_lower for k in ["13600k", "14600k", "13700k", "14700k", "13900k", "14900k", "12600k", "12700k", "12900k"])
-        is_high_tdp_cpu = (tdp_cpu >= 125) or is_k_series
 
         if cooler_name and cpu_name:
             cool_synergy = check_cooler_cpu_compatibility(cooler_name, cpu_name)
             if cool_synergy.get("status") == "INCOMPATIBLE_COOLING_CAPACITY":
                 criticals.append(
-                    f"[THERMAL AUDIT] 🔴 Quá nhiệt CPU nghiêm trọng (Đồ thị CAN_COOL_CPU): {cool_synergy.get('reason')} "
-                    f"Chắc chắn dẫn đến Thermal Throttling nặng và sập nguồn khi vừa chơi game vừa tải nặng. "
-                    f"Yêu cầu bắt buộc: Dùng tản khí tháp đôi 6 ống đồng hoặc tản nước AIO 240mm/360mm."
+                    f"[THERMAL AUDIT] 🔴 Quá nhiệt CPU nghiêm trọng (Đồ thị CAN_COOL_CPU): {cool_synergy.get('reason')}"
                 )
             elif cool_synergy.get("status") == "INCOMPATIBLE_SOCKET":
                 criticals.append(
                     f"[THERMAL SOCKET] 🔴 Lỗi chân Socket tản nhiệt: {cool_synergy.get('reason')}"
                 )
-            elif is_high_tdp_cpu:
-                is_cheap_or_mini_cooler = (
-                    cooler_price < 500_000
-                    or any(m in cooler_name_lower for m in ["ice200", "ice 200", "cr-1000", "cr1000", "se-214", "se214", "t20", "mini", "92mm"])
-                )
-                has_dual_tower_or_aio = (
-                    any(aio in cooler_name_lower for aio in ["240", "360", "aio", "liquid", "nước", "hyper 620", "620s", "ak620", "ag620", "pa120", "ps120", "nh-d15"])
-                    or (cooler_price >= 800_000 and "tháp đôi" in cooler_name_lower)
-                    or cool_synergy.get("direct_can_cool")
-                )
-                if is_cheap_or_mini_cooler and not has_dual_tower_or_aio:
-                    criticals.append(
-                        f"[THERMAL AUDIT] 🔴 Quá nhiệt CPU nghiêm trọng: Tản nhiệt giải nhiệt dưới 95W không thể gánh CPU '{cpu_name}' "
-                        f"ăn điện tải nặng PL2 > 180W ({tdp_cpu}W). Yêu cầu bắt buộc: Phải dùng tản khí tháp đôi hoặc tản nước AIO 240/360mm."
-                    )
-                else:
-                    notes.append(f"[THERMAL] Giải pháp tản nhiệt '{cooler_name}' đáp ứng tốt công suất thoát nhiệt của CPU '{cpu_name}'.")
             elif cool_synergy.get("direct_can_cool"):
-                notes.append(f"[THERMAL] Đồ thị CAN_COOL_CPU xác nhận: Tản nhiệt '{cooler_name}' đáp ứng hoàn hảo công suất giải nhiệt CPU '{cpu_name}'.")
+                notes.append(f"[THERMAL] Đồ thị CAN_COOL_CPU xác nhận: Tản nhiệt '{cooler_name}' đáp ứng tốt CPU '{cpu_name}'.")
+
+        comp_prices_map = {k: _get_comp_price(v) for k, v in components.items() if v}
+        u_prefs_crit = extract_user_build_preferences(state.get("user_query", ""))
+        fixed_crit_cats = set((u_prefs_crit.get("fixed_components") or {}).keys())
+        obj_eval = evaluate_build_objective(
+            components=components,
+            prices=comp_prices_map,
+            budget_vnd=budget_ceiling,
+            workload_type=workload_type,
+            user_query=state.get("user_query", ""),
+            workload_profile=wp,
+            fixed_cats=fixed_crit_cats,
+            cpu_node=cpu_comp,
+            gpu_node=gpu_comp,
+            ram_node=ram_comp,
+        )
+        cand["objective_score"] = obj_eval["score"]
+        cand["objective_metrics"] = obj_eval["metrics"]
+        for oc in obj_eval.get("criticals", []):
+            if oc not in criticals:
+                criticals.append(oc)
+        for ow in obj_eval.get("warnings", []):
+            if ow not in warnings:
+                warnings.append(ow)
 
         # 3C. KIỂM TOÁN BO MẠCH CHỦ vs CPU (VRM POWER PHASE) - 🔴 CRITICAL
         main_name = components.get("Mainboard")
@@ -2570,19 +2573,6 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                         selected_psu = safe_psus[0]["name"]
                 if selected_psu:
                     build["PSU"] = selected_psu
-                selected_psu = None
-                for p_name in preferred_psus:
-                    p_obj = get_component_by_name(p_name)
-                    if p_obj and (p_obj.get("wattage_w") or 0) >= target_w:
-                        selected_psu = p_obj["name"]
-                        break
-                if not selected_psu:
-                    psus = get_components_by_category("PSU", max_price=4_500_000, sort_by="value", limit=20)
-                    safe_psus = [p for p in psus if (p.get("wattage_w") or 0) >= target_w]
-                    if safe_psus:
-                        selected_psu = safe_psus[0]["name"]
-                if selected_psu:
-                    build["PSU"] = selected_psu
 
             # 2. Khắc phục lỗi VRAM thiếu hụt hoặc tràn VRAM ở 2K Ultrawide / 4K hoặc 3D Render
             elif ("[VRAM]" in issue or "Tràn bộ nhớ VRAM" in issue or "[3D GPU VRAM]" in issue) and "GPU" not in user_fixed_comps:
@@ -2999,11 +2989,26 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                             remaining_budget -= price_diff
                             break
 
-        # Tự động đồng bộ và sửa chữa toàn bộ xung đột phần cứng (4 quan hệ Neo4j) và ngân sách
-        build = validate_and_repair_build(build, budget_ceiling, workload_type=workload_type, strategy=build_key)
-        # BẮT BUỘC truyền fixed_categories & brand_preferences để KHÔNG BAO GIỜ ghi đè linh kiện khách đã chỉ định (VD: RTX 3060)
+        # Tự động tối ưu hóa theo Vector nhu cầu 4 chiều (CPU-F, PL2 Cooler, VRAM >= 12GB, RAM 32GB)
         owned_cats_ref = {categorize_owned_component(c) for c in (state.get("owned_components") or []) if categorize_owned_component(c)}
         fixed_cats_ref = set(user_fixed_comps.keys()) | owned_cats_ref
+        try:
+            from src.services.build_optimizer import apply_objective_refinements
+            apply_objective_refinements(
+                build=build,
+                budget_vnd=budget_ceiling,
+                workload_type=workload_type,
+                user_query=u_query,
+                workload_profile=wp,
+                fixed_cats=fixed_cats_ref,
+                get_price_fn=_get_comp_price,
+                get_component_fn=get_component_by_name,
+                neo4j_query_fn=neo4j_db.execute_query,
+            )
+        except Exception as _opt_err:
+            print(f"[Refiner] Objective refinement warning: {_opt_err}")
+
+        # Tự động đồng bộ và sửa chữa toàn bộ xung đột phần cứng (4 quan hệ Neo4j) và ngân sách (1 lượt duy nhất)
         build = validate_and_repair_build(
             build,
             budget_ceiling,
