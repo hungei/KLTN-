@@ -49,7 +49,7 @@ Nhiệm vụ: Đọc NGỮ CẢNH HỘI THOẠI, YÊU CẦU ĐANG CHỜ LÀM RÕ
 DANH SÁCH 15 INTENT HỢP LỆ (CHỌN ĐÚNG 1):
 1. "deep_consultation": Muốn build/ráp/làm/mần trọn bộ PC tùy chỉnh ĐÃ CÓ thông tin ngân sách (kể cả ngưỡng sàn như "trên 30 triệu", khoảng "40-50tr", hay không giới hạn như "bất kể giá", "tẹt ga"), HOẶC chỉnh sửa/nâng/hạ/chốt phương án/xin cấu hình khác dựa trên cấu hình PC đang bàn trong phiên.
 2. "clarification_needed": Khách muốn xin TƯ VẤN CHỌN MUA ("nên mua cái nào", "tư vấn giúp mình...") cho Build PC, Laptop, PC lắp sẵn, Màn hình, Chuột, Bàn phím, Tai nghe hoặc Nâng cấp linh kiện nhưng CHƯA nêu ngân sách (trừ khi khách hỏi đích danh 1 mã sản phẩm cụ thể, hỏi giá/thông số, hoặc hỏi mẫu "rẻ nhất / đắt nhất / mới nhất"). Tuyệt đối không tự đoán ngân sách.
-3. "basic_compatibility": Kiểm tra tương thích phần cứng giữa 2+ linh kiện (VD: CPU + Mainboard, GPU + Nguồn W, Tản AIO + Case).
+3. "basic_compatibility": Kiểm tra tương thích phần cứng giữa 2+ linh kiện (VD: CPU + Mainboard, GPU + Nguồn W, Tản AIO + Case), HOẶC khi khách tự đưa sẵn danh sách 3–8 linh kiện để hỏi "dàn này có hợp lý / tương thích / ổn không?".
 4. "troubleshoot": Báo lỗi, triệu chứng hỏng hóc, sập nguồn, màn hình xanh/đen/sọc, giật lag, quá nhiệt.
 5. "component_inquiry": Tìm mua, xem danh sách, hỏi giá hoặc thông số 1 linh kiện / 1 danh mục sản phẩm lẻ.
 6. "component_comparison": So sánh 2+ linh kiện HOẶC hỏi tiếp dựa trên cặp linh kiện vừa so sánh ("con nào tốt hơn / cái nào tốt hơn nếu tôi muốn chơi game / đáng mua hơn / chốt con nào"). Khi khách tự nêu rõ 2 linh kiện mới (VD: "so sánh RTX 3060 và RTX 4060"), BẮT BUỘC điền đúng 2 tên linh kiện đó vào `entities.components`, KHÔNG lấy lại linh kiện từ cấu hình PC cũ!

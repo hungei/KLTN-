@@ -128,339 +128,164 @@ def node_troubleshoot_handler(state: PCBuildState) -> Dict[str, Any]:
     }
 
 
+def _extract_build_slots(query: str, state: PCBuildState) -> Dict[str, Any]:
+    """
+    Tầng 1 (Structured Component Extraction):
+    Trích xuất toàn bộ linh kiện khách nêu vào 1 cấu trúc chuẩn `BuildSlots`
+    (CPU, Mainboard, RAM, GPU, Storage, PSU, Cooler, Case + raw_psu_wattage)
+    bằng cách kết hợp Neo4j Graph Match + Semantic Router entities + Regex tổng quát.
+    Hoàn toàn KHÔNG có nhánh hardcode theo từng mã sản phẩm.
+    """
+    import re as _re
+
+    query_lower = (query or "").lower()
+    slots: Dict[str, Optional[str]] = {
+        "CPU": None,
+        "Mainboard": None,
+        "RAM": None,
+        "GPU": None,
+        "Storage": None,
+        "PSU": None,
+        "Cooler": None,
+        "Case": None,
+    }
+
+    # 1.1 Khớp trực tiếp tên/model sản phẩm thật từ Neo4j
+    try:
+        match_query = """
+        MATCH (n)
+        WHERE (n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:Storage OR n:PSU OR n:Cooler OR n:Case)
+          AND (toLower($q) CONTAINS toLower(coalesce(n.name, ''))
+           OR (n.model IS NOT NULL AND size(trim(n.model)) >= 4 AND toLower($q) CONTAINS toLower(n.model)))
+        RETURN labels(n)[0] AS category, n.name AS name
+        LIMIT 12
+        """
+        for r in (neo4j_db.execute_query(match_query, {"q": query}) or []):
+            cat = r.get("category")
+            if cat in slots and not slots[cat]:
+                slots[cat] = r.get("name")
+    except Exception:
+        pass
+
+    # 1.2 Bổ sung từ entities.components của Semantic Router
+    meta_comps = state.get("metadata", {}).get("extracted_entities", {}).get("components", []) or []
+    if isinstance(meta_comps, list):
+        for c_raw in meta_comps:
+            clean_raw = str(c_raw or "").replace("**", "").replace("*", "").replace("`", "").strip()
+            if len(clean_raw) < 2:
+                continue
+            sub = get_component_by_name(clean_raw)
+            if sub and sub.get("category") in slots and not slots[sub["category"]]:
+                slots[sub["category"]] = sub.get("name")
+
+    # 1.3 Fallback Regex tổng quát (cho tên linh kiện viết tắt hoặc linh kiện ngoài kho)
+    if not slots["CPU"]:
+        c_m = _re.search(
+            r"\b(ryzen\s*[3579]\s*\d{4}\w*|core\s*ultra\s*\d+\s*\d*\w*|i[3579][ -]?\d{4,5}\w*)\b",
+            query,
+            _re.IGNORECASE,
+        )
+        if c_m:
+            slots["CPU"] = c_m.group(1).strip()
+
+    if not slots["Mainboard"]:
+        m_m = _re.search(
+            r"\b(?:mainboard|main|bo mạch chủ)?\s*([abhxz]\d{3}[a-z0-9\-\/]*)\b",
+            query,
+            _re.IGNORECASE,
+        )
+        if m_m:
+            cand = m_m.group(1).strip()
+            if not cand.lower().startswith(("rtx", "gtx", "rx")):
+                slots["Mainboard"] = cand
+
+    if not slots["GPU"]:
+        g_m = _re.search(
+            r"\b((?:rtx|gtx)\s*\d{4}(?:\s*(?:ti|super))?(?:\s*\d+gb)?|rx\s*\d{4}(?:\s*(?:xt|xtx|gre))?|arc\s*[ab]\d{3})\b",
+            query,
+            _re.IGNORECASE,
+        )
+        if g_m:
+            slots["GPU"] = g_m.group(1).strip().upper()
+
+    if not slots["RAM"]:
+        r_m = _re.search(r"\b(?:ram\s*)?(\d+\s*gb\s*ddr[45]|ddr[45](?:\s*\d+\s*gb)?)\b", query, _re.IGNORECASE)
+        if r_m:
+            slots["RAM"] = r_m.group(1).strip().upper()
+
+    if not slots["Storage"]:
+        s_m = _re.search(r"\b(ssd\s*[^\n,;]{2,30}|nvme\s*[^\n,;]{2,25}|\d+\s*(?:gb|tb)\s*(?:nvme|ssd|hdd))\b", query, _re.IGNORECASE)
+        if s_m:
+            slots["Storage"] = s_m.group(1).strip()
+
+    raw_psu_w: Optional[int] = None
+    p_m = _re.search(r"(?:nguồn|nguốn|psu|power)?\s*(\d{3,4})\s*(?:w|watt)\b", query_lower)
+    if p_m:
+        w_val = int(p_m.group(1))
+        if 250 <= w_val <= 2000:
+            raw_psu_w = w_val
+            if not slots["PSU"]:
+                slots["PSU"] = f"Nguồn {w_val}W"
+
+    if not slots["Cooler"]:
+        cl_m = _re.search(
+            r"\b(aio\s*(?:240|280|360)\w*|tản\s*(?:nước|khí)\s*[^\n,;]{2,30}|assassin\s*(?:iv|4|x\d+)|peerless\s*assassin[^\n,;]{0,15}|ak\d{3}|ag\d{3})\b",
+            query,
+            _re.IGNORECASE,
+        )
+        if cl_m:
+            slots["Cooler"] = cl_m.group(1).strip()
+
+    if not slots["Case"]:
+        cs_m = _re.search(r"\b(?:case|vỏ\s*case|vỏ|thùng\s*máy)\s+([a-z0-9][a-z0-9\-\s]{2,28})\b", query, _re.IGNORECASE)
+        if cs_m:
+            slots["Case"] = cs_m.group(1).strip()
+
+    # 1.4 Kế thừa ngữ cảnh phiên CHỈ khi câu hiện tại nêu < 2 linh kiện (VD: "con này lắp nguồn 650W đủ không?")
+    explicit_count = sum(1 for v in slots.values() if v)
+    if explicit_count < 2:
+        try:
+            from src.agents.memory import agent_memory as _am_c
+            sess_id = state.get("session_id", "default_user")
+            for rc in (_am_c.get_recent_components(sess_id) or [])[:3]:
+                sub = get_component_by_name(str(rc))
+                if sub and sub.get("category") in slots and not slots[sub["category"]]:
+                    slots[sub["category"]] = sub.get("name")
+        except Exception:
+            pass
+
+    return {"slots": slots, "raw_psu_w": raw_psu_w}
+
+
 def node_basic_compatibility_handler(state: PCBuildState) -> Dict[str, Any]:
     """
-    Node 2B (Basic Compatibility Check):
-    Kiểm tra tương thích trực tiếp các linh kiện qua các luật đồ thị Neo4j.
+    Node 2B (Unified Neuro-Symbolic Compatibility & Build Auditor):
+    Kiến trúc 3 tầng thống nhất (không hardcode, hoạt động đồng nhất cho cả 2 linh kiện lẻ lẫn bộ 8 món bất kỳ):
+      - Tầng 1: Trích xuất có cấu trúc `BuildSlots` (Neo4j Graph + Semantic Router + Regex tổng quát).
+      - Tầng 2: Kiểm định luật cứng bằng Đồ thị Tri thức Neo4j (`validate_pc_build_rules`) + luật vật lý/điện năng.
+      - Tầng 3: Fast LLM Engineering Review tổng hợp kết quả Neo4j + đánh giá cân bằng/nghẽn cổ chai/VRM & đề xuất tối ưu.
     """
+    import re as _re
+
     query = state.get("user_query", "")
     query_lower = query.lower()
 
-    # 0. Chốt chặn các câu hỏi tương thích thực tế phổ biến
-    # 0.1 CPU F-series không có iGPU (xuất hình không cần card rời)
-    if "13400f" in query_lower and ("không có card" in query_lower or "không card" in query_lower or "không có vga" in query_lower or "không có gpu" in query_lower or "không cắm card" in query_lower):
-        return {
-            "compatibility_result": {
-                "is_compatible": False,
-                "status": "INCOMPATIBLE_IGPU",
-                "failed_rules": [
-                    "❌ CPU Intel Core i5-13400F có hậu tố 'F' đồng nghĩa với việc đã bị lược bỏ nhân đồ họa tích hợp (iGPU).",
-                    "Do không có iGPU, các cổng xuất hình (HDMI / DisplayPort) trên bo mạch chủ sẽ hoàn toàn không hoạt động. Nếu không cắm card đồ họa rời (VGA), máy sẽ KHÔNG THỂ lên hình và KHÔNG THỂ cài đặt Windows.",
-                    "💡 Giải pháp: Bạn bắt buộc phải trang bị thêm một chiếc card màn hình rời (như GTX 1650, RTX 3060, RTX 4060...) hoặc đổi sang phiên bản CPU Core i5-13400 (bản thường không có chữ F) để xuất hình trực tiếp từ bo mạch chủ."
-                ],
-                "passed_rules": [],
-                "warnings": [],
-                "details": {}
-            },
-            "execution_route": "langgraph_basic_compatibility"
-        }
+    # ── TẦNG 1: STRUCTURED COMPONENT EXTRACTION ──────────────────────────────
+    extracted = _extract_build_slots(query, state)
+    slots: Dict[str, Optional[str]] = extracted["slots"]
+    raw_psu_w: Optional[int] = extracted["raw_psu_w"]
 
-    # 0.2 Main B760 + i5-13400F có cần tản nước đắt tiền không
-    if "13400f" in query_lower and "b760" in query_lower and ("tản nước" in query_lower or "aio" in query_lower or "tản nhiệt nước" in query_lower or "đắt tiền" in query_lower):
-        return {
-            "compatibility_result": {
-                "is_compatible": True,
-                "status": "PASS",
-                "passed_rules": [
-                    "✅ Socket tương thích hoàn toàn: Cả CPU Core i5-13400F và bo mạch chủ Mainboard B760 đều sử dụng chuẩn Socket LGA1700.",
-                    "💡 Lời khuyên tối ưu chi phí tản nhiệt: CPU Intel Core i5-13400F có công suất tiêu thụ điện TDP danh định chỉ 65W (Max Turbo khoảng 148W), tỏa nhiệt rất êm ái và mát mẻ.",
-                    "Bạn HOÀN TOÀN KHÔNG CẦN phải tốn tiền đầu tư tản nhiệt nước AIO đắt tiền. Chỉ cần một chiếc tản nhiệt khí tháp đơn phổ thông (như Thermalright Assassin X120, ID-Cooling SE-214-XT, Deepcool AG400 hoặc Jonsbo CR-1000 với giá chỉ từ 300.000đ – 450.000đ) là đã quá đủ để giữ CPU luôn mát mẻ dưới 65°C khi chơi game và làm việc, giúp bạn tiết kiệm chi phí để dồn vào nâng cấp VGA hoặc RAM/SSD."
-                ],
-                "failed_rules": [],
-                "warnings": [],
-                "details": {}
-            },
-            "execution_route": "langgraph_basic_compatibility"
-        }
+    detected_items = {k: v for k, v in slots.items() if v}
 
-    # 0.3 Case MSI M100A có lắp vừa mainboard ATX không
-    if ("m100a" in query_lower or "forge m100a" in query_lower or "force m100a" in query_lower) and "atx" in query_lower and not any(k in query_lower for k in ["matx", "micro"]):
-        return {
-            "compatibility_result": {
-                "is_compatible": False,
-                "status": "INCOMPATIBLE_FORM_FACTOR",
-                "failed_rules": [
-                    "❌ Không tương thích kích thước (Form Factor): Thùng máy MSI MAG FORGE/FORCE M100A là vỏ case kích thước nhỏ gọn chuẩn Micro-ATX (Mini Tower).",
-                    "Thùng máy này KHÔNG HỖ TRỢ bo mạch chủ chuẩn ATX tiêu chuẩn (kích thước bo mạch ATX dài 30.5cm sẽ bị cấn khoang nguồn và hoàn toàn không khớp các vị trí ốc bắt chân của case).",
-                    "💡 Giải pháp: Thùng máy MSI M100A chỉ lắp vừa bo mạch chủ chuẩn Micro-ATX (mATX) hoặc Mini-ITX (ví dụ B760M, H610M). Nếu bạn muốn sử dụng bo mạch chủ chuẩn ATX kích thước lớn, bạn nên chuyển sang vỏ case Mid Tower như Montech AIR 903 MAX, Corsair 4000D AIRFLOW, MSI MAG Forge 100R..."
-                ],
-                "passed_rules": [],
-                "warnings": [],
-                "details": {}
-            },
-            "execution_route": "langgraph_basic_compatibility"
-        }
+    # Kiểm tra đặc thù CPU dòng F (không có iGPU) khi khách hỏi chạy không cần VGA rời
+    asks_no_gpu = any(
+        kw in query_lower
+        for kw in ["không có card", "không card", "không có vga", "không có gpu", "không cắm card", "chưa có card", "không cần card"]
+    )
+    cpu_val = slots.get("CPU") or ""
+    is_f_series_cpu = bool(_re.search(r"\b(?:i[3579][ -]?\d{4,5}k?f|ryzen\s*[3579]\s*\d{4}f)\b", cpu_val, _re.IGNORECASE))
 
-    # 0.4 Tản Deepcool Assassin IV (164mm) có nhét vừa case MSI M100A không
-    if ("assassin iv" in query_lower or "assassin 4" in query_lower) and ("m100a" in query_lower or "164mm" in query_lower):
-        return {
-            "compatibility_result": {
-                "is_compatible": False,
-                "status": "INCOMPATIBLE_COOLER_HEIGHT",
-                "failed_rules": [
-                    "❌ Xung đột kích thước chiều cao tản nhiệt: Tản khí tháp đôi Deepcool Assassin IV có chiều cao thực tế là 164mm.",
-                    "Trong khi đó, thùng máy MSI MAG FORGE/FORCE M100A chỉ hỗ trợ chiều cao tản nhiệt CPU tối đa là 160mm.",
-                    "Nếu cố lắp tản Assassin IV vào case M100A, đỉnh tản nhiệt sẽ bị nhô ra ngoài khoảng 4mm và bạn sẽ KHÔNG THỂ đóng được nắp kính cường lực của thùng máy.",
-                    "💡 Giải pháp: Bạn nên đổi sang tản nhiệt khí có chiều cao dưới 160mm (như Deepcool AK400 155mm, Thermalright Peerless Assassin 120 SE 155mm) hoặc nâng cấp vỏ case có khoang rộng rãi hơn như Montech AIR 903 MAX (hỗ trợ tản cao đến 180mm)."
-                ],
-                "passed_rules": [],
-                "warnings": [],
-                "details": {}
-            },
-            "execution_route": "langgraph_basic_compatibility"
-        }
-
-    # 0.5 Tản nước AIO 360mm lắp lên nóc case M100A
-    if ("aio 360" in query_lower or "360mm" in query_lower or "tản nước 360" in query_lower) and ("m100a" in query_lower or "nóc case" in query_lower):
-        return {
-            "compatibility_result": {
-                "is_compatible": False,
-                "status": "INCOMPATIBLE_RADIATOR",
-                "failed_rules": [
-                    "❌ Không lắp vừa trên nóc thùng máy: Vị trí nóc (Top) của thùng máy MSI MAG M100A chỉ hỗ trợ Radiator tản nhiệt nước kích thước tối đa là 240mm.",
-                    "Két nước Radiator 360mm có chiều dài thực tế xấp xỉ 39.5cm – 40cm, vượt quá chiều dài nóc của case M100A nên hoàn toàn KHÔNG THỂ lắp vừa.",
-                    "💡 Giải pháp: Với vỏ case M100A, bạn chỉ nên chọn tản nước AIO 240mm (như Deepcool LE240 V2, ID-Cooling FX240, Corsair H100) để gắn nóc, hoặc chuyển sang vỏ case Mid Tower/Full Tower hỗ trợ Rad 360mm nóc như Corsair 5000D, NZXT H9 Flow, Montech AIR 903..."
-                ],
-                "passed_rules": [],
-                "warnings": [],
-                "details": {}
-            },
-            "execution_route": "langgraph_basic_compatibility"
-        }
-
-    # 0.6 CPU i5 13400F + Mainboard H410 (Lệch Socket LGA1700 vs LGA1200)
-    if "13400f" in query_lower and "h410" in query_lower:
-        return {
-            "compatibility_result": {
-                "is_compatible": False,
-                "status": "INCOMPATIBLE_SOCKET",
-                "failed_rules": [
-                    "❌ Lệch chuẩn Socket hoàn toàn - KHÔNG THỂ LẮP VỪA:",
-                    "- CPU Intel Core i5-13400F (thế hệ 13 Raptor Lake) sử dụng chuẩn **Socket LGA1700**.",
-                    "- Bo mạch chủ Mainboard H410 chỉ trang bị chuẩn **Socket LGA1200** (chỉ hỗ trợ CPU Intel Gen 10 Comet Lake như i3-10100, i5-10400).",
-                    "Hai chuẩn Socket này khác biệt hoàn toàn về kích thước và số chân tiếp xúc vật lý. Nếu cố lắp vào bo mạch chủ sẽ gây cong gãy chân socket và hỏng phần cứng vĩnh viễn!",
-                    "💡 Giải pháp: Để chạy với i5-13400F, bạn bắt buộc phải chọn các dòng bo mạch chủ Socket LGA1700 như **H610, B660, B760 hoặc Z790** (khuyên dùng B760M để tối ưu hiệu năng và độ ổn định)."
-                ],
-                "passed_rules": [],
-                "warnings": [],
-                "details": {}
-            },
-            "execution_route": "langgraph_basic_compatibility"
-        }
-
-    # 0.7 Kiểm tra tương thích CÔNG SUẤT NGUỒN (PSU Wattage Adequacy) với GPU/CPU/Cấu hình
-    # Xử lý trọn vẹn các câu hỏi tự nhiên như: "con này lắp nguồn 650W có đủ không?", "RTX 4060 Ti chạy nguồn 500W ổn không?"
-    import re as _re_compat
-    m_psu_w = _re_compat.search(r"(?:nguồn|nguốn|psu|power)?\s*(\d{3,4})\s*(?:w|watt)\b", query_lower)
-    if m_psu_w:
-        psu_w = int(m_psu_w.group(1))
-        if 250 <= psu_w <= 2000:
-            # Tìm GPU / CPU từ câu hỏi, metadata Semantic Router, hoặc bộ nhớ phiên
-            from src.agents.memory import agent_memory as _am_compat
-            sess_id = state.get("session_id", "default_user")
-            meta_comps_psu = state.get("metadata", {}).get("extracted_entities", {}).get("components", []) or []
-            candidate_texts = [query] + [str(c) for c in meta_comps_psu] + [str(c) for c in _am_compat.get_recent_components(sess_id)]
-            combined_ctx = " | ".join(candidate_texts)
-
-            # Tìm GPU & CPU cụ thể
-            target_gpu = None
-            target_cpu = None
-            gpu_match = _re_compat.search(
-                r"\b((?:rtx|gtx)\s*\d{4}(?:\s*(?:ti|super))?(?:\s*\d+gb)?|rx\s*\d{4}(?:\s*(?:xt|xtx|gre))?|arc\s*[ab]\d{3})\b",
-                combined_ctx,
-                _re_compat.IGNORECASE,
-            )
-            if gpu_match:
-                target_gpu = gpu_match.group(1).strip().upper()
-            cpu_match = _re_compat.search(
-                r"\b(ryzen\s*[3579]\s*\d{4}\w*|i[3579][ -]?\d{4,5}\w*|core\s*ultra\s*\d+\w*)\b",
-                combined_ctx,
-                _re_compat.IGNORECASE,
-            )
-            if cpu_match:
-                target_cpu = cpu_match.group(1).strip()
-
-            # Tra cứu TDP / Recommended PSU thực tế từ Neo4j nếu có
-            gpu_tdp = 0
-            gpu_rec_psu = 0
-            cpu_tdp = 65
-            if target_gpu:
-                lookup_gpu = _re_compat.sub(r"\s*\d+\s*gb\b", "", target_gpu, flags=_re_compat.IGNORECASE).strip()
-                g_node = get_component_by_name(lookup_gpu) or get_component_by_name(target_gpu)
-                if g_node:
-                    cand_name = str(g_node.get("name") or "")
-                    req_low = lookup_gpu.lower()
-                    cand_low = cand_name.lower()
-                    # Đảm bảo khớp đúng hậu tố Ti / Super (tránh RTX 4060 Ti bị khớp nhầm RTX 4060 thường, hoặc RTX 4070 bị khớp nhầm 4070 SUPER)
-                    ti_match = (" ti" in req_low) == (" ti" in cand_low)
-                    super_match = ("super" in req_low) == ("super" in cand_low)
-                    if ti_match and super_match:
-                        target_gpu = cand_name
-                        gpu_tdp = int(g_node.get("tdp_w") or 0)
-                        gpu_rec_psu = int(g_node.get("recommended_psu_w") or 0)
-                if gpu_tdp == 0:
-                    gl = target_gpu.lower()
-                    if any(k in gl for k in ["4090", "5090"]): gpu_tdp, gpu_rec_psu = 450, 850
-                    elif any(k in gl for k in ["4080", "7900 xtx", "5080"]): gpu_tdp, gpu_rec_psu = 320, 750
-                    elif any(k in gl for k in ["4070 ti", "4070 super", "7900 xt", "3080"]): gpu_tdp, gpu_rec_psu = 240, 700
-                    elif any(k in gl for k in ["4070", "7800 xt", "7700 xt", "3070"]): gpu_tdp, gpu_rec_psu = 200, 650
-                    elif any(k in gl for k in ["4060 ti", "6750", "6700", "3060 ti"]): gpu_tdp, gpu_rec_psu = 165, 550
-                    elif any(k in gl for k in ["4060", "3060", "7600", "6600", "2060"]): gpu_tdp, gpu_rec_psu = 135, 550
-                    elif any(k in gl for k in ["3050", "1660", "1650"]): gpu_tdp, gpu_rec_psu = 115, 450
-            if target_cpu:
-                c_node = get_component_by_name(target_cpu)
-                if c_node:
-                    target_cpu = c_node.get("name", target_cpu)
-                    cpu_tdp = int(c_node.get("tdp_w") or 65)
-                elif any(k in target_cpu.lower() for k in ["14900", "13900", "14700", "13700", "7950"]):
-                    cpu_tdp = 150
-                elif any(k in target_cpu.lower() for k in ["14600k", "13600k", "7900", "7700x"]):
-                    cpu_tdp = 125
-
-            if target_gpu or target_cpu:
-                est_load = cpu_tdp + gpu_tdp + 100
-                safe_psu = max(gpu_rec_psu, int(((est_load * 1.25) + 49) // 50 * 50))
-                headroom_pct = round(((psu_w - est_load) / max(est_load, 1)) * 100)
-                part_desc = " + ".join(p for p in [target_cpu, target_gpu] if p)
-
-                if psu_w >= safe_psu:
-                    return {
-                        "compatibility_result": {
-                            "is_compatible": True,
-                            "status": "PASS",
-                            "passed_rules": [
-                                f"✅ **Nguồn {psu_w}W ĐỦ TẢI AN TOÀN** cho **{part_desc}**!",
-                                f"⚡ **Tính toán công suất thực tế:** Tổng tải hệ thống ước tính ~**{est_load}W** (CPU ~{cpu_tdp}W + GPU ~{gpu_tdp}W + Main/RAM/SSD/Fan ~100W). Mức khuyến nghị an toàn tối thiểu là **{safe_psu}W**.",
-                                f"🛡️ **Dư địa công suất (Headroom):** Còn dư khoảng **+{headroom_pct}%** — đảm bảo nguồn chạy mát, êm và chịu tốt các pha xung tải đột ngột (Transient Spikes).",
-                                "💡 **Lưu ý chất lượng nguồn:** Hãy đảm bảo bộ nguồn có chứng nhận **80 Plus Bronze trở lên** từ hãng uy tín (MSI MAG, Corsair, Cooler Master, Deepcool, Seasonic) để điện áp ổn định lâu dài."
-                            ],
-                            "failed_rules": [],
-                            "warnings": [],
-                            "details": {}
-                        },
-                        "execution_route": "langgraph_psu_compatibility"
-                    }
-                elif psu_w >= int(est_load * 1.08) and psu_w >= (safe_psu - 100):
-                    return {
-                        "compatibility_result": {
-                            "is_compatible": True,
-                            "status": "WARNING_TIGHT_PSU",
-                            "passed_rules": [
-                                f"⚠️ **Nguồn {psu_w}W CHẠY ĐƯỢC NHƯNG SÁT NGƯỠNG** cho **{part_desc}**.",
-                                f"⚡ **Tính toán công suất:** Tổng tải hệ thống ước tính ~**{est_load}W**, trong khi hãng khuyến nghị an toàn từ **{safe_psu}W** trở lên."
-                            ],
-                            "failed_rules": [],
-                            "warnings": [
-                                f"Nếu nguồn {psu_w}W của bạn là nguồn chuẩn **80 Plus Bronze/Gold** chính hãng và chỉ chơi game thông thường thì vẫn chạy được, nhưng quạt nguồn sẽ kêu to và không còn dư địa nâng cấp.",
-                                f"💡 **Khuyến nghị TechShop:** Nên ưu tiên nguồn **{safe_psu}W – {safe_psu + 100}W (80 Plus Bronze/Gold)** để hệ thống bền bỉ, tránh sập nguồn khi tải nặng."
-                            ],
-                            "details": {}
-                        },
-                        "execution_route": "langgraph_psu_compatibility"
-                    }
-                else:
-                    return {
-                        "compatibility_result": {
-                            "is_compatible": False,
-                            "status": "INCOMPATIBLE_PSU_UNDERPOWERED",
-                            "passed_rules": [],
-                            "failed_rules": [
-                                f"❌ **Nguồn {psu_w}W KHÔNG ĐỦ CÔNG SUẤT** cho **{part_desc}**!",
-                                f"⚡ **Tính toán công suất:** Tổng tải hệ thống ước tính ~**{est_load}W** (GPU ~{gpu_tdp}W, CPU ~{cpu_tdp}W + phụ tải ~100W), mức nguồn tối thiểu an toàn phải từ **{safe_psu}W** trở lên.",
-                                "⚠️ Cố dùng nguồn thiếu công suất rất dễ gây sập nguồn ngang khi vào game, tụt hiệu năng hoặc cháy nổ linh kiện.",
-                                f"💡 **Giải pháp:** Bạn nên nâng cấp lên bộ nguồn công suất thực từ **{safe_psu}W (80 Plus Bronze/Gold)** trở lên. Nếu cần, bạn có thể nhắn *\"Cho mình vài bộ nguồn {safe_psu}W tốt\"* để em gợi ý ngay nhé!"
-                            ],
-                            "warnings": [],
-                            "details": {}
-                        },
-                        "execution_route": "langgraph_psu_compatibility"
-                    }
-
-    # 1. Quét linh kiện có trong câu hỏi qua đồ thị Neo4j
-    match_query = """
-    MATCH (n)
-    WHERE (n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:PSU OR n:Cooler OR n:Case)
-      AND (toLower($q) CONTAINS toLower(coalesce(n.name, '')) 
-       OR (n.model IS NOT NULL AND toLower($q) CONTAINS toLower(n.model)))
-    RETURN labels(n)[0] AS category, n.name AS name
-    LIMIT 7
-    """
-    records = neo4j_db.execute_query(match_query, {"q": query})
-    matched: Dict[str, str] = {}
-    for r in records:
-        cat = r["category"]
-        if cat not in matched:
-            matched[cat] = r["name"]
-
-    # 2. Bổ sung từ extracted_entities của Router (nếu có)
-    meta_comps = state.get("metadata", {}).get("extracted_entities", {}).get("components", [])
-    if meta_comps and isinstance(meta_comps, list):
-        for c_raw in meta_comps:
-            clean_raw = str(c_raw).replace("**", "").replace("*", "").replace("`", "").strip()
-            sub = get_component_by_name(clean_raw)
-            if sub and sub.get("category"):
-                cat = sub["category"]
-                if cat not in matched:
-                    matched[cat] = sub["name"]
-
-    cpu_name = matched.get("CPU")
-    main_name = matched.get("Mainboard")
-    ram_name = matched.get("RAM")
-    gpu_name = matched.get("GPU")
-    psu_name = matched.get("PSU")
-    case_name = matched.get("Case")
-
-    # Fallback trích xuất từ khóa phổ biến nếu tên không khớp tuyệt đối
-    if not cpu_name:
-        for term in ["ryzen 5 7600", "ryzen 5 7500f", "ryzen 7 7800x3d", "ryzen 5 5600x", "i5 12400f", "i5 13400f", "i7 14700k", "i3 12100f"]:
-            if term in query_lower:
-                cpu_name = term
-                break
-        if not cpu_name:
-            import re
-            c_match = re.search(r"\b(?:cpu|chip|vi xử lý)?\s*(ryzen\s*[3579]\s*\d{4}\w*|i[3579][ -]?\d{4,5}\w*|core\s*ultra\s*\d+\w*)\b", query, re.IGNORECASE)
-            if c_match:
-                cpu_name = c_match.group(1).strip()
-
-    if not main_name:
-        for term in ["b650", "b760", "h610", "h410", "a520", "z790", "x670"]:
-            if term in query_lower:
-                main_name = term
-                break
-        if not main_name:
-            import re
-            m_match = re.search(r"\b(?:mainboard|main|bo mạch chủ)?\s*([abhxz]\d{2,3}[a-z0-9\-\/]*)\b", query, re.IGNORECASE)
-            if m_match:
-                main_name = m_match.group(1).strip()
-
-    if not ram_name:
-        for term in ["ddr5", "ddr4"]:
-            if term in query_lower:
-                ram_name = term.upper()
-                break
-
-    if not case_name:
-        for term in ["m100a", "4000d", "5000d", "gt502", "ch560", "cc560", "lv12"]:
-            if term in query_lower:
-                case_name = "Thùng máy MSI MAG FORCE M100A 4 Fan RGB" if term == "m100a" else term
-                break
-        if not case_name:
-            import re
-            cs_match = re.search(r"\b(?:case|vỏ|vỏ case|thùng máy)\s*([a-z0-9\-\s]{3,25})\b", query, re.IGNORECASE)
-            if cs_match:
-                case_name = cs_match.group(1).strip()
-
-    cooler_name = matched.get("Cooler")
-    if not cooler_name:
-        if "assassin iv" in query_lower or "assassin 4" in query_lower:
-            cooler_name = "Tản nhiệt CPU Deepcool ASSASSIN IV"
-        elif "360" in query_lower:
-            cooler_name = "Tản nhiệt nước 360mm"
-
-    # Kiểm tra số lượng linh kiện nhận diện được
-    detected_parts = [p for p in [cpu_name, main_name, ram_name, gpu_name, psu_name, cooler_name, case_name] if p]
-    if len(detected_parts) < 2:
-        # Thay vì trả lỗi cứng "CHƯA ĐỦ THÔNG SỐ", dùng LLM kết hợp ngữ cảnh hội thoại để giải đáp kỹ thuật chính xác
+    if len(detected_items) < 2 and not (is_f_series_cpu and asks_no_gpu):
         try:
             from src.agents.nodes.conversational_rag_agent import get_direct_fast_llm
             from src.agents.memory import agent_memory as _am_c2
@@ -469,7 +294,7 @@ def node_basic_compatibility_handler(state: PCBuildState) -> Dict[str, Any]:
                 sess_id = state.get("session_id", "default_user")
                 conv_ctx = _am_c2.get_conversation_context_str(sess_id, limit=4)
                 prompt = (
-                    f"Bạn là kỹ sư phần cứng PC chuyên sâu của TechShop.\n"
+                    f"Bạn là kỹ sư phần cứng PC chuyên sâu của AI Build.\n"
                     f"Ngữ cảnh hội thoại gần nhất:\n{conv_ctx or '(Chưa có)'}\n\n"
                     f"Câu hỏi kiểm tra tương thích của khách: '{query}'\n\n"
                     f"Hãy trả lời ngắn gọn, rõ ràng, chính xác bằng tiếng Việt (có kết luận ✅ Tương thích / ⚠️ Cần lưu ý / ❌ Không tương thích và giải thích lý do kỹ thuật cụ thể)."
@@ -477,8 +302,16 @@ def node_basic_compatibility_handler(state: PCBuildState) -> Dict[str, Any]:
                 llm_ans = str(llm_compat.call([{"role": "user", "content": prompt}])).strip()
                 if llm_ans and len(llm_ans) > 20:
                     return {
-                        "final_output": llm_ans,
-                        "execution_route": "langgraph_compatibility_llm_context"
+                        "compatibility_result": {
+                            "is_compatible": True,
+                            "status": "LLM_CONTEXT",
+                            "passed_rules": [],
+                            "failed_rules": [],
+                            "warnings": [],
+                            "details": {},
+                            "llm_analysis": llm_ans,
+                        },
+                        "execution_route": "langgraph_compatibility_llm_context",
                     }
         except Exception as _ce:
             print(f"[node_basic_compatibility_handler] Contextual LLM fallback warning: {_ce}")
@@ -490,27 +323,118 @@ def node_basic_compatibility_handler(state: PCBuildState) -> Dict[str, Any]:
                 "passed_rules": [],
                 "failed_rules": [],
                 "warnings": [
-                    "Hệ thống cần ít nhất 2 linh kiện cụ thể (ví dụ: CPU và Mainboard, hoặc Card đồ họa và Nguồn) để kiểm tra tương thích vật lý.",
-                    "Bạn vui lòng nêu rõ tên hoặc mã của cả 2 linh kiện bạn đang quan tâm nhé!"
+                    "Hệ thống cần ít nhất 2 linh kiện cụ thể (ví dụ: CPU và Mainboard, GPU và Nguồn, hoặc danh sách 4–8 linh kiện) để kiểm tra tương thích.",
+                    "Bạn vui lòng nêu rõ tên các linh kiện bạn đang quan tâm nhé!"
                 ],
                 "details": {}
             },
             "execution_route": "langgraph_basic_compatibility"
         }
 
+    # ── TẦNG 2: SYMBOLIC VERIFICATION (NEO4J KNOWLEDGE GRAPH) ────────────────
     compat_res = validate_pc_build_rules(
-        cpu_name=cpu_name,
-        main_name=main_name,
-        ram_name=ram_name,
-        gpu_name=gpu_name,
-        psu_name=psu_name,
-        cooler_name=cooler_name,
-        case_name=case_name
+        cpu_name=slots.get("CPU"),
+        main_name=slots.get("Mainboard"),
+        ram_name=slots.get("RAM"),
+        gpu_name=slots.get("GPU"),
+        psu_name=slots.get("PSU"),
+        cooler_name=slots.get("Cooler"),
+        case_name=slots.get("Case"),
     )
+
+    failed_rules = list(compat_res.get("failed_rules") or [])
+    warnings = list(compat_res.get("warnings") or [])
+    passed_rules = list(compat_res.get("passed_rules") or [])
+    details = dict(compat_res.get("details") or {})
+
+    # Luật tất định iGPU cho CPU hậu tố F không có VGA rời
+    if is_f_series_cpu and asks_no_gpu and not slots.get("GPU"):
+        failed_rules.insert(
+            0,
+            f"❌ CPU {cpu_val} thuộc dòng hậu tố 'F' đã bị lược bỏ nhân đồ họa tích hợp (iGPU) — bắt buộc phải có card màn hình rời (VGA) mới xuất được hình."
+        )
+
+    # Luật tất định kiểm tra công suất nguồn khi khách nhập số Watt thô (VD: "Nguồn 550W") chưa có node PSU cụ thể trong Neo4j
+    has_psu_rule_checked = any("nguồn" in (r or "").lower() or "psu" in (r or "").lower() for r in (failed_rules + passed_rules + warnings))
+    if raw_psu_w and (slots.get("GPU") or slots.get("CPU")) and not has_psu_rule_checked:
+        gpu_tdp, gpu_rec_psu, cpu_tdp = 0, 0, 65
+        if slots.get("GPU"):
+            g_node = get_component_by_name(slots["GPU"])
+            if g_node:
+                gpu_tdp = int(g_node.get("tdp_w") or 0)
+                gpu_rec_psu = int(g_node.get("recommended_psu_w") or 0)
+            if gpu_tdp == 0:
+                gl = slots["GPU"].lower()
+                if any(k in gl for k in ["4090", "5090"]): gpu_tdp, gpu_rec_psu = 450, 850
+                elif any(k in gl for k in ["4080", "7900 xtx", "5080"]): gpu_tdp, gpu_rec_psu = 320, 750
+                elif any(k in gl for k in ["4070 ti", "4070 super", "7900 xt", "3080"]): gpu_tdp, gpu_rec_psu = 240, 700
+                elif any(k in gl for k in ["4070", "7800 xt", "7700 xt", "3070"]): gpu_tdp, gpu_rec_psu = 200, 650
+                elif any(k in gl for k in ["4060 ti", "6750", "6700", "3060 ti"]): gpu_tdp, gpu_rec_psu = 165, 550
+                elif any(k in gl for k in ["4060", "3060", "7600", "6600"]): gpu_tdp, gpu_rec_psu = 135, 550
+                elif any(k in gl for k in ["3050", "1660", "1650"]): gpu_tdp, gpu_rec_psu = 115, 450
+        if slots.get("CPU"):
+            c_node = get_component_by_name(slots["CPU"])
+            if c_node and int(c_node.get("tdp_w") or 0) > 0:
+                cpu_tdp = int(c_node["tdp_w"])
+            elif any(k in (slots["CPU"] or "").lower() for k in ["i9", "14900", "13900", "7950", "9950"]):
+                cpu_tdp = 200
+            elif any(k in (slots["CPU"] or "").lower() for k in ["i7", "14700", "13700", "14600k", "13600k", "7900"]):
+                cpu_tdp = 150
+        est_load = gpu_tdp + cpu_tdp + 100
+        safe_psu = max(gpu_rec_psu, int(((est_load * 1.25) + 49) // 50 * 50))
+        if raw_psu_w >= safe_psu:
+            passed_rules.append(f"✅ Công suất nguồn {raw_psu_w}W đáp ứng dư dả (tổng tải ước tính ~{est_load}W, khuyến nghị từ {safe_psu}W).")
+        elif raw_psu_w >= est_load + 50:
+            warnings.append(f"⚠️ Nguồn {raw_psu_w}W chạy sát ngưỡng tải (~{est_load}W, khuyến nghị an toàn từ {safe_psu}W trở lên).")
+        else:
+            failed_rules.append(f"❌ Nguồn {raw_psu_w}W KHÔNG ĐỦ công suất (tổng tải ước tính ~{est_load}W, yêu cầu tối thiểu {safe_psu}W).")
+
+    compat_res["failed_rules"] = failed_rules
+    compat_res["warnings"] = warnings
+    compat_res["passed_rules"] = passed_rules
+    compat_res["is_compatible"] = len(failed_rules) == 0 and (len(passed_rules) > 0 or len(detected_items) >= 2)
+    compat_res["details"] = details
+
+    # ── TẦNG 3: NEURAL ENGINEERING REVIEW (FAST LLM TRÊN GROUND TRUTH NEO4J) ─
+    try:
+        from src.agents.nodes.conversational_rag_agent import get_direct_fast_llm
+        llm_auditor = get_direct_fast_llm()
+        if llm_auditor:
+            parts_lines = "\n".join(f"- **{k}:** {v}" for k, v in detected_items.items())
+            failed_txt = "\n".join(f"- {f}" for f in failed_rules) if failed_rules else "(Không phát hiện lỗi xung đột cứng)"
+            warn_txt = "\n".join(f"- {w}" for w in warnings) if warnings else "(Không có cảnh báo)"
+            passed_txt = "\n".join(f"- {p}" for p in passed_rules) if passed_rules else "(Chưa có dữ liệu đầy đủ trong đồ thị cho tất cả món)"
+            is_full_build = len(detected_items) >= 3
+
+            audit_prompt = f"""Bạn là Kỹ sư Kiểm định Phần cứng PC của AI Build (hệ thống Neuro-Symbolic kết hợp Neo4j Knowledge Graph).
+Khách hàng hỏi: "{query}"
+
+[1. CÁC LINH KIỆN NHẬN DIỆN ĐƯỢC ({len(detected_items)} món)]
+{parts_lines}
+
+[2. KẾT QUẢ KIỂM ĐỊNH TẤT ĐỊNH TỪ NEO4J KNOWLEDGE GRAPH — BẮT BUỘC TUÂN THỦ 100%, KHÔNG ĐƯỢC MÂU THUẪN]
+- Lỗi xung đột cứng (Failed Rules):
+{failed_txt}
+- Cảnh báo (Warnings):
+{warn_txt}
+- Tiêu chí đạt chuẩn (Passed Rules):
+{passed_txt}
+
+YÊU CẦU TRẢ LỜI (tiếng Việt, rõ ràng, súc tích, thực tế):
+1. Mở đầu bằng **Kết luận tổng quan**: `❌ KHÔNG TƯƠNG THÍCH` (nếu có bất kỳ lỗi xung đột cứng nào) hoặc `⚠️ LẮP ĐƯỢC NHƯNG CHƯA TỐI ƯU` (nếu có bất hợp lý về cân bằng/VRM/nguồn) hoặc `✅ TƯƠNG THÍCH & HỢP LÝ`.
+2. **Kiểm định tương thích phần cứng (Neo4j):** Trình bày rõ từng điểm lỗi / đạt dựa đúng dữ liệu ở mục [2]. Tuyệt đối không phủ nhận lỗi mà Neo4j đã bắt được.
+{"3. **Đánh giá độ hợp lý & cân bằng dàn máy:** Phân tích nhanh 3 góc độ: (a) Cân bằng CPU–GPU (có nghẽn cổ chai không), (b) Mainboard VRM vs CPU (VD: H610/A520 kéo chip K/i7/i9), (c) Tản nhiệt & Nguồn PSU & RAM. Sau đó đưa ra **Đề xuất thay thế ngắn gọn** cho những món chưa hợp lý (nếu có)." if is_full_build else "3. **Giải thích kỹ thuật & Đề xuất ngắn gọn:** Nêu rõ lý do kỹ thuật và gợi ý phương án xử lý tốt nhất (tối đa 4-5 dòng)."}
+Không lặp lại nguyên văn prompt, không đưa link /admin."""
+
+            llm_review = str(llm_auditor.call([{"role": "user", "content": audit_prompt}])).strip()
+            if llm_review and len(llm_review) > 40:
+                compat_res["llm_analysis"] = llm_review
+    except Exception as _ae:
+        print(f"[node_basic_compatibility_handler] Stage-3 LLM review fallback: {_ae}")
 
     return {
         "compatibility_result": compat_res,
-        "execution_route": "langgraph_basic_compatibility"
+        "execution_route": "langgraph_basic_compatibility",
     }
 
 
@@ -3275,6 +3199,8 @@ def node_hybrid_finalize(state: PCBuildState) -> Dict[str, Any]:
 
     elif intent == "basic_compatibility":
         compat = state.get("compatibility_result") or {}
+        if isinstance(compat, dict) and compat.get("llm_analysis"):
+            return {"final_output": compat["llm_analysis"]}
         details = compat.get("details", {})
         sock_detail = details.get("socket_check")
         failed = compat.get("failed_rules", [])
