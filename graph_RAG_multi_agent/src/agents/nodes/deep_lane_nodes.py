@@ -3195,12 +3195,27 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
         owned_note = (
             f"Khách đã có sẵn: {', '.join(state.get('owned_components') or [])} (đã trừ 0 VND)."
             if state.get("owned_components")
-            else ""
+            else "Khách mua MỚI trọn bộ (chưa có linh kiện nào sẵn — TUYỆT ĐỐI KHÔNG nói 'Bạn đã có một bộ/lộ trình...')."
         )
-        over_budget_note = (
-            f"Lưu ý: Ngân sách khách đặt là {budget_ceiling:,} VND nhưng cấu hình thấp nhất đạt chuẩn hiện là {winner_price:,} VND (chênh +{winner_price - budget_ceiling:,} VND)."
-            if (budget_ceiling > 0 and winner_price > budget_ceiling * 1.10)
-            else ""
+        if budget_ceiling > 0:
+            diff_vnd = budget_ceiling - winner_price
+            if diff_vnd >= 0:
+                budget_status_note = (
+                    f"Tình trạng ngân sách: Tổng giá {winner_price:,} VND nằm gọn trong ngân sách {budget_ceiling:,} VND "
+                    f"(còn DƯ / TIẾT KIỆM được {diff_vnd:,} VND — TUYỆT ĐỐI KHÔNG nói là 'thiếu' {diff_vnd:,} VND!)."
+                )
+            else:
+                budget_status_note = (
+                    f"Tình trạng ngân sách: Tổng giá {winner_price:,} VND vượt nhẹ {-diff_vnd:,} VND so với ngân sách {budget_ceiling:,} VND."
+                )
+        else:
+            budget_status_note = f"Tổng giá cấu hình: {winner_price:,} VND."
+
+        is_mod_prev = bool((state.get("metadata") or {}).get("is_modifying_previous_build", False))
+        context_mode_note = (
+            "Bối cảnh: Khách vừa yêu cầu CHỈNH SỬA cấu hình trước đó -> mở đầu tự nhiên kiểu 'Mình đã cập nhật lại cấu hình theo yêu cầu của bạn...'."
+            if is_mod_prev
+            else "Bối cảnh: Khách yêu cầu ĐỀ XUẤT CẤU HÌNH MỚI -> mở đầu tự nhiên kiểu 'Với ngân sách ..., mình gợi ý bạn bộ cấu hình tối ưu cho nhu cầu ... dưới đây:'."
         )
         monitor_note = (
             f"Khách yêu cầu tổng ngân sách {int(total_with_mon_budget or 0):,} VND BAO GỒM CẢ MÀN HÌNH. "
@@ -3212,32 +3227,31 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
         )
 
         sys_msg = (
-            "Bạn là chuyên viên tư vấn PC chuyên nghiệp của AI Build — nói chuyện tự nhiên, sắc sảo, hữu ích và dễ hiểu.\n"
-            "CẤU TRÚC PHẢN HỒI BẮT BUỘC:\n"
-            "1. Mở đầu 1–2 câu tự nhiên, đáp thẳng vào yêu cầu gốc của khách "
-            "(nếu khách không nói chơi game thì TUYỆT ĐỐI KHÔNG tự gán nhãn 'Gaming 1080p').\n"
-            "2. Dòng tiếp theo ghi chính xác token: {{BUILD_TABLE}} (hệ thống sẽ tự chèn bảng 8 linh kiện chuẩn vào vị trí này).\n"
-            "3. Bên dưới bảng, viết phần **Nhận xét chi tiết** gồm đúng 3 gạch đầu dòng rõ ràng, thực tế (tổng khoảng 110–160 từ):\n"
-            "   - **Hiệu năng & Cân bằng CPU–GPU:** Đánh giá cụ thể sức mạnh thực tế (chơi game độ phân giải nào / làm đồ họa / AI ra sao) và độ cân đối giữa CPU với GPU.\n"
-            "   - **Tương thích, Nguồn & Tản nhiệt:** Nêu rõ chuẩn socket/RAM tương thích 100%, công suất nguồn đủ dư tải ổn định và tản nhiệt phù hợp.\n"
-            "   - **Khả năng nâng cấp & Tối ưu chi phí:** Gợi ý hướng nâng cấp sau này hoặc cách hạ/tăng ngân sách linh hoạt nếu khách muốn điều chỉnh.\n"
-            "4. Kết bằng 1 câu hỏi mở tự nhiên (hỏi khách có muốn tinh chỉnh linh kiện/ngân sách hay thêm cấu hình này vào giỏ hàng).\n"
-            "QUY TẮC CỨNG:\n"
-            "- KHÔNG dùng icon/emoji.\n"
-            "- KHÔNG tự vẽ lại bảng Markdown (|...|), KHÔNG tự cộng lại tiền.\n"
-            "- KHÔNG mở đầu bằng câu hỏi xác nhận lại khách kiểu 'Bạn muốn ..., đúng không?'; hãy vào thẳng câu trả lời khẳng định đã cập nhật/chốt cấu hình.\n"
-            "- BẮT BUỘC nhận xét CHÍNH XÁC tên CPU, GPU, Mainboard, RAM, Nguồn có trong 'Cấu hình 8 linh kiện đã chốt' bên dưới; TUYỆT ĐỐI KHÔNG nhắc tên card/CPU khác không có trong bảng.\n"
+            "Bạn là kỹ thuật viên tư vấn PC thân thiện, giàu kinh nghiệm của AI Build — viết tự nhiên như người thật trò chuyện, ngắn gọn, sắc sảo, không khuôn mẫu máy móc.\n"
+            "BỐ CỤC PHẢN HỒI:\n"
+            "1. Mở đầu 1–2 câu tự nhiên, đúng bối cảnh (đề xuất mới hay cập nhật cấu hình cũ), đi thẳng vào nhu cầu của khách. "
+            "Nếu tổng giá thấp hơn ngân sách thì nói là 'nằm gọn trong ngân sách / còn dư ...đ', TUYỆT ĐỐI KHÔNG bao giờ nhầm thành 'thiếu tiền'.\n"
+            "2. Dòng tiếp theo ghi chính xác token: {{BUILD_TABLE}} (hệ thống sẽ chèn bảng linh kiện thật).\n"
+            "3. Bên dưới bảng, viết phần phân tích ngắn gọn (~90–140 từ, 2–3 ý tự nhiên theo đúng điểm đáng chú ý của bộ máy này):\n"
+            "   - Giải thích vì sao cặp CPU + GPU này hợp với nhu cầu khách hỏi (game ở độ phân giải nào, làm đồ họa/AI/văn phòng ra sao).\n"
+            "   - Xác nhận nhanh độ tương thích (Socket, DDR, nguồn đủ tải, tản nhiệt ổn) và dư địa nâng cấp sau này (thêm RAM/SSD hoặc nâng VGA).\n"
+            "4. Kết bằng 1 câu hỏi mở thân thiện, ngắn gọn (hỏi khách có muốn đổi linh kiện nào, xem mô hình 3D hoặc thêm vào giỏ hàng không).\n"
+            "QUY TẮC BẮT BUỘC:\n"
+            "- KHÔNG dùng emoji/icon; KHÔNG tự vẽ bảng Markdown (|...|); KHÔNG tự cộng lại tiền.\n"
+            "- KHÔNG dùng các câu máy móc như 'Bạn đã có một lộ trình...', 'Bạn muốn ..., đúng không?'.\n"
+            "- KHÔNG bịa lời khuyên phi logic (VD: cấm nói 'thay SSD 512GB bằng ổ 2TB để tiết kiệm chi phí', cấm bịa số FPS cụ thể hoặc tự nhắc tên linh kiện không có trong bảng).\n"
+            "- BẮT BUỘC gọi đúng tên CPU, GPU, Mainboard, RAM, Nguồn có trong danh sách 8 linh kiện đã chốt bên dưới.\n"
             "- KHÔNG dùng thuật ngữ hàn lâm (P_Chuan, Headroom, Transient Spikes, lợi ích cận biên, P/P)."
         )
         user_msg = (
             f"Câu hỏi gốc của khách: \"{orig_user_q}\"\n"
-            f"Tổng giá thực tế của cấu hình: {winner_price:,} VND (Ngân sách khách đặt: {budget_ceiling:,} VND)\n"
+            f"{context_mode_note}\n"
+            f"{budget_status_note}\n"
             f"{req_str}\n"
             f"{owned_note}\n"
-            f"{over_budget_note}\n"
             f"{monitor_note}\n"
             f"Cấu hình 8 linh kiện đã chốt:\n{config_text}\n\n"
-            "Hãy viết câu trả lời đầy đủ, thuyết phục có chứa {{BUILD_TABLE}} và 3 ý nhận xét kỹ thuật rõ ràng bên dưới."
+            "Hãy viết câu trả lời tự nhiên, đúng ngữ cảnh, chứa {{BUILD_TABLE}} và phần nhận xét thực tế, dễ hiểu bên dưới."
         )
         resp = _call_groq_fast_text(
             sys_msg,
