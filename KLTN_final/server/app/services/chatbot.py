@@ -250,17 +250,22 @@ class ChatEngine:
                             if user_id and str(user_id).isdigit():
                                 try:
                                     uid = int(user_id)
-                                    mem = store.get_user_memory(uid)
-                                    existing_insights = mem.get("key_insights", [])
-                                    new_insight = {
-                                        "query": question,
-                                        "components": comps[:6],
-                                        "intent": data.get("metadata", {}).get("intent", "advisory"),
-                                        "time": datetime.now().isoformat()
-                                    }
-                                    store.update_user_memory(uid, {
-                                        "key_insights": (existing_insights + [new_insight])[-10:]
-                                    })
+                                    def _save_user_mem_bg():
+                                        try:
+                                            mem = store.get_user_memory(uid)
+                                            existing_insights = mem.get("key_insights", [])
+                                            new_insight = {
+                                                "query": question,
+                                                "components": comps[:6],
+                                                "intent": data.get("metadata", {}).get("intent", "advisory"),
+                                                "time": datetime.now().isoformat()
+                                            }
+                                            store.update_user_memory(uid, {
+                                                "key_insights": (existing_insights + [new_insight])[-10:]
+                                            })
+                                        except Exception:
+                                            pass
+                                    asyncio.create_task(asyncio.to_thread(_save_user_mem_bg))
                                 except Exception:
                                     pass
 

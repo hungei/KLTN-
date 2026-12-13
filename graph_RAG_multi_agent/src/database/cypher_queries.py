@@ -967,91 +967,113 @@ def check_mainboard_case_compatibility(main_keyword: str, case_keyword: str) -> 
     }
 
 
+def _norm_match_str(s: Any) -> str:
+    return str(s or "").replace("-", " ").lower().strip()
+
+
+def _find_in_cached_nodes(nodes: List[Dict[str, Any]], keyword: str, include_chipset: bool = False) -> Optional[Dict[str, Any]]:
+    kw = _norm_match_str(keyword)
+    if not kw:
+        return None
+    for row in nodes:
+        nm = _norm_match_str(row.get("name"))
+        md = _norm_match_str(row.get("model"))
+        if (nm and (kw in nm or nm in kw)) or (md and (kw in md or md in kw)):
+            return row
+        if include_chipset:
+            cs = str(row.get("chipset") or "").lower().strip()
+            if cs and (kw in cs or cs in kw):
+                return row
+    return None
+
+
+def _get_cached_coolers() -> List[Dict[str, Any]]:
+    return neo4j_db.execute_query("""
+    MATCH (cl:Cooler)
+    OPTIONAL MATCH (cl)-[:SUPPORTS_SOCKET]->(s:Socket)
+    RETURN cl.name AS name, cl.model AS model,
+           cl.height_mm AS height_mm, cl.radiator_size_mm AS radiator_size_mm,
+           cl.cooling_capacity_w AS cooling_capacity_w,
+           collect(DISTINCT s.name) AS supported_sockets
+    """)
+
+
+def _get_cached_cases() -> List[Dict[str, Any]]:
+    return neo4j_db.execute_query("""
+    MATCH (cs:Case)
+    RETURN cs.name AS name, cs.model AS model,
+           cs.max_cpu_cooler_height_mm AS max_cpu_cooler_height_mm,
+           cs.max_radiator_mm AS max_radiator_mm
+    """)
+
+
+def _get_cached_cpus_sockets() -> List[Dict[str, Any]]:
+    return neo4j_db.execute_query("""
+    MATCH (c:CPU)
+    OPTIONAL MATCH (c)-[:USES_SOCKET]->(s:Socket)
+    RETURN c.name AS name, c.model AS model,
+           s.name AS socket,
+           coalesce(c.max_tdp, c.base_tdp, 65) AS tdp_w
+    """)
+
+
+def _get_cached_mainboards_sockets() -> List[Dict[str, Any]]:
+    return neo4j_db.execute_query("""
+    MATCH (m:Mainboard)
+    OPTIONAL MATCH (m)-[:USES_SOCKET]->(s:Socket)
+    RETURN m.name AS name, m.model AS model, m.chipset AS chipset,
+           s.name AS socket
+    """)
+
+
 def check_cooler_case_compatibility(cooler_keyword: str, case_keyword: str) -> Dict[str, Any]:
     """
-    Neo4j Cypher Auditor & Self-Correction Engine:
+    Neo4j Cypher Auditor & Self-Correction Engine (Bulk-Cached Graph Lookup — 0 N+1 cloud calls):
     Kiểm tra tương thích kích thước giữa Tản nhiệt (chiều cao tản khí hoặc Rad tản nước) và Vỏ Case.
-    Duyệt trực tiếp quan hệ [:FITS_COOLER_HEIGHT] kết hợp đối chiếu max_cpu_cooler_height_mm và max_radiator_mm.
     """
     clean_cooler = re.sub(r'^(?:tản nhiệt nước aio|tản nhiệt nước|tản nhiệt khí cpu|tản nhiệt khí|tản nhiệt cpu|tản nhiệt|tản)\s*', '', cooler_keyword, flags=re.IGNORECASE).strip()
     clean_case = re.sub(r'^(?:vỏ máy tính|vỏ case|thùng máy|vỏ|case)\s*', '', case_keyword, flags=re.IGNORECASE).strip()
 
-    query = """
-    MATCH (c:Cooler)
-    WHERE toLower(replace(coalesce(c.name, ''), '-', ' ')) CONTAINS toLower(replace($cooler_keyword, '-', ' '))
-       OR toLower(replace($cooler_keyword, '-', ' ')) CONTAINS toLower(replace(coalesce(c.name, '###'), '-', ' '))
-       OR (c.model IS NOT NULL AND (
-           toLower(replace(c.model, '-', ' ')) CONTAINS toLower(replace($cooler_keyword, '-', ' '))
-           OR toLower(replace($cooler_keyword, '-', ' ')) CONTAINS toLower(replace(c.model, '-', ' '))
-       ))
-    WITH c LIMIT 1
-
-    MATCH (cs:Case)
-    WHERE toLower(replace(coalesce(cs.name, ''), '-', ' ')) CONTAINS toLower(replace($case_keyword, '-', ' '))
-       OR toLower(replace($case_keyword, '-', ' ')) CONTAINS toLower(replace(coalesce(cs.name, '###'), '-', ' '))
-       OR (cs.model IS NOT NULL AND (
-           toLower(replace(cs.model, '-', ' ')) CONTAINS toLower(replace($case_keyword, '-', ' '))
-           OR toLower(replace($case_keyword, '-', ' ')) CONTAINS toLower(replace(cs.model, '-', ' '))
-       ))
-    WITH c, cs LIMIT 1
-
-    OPTIONAL MATCH (cs)-[rel_fits:FITS_COOLER_HEIGHT]->(c)
-
-    WITH c, cs, rel_fits,
-         coalesce(c.height_mm, null) AS cooler_h,
-         coalesce(c.radiator_size_mm, null) AS cooler_rad,
-         coalesce(cs.max_cpu_cooler_height_mm, null) AS case_max_h,
-         coalesce(cs.max_radiator_mm, null) AS case_max_rad
-
-    WITH c, cs, rel_fits, cooler_h, cooler_rad, case_max_h, case_max_rad,
-         (rel_fits IS NOT NULL) AS direct_fits,
-         (cooler_h IS NOT NULL AND case_max_h IS NOT NULL AND cooler_h <= case_max_h) AS height_ok,
-         (cooler_rad IS NOT NULL AND case_max_rad IS NOT NULL AND cooler_rad <= case_max_rad) AS rad_ok,
-         (cooler_rad IS NOT NULL AND case_max_rad IS NOT NULL AND cooler_rad > case_max_rad) AS rad_conflict,
-         (cooler_h IS NOT NULL AND case_max_h IS NOT NULL AND cooler_h > case_max_h) AS height_conflict
-
-    RETURN
-        coalesce(c.name, c.model) AS cooler_name,
-        cooler_h AS cooler_height_mm,
-        cooler_rad AS radiator_size_mm,
-        coalesce(cs.name, cs.model) AS case_name,
-        case_max_h AS case_max_cooler_height_mm,
-        case_max_rad AS case_max_radiator_mm,
-        direct_fits AS has_direct_fit_edge,
-        CASE
-            WHEN direct_fits THEN 'COMPATIBLE'
-            WHEN rad_conflict THEN 'INCOMPATIBLE_RADIATOR'
-            WHEN height_conflict THEN 'INCOMPATIBLE_COOLER_HEIGHT'
-            WHEN height_ok THEN 'COMPATIBLE'
-            WHEN rad_ok THEN 'COMPATIBLE_AIO'
-            WHEN cooler_rad IS NOT NULL AND case_max_rad IS NULL THEN 'COMPATIBLE_AIO'
-            WHEN cooler_h IS NULL AND cooler_rad IS NULL THEN 'MISSING_DATA'
-            WHEN case_max_h IS NULL THEN 'MISSING_DATA'
-            ELSE 'MISSING_DATA'
-        END AS status,
-        CASE
-            WHEN direct_fits 
-                THEN '✅ Tương thích chiều cao/rad (Đồ thị FITS_COOLER_HEIGHT): Tản nhiệt lắp vừa vặn trong Case.'
-            WHEN rad_conflict
-                THEN '❌ Xung đột kích thước: Tản nước AIO Rad ' + toString(cooler_rad) + 'mm quá lớn, vượt quá giới hạn tối đa ' + toString(case_max_rad) + 'mm của Case.'
-            WHEN height_conflict
-                THEN '❌ Xung đột kích thước: Tản khí cao ' + toString(cooler_h) + 'mm vượt quá giới hạn ' + toString(case_max_h) + 'mm của Case.'
-            WHEN height_ok
-                THEN '✅ Tương thích chiều cao: Tản khí cao ' + toString(cooler_h) + 'mm lắp vừa Case hỗ trợ tối đa ' + toString(case_max_h) + 'mm.'
-            WHEN rad_ok
-                THEN '✅ Tản nước AIO Rad ' + toString(cooler_rad) + 'mm lắp vừa khung Case hỗ trợ tối đa ' + toString(case_max_rad) + 'mm.'
-            WHEN cooler_rad IS NOT NULL AND case_max_rad IS NULL
-                THEN '✅ Tản nước AIO Rad ' + toString(cooler_rad) + 'mm lắp vừa khung Case tiêu chuẩn.'
-            WHEN cooler_h IS NULL AND cooler_rad IS NULL 
-                THEN '⚠️ Chưa đủ thông số xác thực trong CSDL: Không tìm thấy chiều cao hoặc kích thước Rad của Tản nhiệt.'
-            WHEN case_max_h IS NULL 
-                THEN '⚠️ Chưa đủ thông số xác thực trong CSDL: Không tìm thấy chiều cao tản nhiệt tối đa của Case.'
-            ELSE '⚠️ Chưa đủ thông số xác thực trong CSDL để xác minh.'
-        END AS reason
-    """
-    records = neo4j_db.execute_query(query, {"cooler_keyword": clean_cooler, "case_keyword": clean_case})
-    if records:
-        return records[0]
+    cl = _find_in_cached_nodes(_get_cached_coolers(), clean_cooler)
+    cs = _find_in_cached_nodes(_get_cached_cases(), clean_case)
+    if cl and cs:
+        cooler_h = cl.get("height_mm")
+        cooler_rad = cl.get("radiator_size_mm")
+        case_max_h = cs.get("max_cpu_cooler_height_mm")
+        case_max_rad = cs.get("max_radiator_mm")
+        rad_conflict = (cooler_rad is not None and case_max_rad is not None and cooler_rad > case_max_rad)
+        height_conflict = (cooler_h is not None and case_max_h is not None and cooler_h > case_max_h)
+        height_ok = (cooler_h is not None and case_max_h is not None and cooler_h <= case_max_h)
+        rad_ok = (cooler_rad is not None and case_max_rad is not None and cooler_rad <= case_max_rad)
+        if rad_conflict:
+            status = "INCOMPATIBLE_RADIATOR"
+            reason = f"❌ Xung đột kích thước: Tản nước AIO Rad {cooler_rad}mm quá lớn, vượt quá giới hạn tối đa {case_max_rad}mm của Case."
+        elif height_conflict:
+            status = "INCOMPATIBLE_COOLER_HEIGHT"
+            reason = f"❌ Xung đột kích thước: Tản khí cao {cooler_h}mm vượt quá giới hạn {case_max_h}mm của Case."
+        elif height_ok:
+            status = "COMPATIBLE"
+            reason = f"✅ Tương thích chiều cao: Tản khí cao {cooler_h}mm lắp vừa Case hỗ trợ tối đa {case_max_h}mm."
+        elif rad_ok:
+            status = "COMPATIBLE_AIO"
+            reason = f"✅ Tản nước AIO Rad {cooler_rad}mm lắp vừa khung Case hỗ trợ tối đa {case_max_rad}mm."
+        elif cooler_rad is not None and case_max_rad is None:
+            status = "COMPATIBLE_AIO"
+            reason = f"✅ Tản nước AIO Rad {cooler_rad}mm lắp vừa khung Case tiêu chuẩn."
+        else:
+            status = "MISSING_DATA"
+            reason = "⚠️ Chưa đủ thông số xác thực trong CSDL để xác minh."
+        return {
+            "cooler_name": cl.get("name") or cl.get("model") or cooler_keyword,
+            "cooler_height_mm": cooler_h,
+            "radiator_size_mm": cooler_rad,
+            "case_name": cs.get("name") or cs.get("model") or case_keyword,
+            "case_max_cooler_height_mm": case_max_h,
+            "case_max_radiator_mm": case_max_rad,
+            "has_direct_fit_edge": False,
+            "status": status,
+            "reason": reason,
+        }
     return {
         "cooler_name": cooler_keyword,
         "cooler_height_mm": None,
@@ -1065,85 +1087,48 @@ def check_cooler_case_compatibility(cooler_keyword: str, case_keyword: str) -> D
 
 def check_cooler_cpu_compatibility(cooler_keyword: str, cpu_keyword: str) -> Dict[str, Any]:
     """
-    Neo4j Cypher Auditor & Thermal Verification:
-    Kiểm tra tương thích tản nhiệt và vi xử lý (CPU):
-    1. Quan hệ CAN_COOL_CPU: Công suất giải nhiệt (cooling_capacity_w >= max_tdp của CPU).
-    2. Quan hệ SUPPORTS_SOCKET: Tương thích chân đế socket CPU.
+    Neo4j Cypher Auditor & Thermal Verification (Bulk-Cached Graph Lookup — 0 N+1 cloud calls):
+    Kiểm tra tương thích công suất giải nhiệt và socket giữa Tản nhiệt và CPU.
     """
     clean_cooler = re.sub(r'^(?:tản nhiệt nước aio|tản nhiệt nước|tản nhiệt khí cpu|tản nhiệt khí|tản nhiệt cpu|tản nhiệt|tản)\s*', '', cooler_keyword, flags=re.IGNORECASE).strip()
     clean_cpu = re.sub(r'^(?:vi xử lý cpu|vi xử lý|bộ vi xử lý|cpu)\s*', '', cpu_keyword, flags=re.IGNORECASE).strip()
 
-    query = """
-    MATCH (cl:Cooler)
-    WHERE toLower(replace(coalesce(cl.name, ''), '-', ' ')) CONTAINS toLower(replace($cooler_keyword, '-', ' '))
-       OR toLower(replace($cooler_keyword, '-', ' ')) CONTAINS toLower(replace(coalesce(cl.name, '###'), '-', ' '))
-       OR (cl.model IS NOT NULL AND (
-           toLower(replace(cl.model, '-', ' ')) CONTAINS toLower(replace($cooler_keyword, '-', ' '))
-           OR toLower(replace($cooler_keyword, '-', ' ')) CONTAINS toLower(replace(cl.model, '-', ' '))
-       ))
-    WITH cl LIMIT 1
-
-    MATCH (c:CPU)
-    WHERE toLower(replace(coalesce(c.name, ''), '-', ' ')) CONTAINS toLower(replace($cpu_keyword, '-', ' '))
-       OR toLower(replace($cpu_keyword, '-', ' ')) CONTAINS toLower(replace(coalesce(c.name, '###'), '-', ' '))
-       OR (c.model IS NOT NULL AND (
-           toLower(replace(c.model, '-', ' ')) CONTAINS toLower(replace($cpu_keyword, '-', ' '))
-           OR toLower(replace($cpu_keyword, '-', ' ')) CONTAINS toLower(replace(c.model, '-', ' '))
-       ))
-    WITH cl, c LIMIT 1
-
-    OPTIONAL MATCH (cl)-[rel_cool:CAN_COOL_CPU]->(c)
-    OPTIONAL MATCH (cl)-[:SUPPORTS_SOCKET]->(s_cl:Socket)
-    OPTIONAL MATCH (c)-[:USES_SOCKET]->(s_c:Socket)
-
-    WITH cl, c, rel_cool,
-         collect(DISTINCT s_cl.name) AS supported_sockets,
-         s_c.name AS cpu_socket,
-         coalesce(cl.cooling_capacity_w, null) AS cooler_cap,
-         coalesce(c.max_tdp, c.base_tdp, 65) AS cpu_tdp
-
-    WITH cl, c, rel_cool, supported_sockets, cpu_socket, cooler_cap, cpu_tdp,
-         (rel_cool IS NOT NULL) AS direct_can_cool,
-         (cpu_socket IS NOT NULL AND cpu_socket IN supported_sockets) AS socket_match,
-         (cooler_cap IS NOT NULL AND cpu_tdp IS NOT NULL AND cooler_cap >= cpu_tdp) AS capacity_ok
-
-    WITH cl, c, supported_sockets, cpu_socket, cooler_cap, cpu_tdp, direct_can_cool, socket_match,
-         (direct_can_cool OR capacity_ok) AS thermal_ok
-
-    RETURN
-        coalesce(cl.name, cl.model) AS cooler_name,
-        cooler_cap AS cooling_capacity_w,
-        coalesce(c.name, c.model) AS cpu_name,
-        cpu_tdp AS cpu_tdp_w,
-        cpu_socket,
-        supported_sockets,
-        direct_can_cool,
-        socket_match,
-        thermal_ok,
-        CASE
-            WHEN NOT socket_match AND cpu_socket IS NOT NULL AND size(supported_sockets) > 0 
-                THEN 'INCOMPATIBLE_SOCKET'
-            WHEN NOT thermal_ok AND cooler_cap IS NOT NULL AND cpu_tdp > cooler_cap
-                THEN 'INCOMPATIBLE_COOLING_CAPACITY'
-            WHEN thermal_ok AND (socket_match OR cpu_socket IS NULL)
-                THEN 'COMPATIBLE'
-            ELSE 'MISSING_DATA'
-        END AS status,
-        CASE
-            WHEN NOT socket_match AND cpu_socket IS NOT NULL AND size(supported_sockets) > 0
-                THEN '❌ Xung đột Socket tản nhiệt: Tản nhiệt không hỗ trợ chân Socket ' + cpu_socket + ' của CPU.'
-            WHEN NOT thermal_ok AND cooler_cap IS NOT NULL AND cpu_tdp > cooler_cap
-                THEN '❌ Quá nhiệt: Tản nhiệt chỉ có công suất ' + toString(cooler_cap) + 'W không đủ giải nhiệt cho CPU TDP ' + toString(cpu_tdp) + 'W (Nguy cơ Thermal Throttling).'
-            WHEN direct_can_cool
-                THEN '✅ Tương thích nhiệt & socket (Đồ thị CAN_COOL_CPU): Tản nhiệt đáp ứng dư dả công suất thoát nhiệt ' + toString(cpu_tdp) + 'W của CPU.'
-            WHEN thermal_ok
-                THEN '✅ Tương thích nhiệt: Công suất tản ' + toString(cooler_cap) + 'W đáp ứng tốt CPU ' + toString(cpu_tdp) + 'W.'
-            ELSE '⚠️ Chưa đủ dữ liệu đối chiếu công suất làm mát trong CSDL.'
-        END AS reason
-    """
-    records = neo4j_db.execute_query(query, {"cooler_keyword": clean_cooler, "cpu_keyword": clean_cpu})
-    if records:
-        return records[0]
+    cl = _find_in_cached_nodes(_get_cached_coolers(), clean_cooler)
+    cpu = _find_in_cached_nodes(_get_cached_cpus_sockets(), clean_cpu)
+    if cl and cpu:
+        supported_sockets = [s for s in (cl.get("supported_sockets") or []) if s]
+        cpu_socket = cpu.get("socket")
+        cooler_cap = cl.get("cooling_capacity_w")
+        cpu_tdp = cpu.get("tdp_w") or 65
+        norm_supported = {str(s).replace(" ", "").lower() for s in supported_sockets}
+        norm_cpu_sock = str(cpu_socket or "").replace(" ", "").lower()
+        socket_match = bool(cpu_socket and norm_cpu_sock in norm_supported)
+        capacity_ok = bool(cooler_cap is not None and cpu_tdp is not None and cooler_cap >= cpu_tdp)
+        if not socket_match and cpu_socket and supported_sockets:
+            status = "INCOMPATIBLE_SOCKET"
+            reason = f"❌ Xung đột Socket tản nhiệt: Tản nhiệt không hỗ trợ chân Socket {cpu_socket} của CPU."
+        elif not capacity_ok and cooler_cap is not None and cpu_tdp > cooler_cap:
+            status = "INCOMPATIBLE_COOLING_CAPACITY"
+            reason = f"❌ Quá nhiệt: Tản nhiệt chỉ có công suất {cooler_cap}W không đủ giải nhiệt cho CPU TDP {cpu_tdp}W (Nguy cơ Thermal Throttling)."
+        elif capacity_ok and (socket_match or not cpu_socket or not supported_sockets):
+            status = "COMPATIBLE"
+            reason = f"✅ Tương thích nhiệt: Công suất tản {cooler_cap}W đáp ứng tốt CPU {cpu_tdp}W."
+        else:
+            status = "MISSING_DATA"
+            reason = "⚠️ Chưa đủ dữ liệu đối chiếu công suất làm mát trong CSDL."
+        return {
+            "cooler_name": cl.get("name") or cl.get("model") or cooler_keyword,
+            "cooling_capacity_w": cooler_cap,
+            "cpu_name": cpu.get("name") or cpu.get("model") or cpu_keyword,
+            "cpu_tdp_w": cpu_tdp,
+            "cpu_socket": cpu_socket,
+            "supported_sockets": supported_sockets,
+            "direct_can_cool": capacity_ok,
+            "socket_match": socket_match,
+            "thermal_ok": capacity_ok,
+            "status": status,
+            "reason": reason,
+        }
     return {
         "cooler_name": cooler_keyword,
         "cooling_capacity_w": None,
@@ -1240,86 +1225,49 @@ def check_psu_gpu_compatibility(psu_keyword: str, gpu_keyword: str) -> Dict[str,
 
 def check_cpu_mainboard_compatibility(cpu_keyword: str, mb_keyword: str) -> Dict[str, Any]:
     """
-    Neo4j Cypher Auditor & Self-Correction Engine:
+    Neo4j Cypher Auditor & Self-Correction Engine (Bulk-Cached Graph Lookup — 0 N+1 cloud calls):
     Kiểm tra tương thích Socket giữa CPU và Mainboard.
-    Sử dụng toLower(replace(val, ' ', '')) và coalesce phòng thủ để loại trừ lệch chuẩn LGA 1700 vs LGA1700.
     """
     clean_cpu = cpu_keyword.strip()
     clean_mb = mb_keyword.strip()
 
-    query = """
-    OPTIONAL MATCH (cpu:CPU)
-    WHERE toLower(replace(coalesce(cpu.name, ''), '-', ' ')) CONTAINS toLower(replace($cpu_keyword, '-', ' '))
-       OR toLower(replace(coalesce(cpu.model, ''), '-', ' ')) CONTAINS toLower(replace($cpu_keyword, '-', ' '))
-       OR toLower(replace($cpu_keyword, '-', ' ')) CONTAINS toLower(replace(coalesce(cpu.model, '###'), '-', ' '))
-    WITH cpu LIMIT 1
+    cpu = _find_in_cached_nodes(_get_cached_cpus_sockets(), clean_cpu)
+    mb = _find_in_cached_nodes(_get_cached_mainboards_sockets(), clean_mb, include_chipset=True)
+    cpu_sock = cpu.get("socket") if cpu else None
+    mb_sock = mb.get("socket") if mb else None
+    cpu_disp = (cpu.get("name") or cpu.get("model") or clean_cpu) if cpu else clean_cpu
+    mb_disp = (mb.get("name") or mb.get("model") or clean_mb) if mb else clean_mb
 
-    OPTIONAL MATCH (m:Mainboard)
-    WHERE toLower(replace(coalesce(m.name, ''), '-', ' ')) CONTAINS toLower(replace($mb_keyword, '-', ' '))
-       OR toLower(replace(coalesce(m.model, ''), '-', ' ')) CONTAINS toLower(replace($mb_keyword, '-', ' '))
-       OR toLower(coalesce(m.chipset, '')) CONTAINS toLower($mb_keyword)
-       OR toLower($mb_keyword) CONTAINS toLower(coalesce(m.chipset, '###'))
-    WITH cpu, m LIMIT 1
-
-    OPTIONAL MATCH (cpu)-[:USES_SOCKET]->(s_cpu:Socket)
-    OPTIONAL MATCH (m)-[:USES_SOCKET]->(s_m:Socket)
-
-    WITH cpu, m,
-         coalesce(s_cpu.name, null) AS cpu_sock,
-         coalesce(s_m.name, null) AS mb_sock
-
-    WITH cpu, m, cpu_sock, mb_sock,
-         CASE WHEN cpu_sock IS NOT NULL THEN toLower(replace(cpu_sock, ' ', '')) ELSE null END AS norm_cpu_sock,
-         CASE WHEN mb_sock IS NOT NULL THEN toLower(replace(mb_sock, ' ', '')) ELSE null END AS norm_mb_sock
-
-    RETURN
-        coalesce(cpu.name, cpu.model, $cpu_keyword) AS cpu_name,
-        cpu_sock AS cpu_socket,
-        coalesce(m.name, m.model, $mb_keyword) AS mainboard_name,
-        mb_sock AS mainboard_socket,
-        coalesce(cpu.max_tdp, cpu.base_tdp, null) AS cpu_tdp,
-        'DDR4' AS cpu_ram_type,
-        false AS cpu_has_igpu,
-        'DDR4' AS mainboard_ram_type,
-        null AS mainboard_form_factor,
-        CASE
-            WHEN cpu_sock IS NULL OR mb_sock IS NULL OR trim(cpu_sock) = '' OR trim(mb_sock) = '' THEN 'MISSING_DATA'
-            WHEN norm_cpu_sock = norm_mb_sock THEN 'COMPATIBLE'
-            ELSE 'INCOMPATIBLE_SOCKET'
-        END AS status,
-        CASE
-            WHEN cpu_sock IS NULL AND mb_sock IS NULL 
-                THEN '⚠️ Chưa đủ thông số xác thực trong CSDL: Không tìm thấy Socket của cả CPU (' + $cpu_keyword + ') và Mainboard (' + $mb_keyword + ').'
-            WHEN cpu_sock IS NULL 
-                THEN '⚠️ Chưa đủ thông số xác thực trong CSDL: Không tìm thấy Socket của CPU (' + coalesce(cpu.name, $cpu_keyword) + ').'
-            WHEN mb_sock IS NULL 
-                THEN '⚠️ Chưa đủ thông số xác thực trong CSDL: Không tìm thấy Socket của Mainboard (' + coalesce(m.name, $mb_keyword) + ').'
-            WHEN norm_cpu_sock = norm_mb_sock 
-                THEN '✅ Tương thích Socket: CPU (' + coalesce(cpu.name, $cpu_keyword) + ') và Mainboard (' + coalesce(m.name, $mb_keyword) + ') cùng sử dụng Socket ' + cpu_sock + '.'
-            ELSE '❌ Xung đột Socket: CPU dùng Socket ' + cpu_sock + ' không lắp vừa Mainboard dùng Socket ' + mb_sock + '.'
-        END AS reason
-    """
-    records = neo4j_db.execute_query(query, {"cpu_keyword": clean_cpu, "mb_keyword": clean_mb})
-    if records and (records[0].get("cpu_socket") or records[0].get("mainboard_socket")):
-        rec = records[0]
-        # Khóa chặn logic: Nếu thiếu 1 trong 2 socket thì TUYỆT ĐỐI không gán cờ COMPATIBLE
-        if not rec.get("cpu_socket") or not rec.get("mainboard_socket"):
-            rec["status"] = "MISSING_DATA"
+    if cpu_sock or mb_sock:
+        s_cpu = str(cpu_sock or "").strip().replace(" ", "").lower()
+        s_mb = str(mb_sock or "").strip().replace(" ", "").lower()
+        if not s_cpu or not s_mb:
             missing = []
-            if not rec.get("cpu_socket"):
-                missing.append(f"CPU ({rec.get('cpu_name') or clean_cpu})")
-            if not rec.get("mainboard_socket"):
-                missing.append(f"Mainboard ({rec.get('mainboard_name') or clean_mb})")
-            rec["reason"] = f"⚠️ Chưa đủ thông số xác thực trong CSDL: Không tìm thấy Socket của {', '.join(missing)}."
-        elif rec.get("status") == "COMPATIBLE":
-            # Đảm bảo 2 socket trùng nhau tuyệt đối sau chuẩn hóa
-            s_cpu = str(rec.get("cpu_socket", "")).strip().replace(" ", "").lower()
-            s_mb = str(rec.get("mainboard_socket", "")).strip().replace(" ", "").lower()
-            if s_cpu != s_mb:
-                rec["status"] = "INCOMPATIBLE_SOCKET"
-                rec["reason"] = f"❌ Xung đột Socket: CPU dùng Socket {rec.get('cpu_socket')} không lắp vừa Mainboard dùng Socket {rec.get('mainboard_socket')}."
-        return rec
-
+            if not s_cpu:
+                missing.append(f"CPU ({cpu_disp})")
+            if not s_mb:
+                missing.append(f"Mainboard ({mb_disp})")
+            status = "MISSING_DATA"
+            reason = f"⚠️ Chưa đủ thông số xác thực trong CSDL: Không tìm thấy Socket của {', '.join(missing)}."
+        elif s_cpu == s_mb:
+            status = "COMPATIBLE"
+            reason = f"✅ Tương thích Socket: CPU ({cpu_disp}) và Mainboard ({mb_disp}) cùng sử dụng Socket {cpu_sock}."
+        else:
+            status = "INCOMPATIBLE_SOCKET"
+            reason = f"❌ Xung đột Socket: CPU dùng Socket {cpu_sock} không lắp vừa Mainboard dùng Socket {mb_sock}."
+        return {
+            "cpu_name": cpu_disp,
+            "cpu_socket": cpu_sock,
+            "mainboard_name": mb_disp,
+            "mainboard_socket": mb_sock,
+            "cpu_tdp": cpu.get("tdp_w") if cpu else None,
+            "cpu_ram_type": "DDR4",
+            "cpu_has_igpu": False,
+            "mainboard_ram_type": "DDR4",
+            "mainboard_form_factor": None,
+            "status": status,
+            "reason": reason,
+        }
     return {
         "cpu_name": clean_cpu,
         "cpu_socket": None,

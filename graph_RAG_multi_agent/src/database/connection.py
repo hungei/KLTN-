@@ -25,7 +25,7 @@ class Neo4jConnection:
     _instance: Optional["Neo4jConnection"] = None
     _driver: Optional[Driver] = None
     _query_cache: Dict[str, tuple] = {}
-    _CACHE_TTL_SECONDS: float = 300.0
+    _CACHE_TTL_SECONDS: float = 600.0
     _MAX_CACHE_ENTRIES: int = 2000
 
     def invalidate_cache(self):
