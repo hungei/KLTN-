@@ -154,6 +154,17 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     )
 
     if sem_res:
+        # 2b. Tầng 2 — Semantic Safety Classifier (OWASP Defense-in-Depth, 0ms độ trễ tăng thêm)
+        sec_risk = str(sem_res.get("security_risk") or "none").strip().lower()
+        if sec_risk in ("prompt_injection", "data_exfiltration", "role_hijack"):
+            current_meta = dict(state.get("metadata") or {})
+            current_meta["security_category"] = (
+                "pii_data_exfiltration" if sec_risk == "data_exfiltration" else "prompt_injection"
+            )
+            current_meta["security_source"] = "semantic_safety_classifier"
+            print(f"\n🛡️ [SEMANTIC SECURITY GUARD] Chặn tấn công ngữ nghĩa ({sec_risk}): '{raw_query[:70]}'")
+            return {"intent": "security_block", "metadata": current_meta}
+
         sem_intent = sem_res["intent"]
         rewritten_q = sem_res["rewritten_query"]
         extracted = dict(sem_res.get("extracted_entities") or {})
