@@ -194,9 +194,18 @@ export default function PCBuilder() {
         else if (presetKey === 'esport') picked = pool.find(p => /240|hyper|spectrum/i.test(p.name))
         else if (presetKey === 'creator') picked = pool.find(p => /360|ryujin/i.test(p.name))
       } else if (step.componentType === 'ram') {
-        if (presetKey === 'flagship' || presetKey === 'dream_pc') picked = pool.find(p => /dominator|ddr5.*32gb/i.test(p.name)) || pool.find(p => /32gb/i.test(p.name))
-        else if (presetKey === 'esport') picked = pool.find(p => /32gb|16gb/i.test(p.name))
-        else if (presetKey === 'creator') picked = pool.find(p => /64gb|32gb/i.test(p.name))
+        const pickedMb = (grp.motherboard || []).find(p => p.id === rec.motherboard)
+        const mbRamType = (pickedMb?.specs?.ramType || '').toUpperCase()
+        const ramMatchesMb = (p) => {
+          if (!mbRamType) return true
+          const rt = (p.specs?.ramType || '').toUpperCase()
+          return !rt || rt === mbRamType || p.name.toUpperCase().includes(mbRamType)
+        }
+        const compatRams = pool.filter(ramMatchesMb)
+        const searchPool = compatRams.length > 0 ? compatRams : pool
+        if (presetKey === 'flagship' || presetKey === 'dream_pc') picked = searchPool.find(p => /dominator|ddr5.*32gb/i.test(p.name)) || searchPool.find(p => /32gb/i.test(p.name)) || searchPool[0]
+        else if (presetKey === 'esport') picked = searchPool.find(p => /32gb|16gb/i.test(p.name)) || searchPool[0]
+        else if (presetKey === 'creator') picked = searchPool.find(p => /64gb|32gb/i.test(p.name)) || searchPool[0]
       } else if (step.componentType === 'psu') {
         if (presetKey === 'flagship' || presetKey === 'dream_pc') picked = pool.find(p => /1000|1200/i.test(p.name) || (p.specs?.wattage >= 1000))
         else if (presetKey === 'esport') picked = pool.find(p => /850|750/i.test(p.name) || (p.specs?.wattage >= 750))
