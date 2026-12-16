@@ -238,25 +238,53 @@ export default function PCBuilder() {
 
       const updatedGrp = { ...grp }
       const rec = {}
+      const usedIndices = new Set()
+
+      const matchByType = (ct, pType) => {
+        if (!pType || pType === 'linh kiện' || pType === 'linhkien' || pType === 'product') return false
+        if (ct === 'cpu_cooler') return /cooler|tản|aio|liquid/i.test(pType)
+        if (ct === 'motherboard') return /main|bo mạch|motherboard/i.test(pType)
+        if (ct === 'storage') return /ssd|hdd|storage|ổ cứng/i.test(pType)
+        if (ct === 'psu') return /psu|nguồn|power/i.test(pType)
+        if (ct === 'gpu') return /gpu|vga|card/i.test(pType)
+        if (ct === 'cpu') return /^(cpu|vi xử lý|bộ vi xử lý)$/i.test(pType.trim()) || (/\bcpu\b|vi xử lý/i.test(pType) && !/cooler|tản/i.test(pType))
+        if (ct === 'case') return /\bcase\b|thùng máy|vỏ/i.test(pType)
+        if (ct === 'ram') return /\bram\b|bộ nhớ/i.test(pType)
+        return pType.includes(ct)
+      }
+
+      const matchByName = (ct, pName) => {
+        if (ct === 'cpu_cooler') return /tản nhiệt|tản khí|tản nước|cpu cooler|aio|kraken|h150|hyper 212|se-2|ak400|ak620|ag400/i.test(pName)
+        if (ct === 'motherboard') return /mainboard|bo mạch chủ|bo mạch/i.test(pName)
+        if (ct === 'storage') return /ổ cứng|\bssd\b|\bnvme\b|\bhdd\b/i.test(pName)
+        if (ct === 'psu') return /nguồn|\bpsu\b|80 plus/i.test(pName)
+        if (ct === 'gpu') return /\bvga\b|\bgpu\b|geforce|\brtx\b|\bgtx\b|radeon|\brx\s*\d{3,4}/i.test(pName)
+        if (ct === 'cpu') return (/bộ vi xử lý|ryzen|core i[3579]|core ultra|intel core/i.test(pName)) && !/tản nhiệt|cooler|mainboard/i.test(pName)
+        if (ct === 'case') return /\bcase\b|vỏ case|vỏ máy|thùng máy/i.test(pName)
+        if (ct === 'ram') return (/\bram\b|bộ nhớ/i.test(pName)) && !/mainboard|bo mạch|\bvga\b|\bgpu\b/i.test(pName)
+        return false
+      }
 
       for (const step of STEP_CONFIG) {
         const ct = step.componentType
         const pool = [...(updatedGrp[ct] || [])]
 
-        // 1. Tìm sản phẩm tương ứng từ mảng AI products (kết hợp cả type và tên sản phẩm)
-        const target = aiProducts.find(p => {
-          const pType = (p.aiType || p.type || p.componentType || p.category || '').toLowerCase()
-          const pName = (p.name || p.rawName || '').toLowerCase()
-          if (ct === 'cpu_cooler') return /cooler|tản|fan|aio/i.test(pType) || /cooler|tản nhiệt|tản khí|aio/i.test(pName)
-          if (ct === 'motherboard') return /main|bo mạch|motherboard/i.test(pType) || /mainboard|bo mạch|b\d{3}|z\d{3}|x\d{3}|a\d{3}/i.test(pName)
-          if (ct === 'storage') return /ssd|hdd|storage|ổ cứng/i.test(pType) || /ssd|nvme|m\.2|ổ cứng|hdd/i.test(pName)
-          if (ct === 'psu') return /psu|nguồn|power/i.test(pType) || /nguồn|psu|watt|bronze|gold|platinum/i.test(pName)
-          if (ct === 'gpu') return /gpu|vga|card/i.test(pType) || /rtx|gtx|geforce|radeon|rx\s*\d|vga/i.test(pName)
-          if (ct === 'cpu') return /cpu|vi xử lý/i.test(pType) || /ryzen|core i[3579]|intel core|cpu/i.test(pName)
-          if (ct === 'case') return /case|thùng máy|vỏ/i.test(pType) || /case|thùng máy|vỏ/i.test(pName)
-          if (ct === 'ram') return /ram|bộ nhớ/i.test(pType) || /ram|ddr4|ddr5/i.test(pName)
-          return pType.includes(ct)
+        // 1. Pass 1: Khớp chính xác theo loại linh kiện (tránh Mainboard DDR4 cướp slot RAM hay Tản CPU cướp slot CPU)
+        let targetIdx = aiProducts.findIndex((p, idx) => {
+          if (usedIndices.has(idx)) return false
+          const pType = (p.aiType || p.type || p.componentType || '').toLowerCase().trim()
+          return matchByType(ct, pType)
         })
+        // Pass 2: Fallback khớp theo tên sản phẩm (chỉ trong các món chưa gán slot)
+        if (targetIdx === -1) {
+          targetIdx = aiProducts.findIndex((p, idx) => {
+            if (usedIndices.has(idx)) return false
+            const pName = (p.name || p.rawName || '').toLowerCase()
+            return matchByName(ct, pName)
+          })
+        }
+        const target = targetIdx >= 0 ? aiProducts[targetIdx] : null
+        if (targetIdx >= 0) usedIndices.add(targetIdx)
 
         if (target) {
           // 2. Tìm mô hình 3D template tương đồng nhất để mượn 3D mesh (.glb)
@@ -372,8 +400,11 @@ export default function PCBuilder() {
 
     function fallbackLoad() {
       if (products3dCatalog?.productsByCategory) {
-        setGroupedProducts(products3dCatalog.productsByCategory)
-        applyPreset('flagship', products3dCatalog.productsByCategory)
+        const loadedAi = applyAiBuildIfAvailable(products3dCatalog.productsByCategory)
+        if (!loadedAi) {
+          setGroupedProducts(products3dCatalog.productsByCategory)
+          applyPreset('flagship', products3dCatalog.productsByCategory)
+        }
         return
       }
       getProducts().then(items => {

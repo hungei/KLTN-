@@ -1069,7 +1069,8 @@ export default function MarkdownMessage({ content, isBot = true }) {
         totalPrice: finalTotalPrice,
       }))
 
-      // Sử dụng timestamp để đảm bảo location.search luôn thay đổi khi bấm nút
+      // Đóng khung chat nổi (nếu đang mở) và chuyển sang phòng lab 3D với timestamp mới
+      if (typeof closeChatPopup === 'function') closeChatPopup()
       navigate(`/builder?source=ai_advisor&t=${Date.now()}`)
     } catch (e) {
       console.warn('Cannot save AI build to localStorage:', e)
