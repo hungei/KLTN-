@@ -132,6 +132,7 @@ function OrderItemCard({ order, onStatusChange, onRefreshOrders }) {
   const { add } = useCart()
   const [showPurchaseDetail, setShowPurchaseDetail] = useState(false)
   const [showPaymentSummary, setShowPaymentSummary] = useState(false)
+  const [showAllItems, setShowAllItems] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [localStatus, setLocalStatus] = useState(order.status || 'pending')
   const [showInvoice, setShowInvoice] = useState(false)
@@ -238,50 +239,77 @@ function OrderItemCard({ order, onStatusChange, onRefreshOrders }) {
           </div>
         </div>
 
-        {/* Product Item Box */}
-        <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30 p-3 sm:p-4 space-y-3">
-          {(order.items || []).map((item, idx) => (
-            <div
-              key={idx}
-              className="flex items-start sm:items-center justify-between gap-3 sm:gap-4 pb-3 border-b border-slate-100 dark:border-slate-800 last:border-b-0 last:pb-0"
-            >
-              <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0 flex-1">
-                <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-xl bg-white dark:bg-slate-800 p-1.5 sm:p-2 shrink-0 flex items-center justify-center border border-slate-200/70 dark:border-slate-700 overflow-hidden">
-                  <img
-                    src={item.imageUrl || laptopImg}
-                    alt={item.productName}
-                    onError={(e) => {
-                      e.currentTarget.onerror = null
-                      e.currentTarget.src = laptopImg
-                    }}
-                    className="max-h-full max-w-full object-contain"
-                  />
-                </div>
-                <div className="space-y-0.5 sm:space-y-1 min-w-0 flex-1">
-                  <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white line-clamp-2">
-                    {item.productName || `Thiết bị công nghệ #${item.productId}`}
-                  </h4>
-                  <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                    <div>Số lượng: <b className="text-slate-800 dark:text-slate-200">{item.qty || 1}</b></div>
-                    <span className="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
-                    <div>Cung cấp bởi: <b className="text-slate-800 dark:text-slate-200">AI Build Chính Hãng</b></div>
+        {/* Product Item Box (Thu gọn mặc định 1 sản phẩm để lưới 2 cột cân đối, bấm mở rộng xem đủ) */}
+        {(() => {
+          const allOrderItems = order.items || []
+          const visibleItems = showAllItems ? allOrderItems : allOrderItems.slice(0, 1)
+          const hiddenCount = Math.max(0, allOrderItems.length - 1)
+          return (
+            <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30 p-3 sm:p-4 space-y-3">
+              {visibleItems.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-start sm:items-center justify-between gap-3 sm:gap-4 pb-3 border-b border-slate-100 dark:border-slate-800 last:border-b-0 last:pb-0"
+                >
+                  <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0 flex-1">
+                    <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-xl bg-white dark:bg-slate-800 p-1.5 sm:p-2 shrink-0 flex items-center justify-center border border-slate-200/70 dark:border-slate-700 overflow-hidden">
+                      <img
+                        src={item.imageUrl || laptopImg}
+                        alt={item.productName}
+                        onError={(e) => {
+                          e.currentTarget.onerror = null
+                          e.currentTarget.src = laptopImg
+                        }}
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    </div>
+                    <div className="space-y-0.5 sm:space-y-1 min-w-0 flex-1">
+                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white line-clamp-2">
+                        {item.productName || `Thiết bị công nghệ #${item.productId}`}
+                      </h4>
+                      <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                        <div>Số lượng: <b className="text-slate-800 dark:text-slate-200">{item.qty || 1}</b></div>
+                        <span className="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
+                        <div>Cung cấp bởi: <b className="text-slate-800 dark:text-slate-200">AI Build Chính Hãng</b></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0 pt-0.5 sm:pt-0">
+                    <span className="text-xs sm:text-base font-black font-mono text-slate-900 dark:text-white block">
+                      {formatPrice(item.unitPrice * (item.qty || 1))}
+                    </span>
+                    {item.qty > 1 && (
+                      <span className="text-[10px] text-slate-400 block font-mono">
+                        {formatPrice(item.unitPrice)}/cái
+                      </span>
+                    )}
                   </div>
                 </div>
-              </div>
+              ))}
 
-              <div className="text-right shrink-0 pt-0.5 sm:pt-0">
-                <span className="text-xs sm:text-base font-black font-mono text-slate-900 dark:text-white block">
-                  {formatPrice(item.unitPrice * (item.qty || 1))}
-                </span>
-                {item.qty > 1 && (
-                  <span className="text-[10px] text-slate-400 block font-mono">
-                    {formatPrice(item.unitPrice)}/cái
-                  </span>
-                )}
-              </div>
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllItems(v => !v)}
+                  className="w-full pt-2 border-t border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center gap-1.5 text-xs font-bold text-sky-600 dark:text-sky-400 hover:text-sky-700 dark:hover:text-sky-300 transition-colors cursor-pointer"
+                >
+                  {showAllItems ? (
+                    <>
+                      <span>Thu gọn danh sách sản phẩm</span>
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    </>
+                  ) : (
+                    <>
+                      <span>Xem thêm {hiddenCount} sản phẩm khác trong đơn ({allOrderItems.length} món)</span>
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </>
+                  )}
+                </button>
+              )}
             </div>
-          ))}
-        </div>
+          )
+        })()}
 
         {/* Collapsible Row 1: Chi tiết nhận hàng (Detalle de la compra - Image 4) */}
         <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
