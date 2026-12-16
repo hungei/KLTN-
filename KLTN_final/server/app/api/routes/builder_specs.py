@@ -70,13 +70,17 @@ async def check_compatibility(payload: BuilderCompatibilityRequest):
             resp = await client.post(f"{advisor_base}/api/v1/validate-build", json=neo4j_payload)
         if resp.status_code == 200:
             kg = resp.json()
-            kg_errors = list(kg.get("errors") or [])
             # Lọc bỏ các cảnh báo nội bộ CSDL / gợi ý RAM đơn kênh gây nhiễu trên giao diện 3D
+            # (cảnh báo thiếu dữ liệu CSDL tuyệt đối không được coi là lỗi xung đột phần cứng)
             _noisy_warn_kw = (
                 "chưa đủ thông số xác thực trong csdl",
                 "không tìm thấy bản ghi tương ứng",
                 "cấu hình ram đơn kênh",
             )
+            kg_errors = [
+                e for e in (kg.get("errors") or [])
+                if not any(k in str(e).lower() for k in _noisy_warn_kw)
+            ]
             kg_warnings = [
                 w for w in (kg.get("warnings") or [])
                 if not any(k in str(w).lower() for k in _noisy_warn_kw)

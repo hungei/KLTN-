@@ -549,7 +549,7 @@ export default function OrderHistory() {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
           {filteredOrders.map(order => (
             <OrderItemCard
               key={order.id}
