@@ -355,18 +355,18 @@ export default function PCBuilder() {
             : (parsePriceNumber(modelTemplate?.price) || 0)
 
           const synchronizedProduct = {
-            ...(modelTemplate || {}),
             id: syncId,
             name: target.name || modelTemplate?.name,
             rawName: target.rawName || target.name,
             price: finalPrice,
             sku: target.sku || modelTemplate?.sku || 'Chính hãng',
+            brand: target.brand || '',
+            description: target.description || '',
             imageUrls: targetImages || modelTemplate?.imageUrls || [getDefaultPartImage(ct)],
             componentType: ct,
             component_type: ct,
             specs: syncedSpecs,
             technicalAttributes: syncedSpecs,
-            model3d: modelTemplate?.model3d,
             quantity: target.quantity || target.requestedQty || 1,
             aiRecommended: true,
           }
