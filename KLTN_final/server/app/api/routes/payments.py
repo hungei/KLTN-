@@ -1,3 +1,5 @@
+import asyncio
+import time as _time
 from datetime import datetime, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -82,17 +84,32 @@ async def get_public_payment_config():
     }
 
 
+_QR_PNG_CACHE: dict[tuple, tuple[float, bytes]] = {}
+_QR_PNG_CACHE_TTL = 600.0  # 10 phút cache ảnh QR trong RAM theo (order_id, amount, code)
+
+
 @router.get("/orders/{order_id}/qr.png")
 async def get_order_dynamic_qr_png(order_id: int, amount: Optional[float] = None):
     """
     Endpoint Proxy tạo ảnh QR Động (template=qronly) trực tiếp từ Backend cho mọi đơn hàng mới:
     - Tự động nhúng sẵn Số tiền nguyên VND và Nội dung chuyển khoản `THANHTOAN DHxxxxxx` vào chuẩn EMVCo VietQR.
-    - Ẩn hoàn toàn thông tin tên chủ TK và số tài khoản cá nhân khỏi giao diện & URL phía khách hàng.
+    - Chạy bất đồng bộ trong thread pool + cache PNG 10 phút để KHÔNG BAO GIỜ chặn event loop FastAPI.
     """
     order = store.get_order(order_id)
     if not order:
         raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng")
-    png_bytes = fetch_confidential_qr_png_bytes(order, override_amount=amount)
+    pay_code = get_order_payment_code(order)
+    cache_key = (int(order.id), int(round(amount)) if amount is not None else int(round(float(order.total_price or 0))), pay_code)
+    now_ts = _time.time()
+    cached = _QR_PNG_CACHE.get(cache_key)
+    if cached and (now_ts - cached[0] < _QR_PNG_CACHE_TTL):
+        png_bytes = cached[1]
+    else:
+        png_bytes = await asyncio.to_thread(fetch_confidential_qr_png_bytes, order, amount)
+        if png_bytes:
+            if len(_QR_PNG_CACHE) > 200:
+                _QR_PNG_CACHE.clear()
+            _QR_PNG_CACHE[cache_key] = (now_ts, png_bytes)
     if not png_bytes:
         raise HTTPException(status_code=502, detail="Không thể khởi tạo ảnh QR động")
     return Response(
@@ -100,7 +117,7 @@ async def get_order_dynamic_qr_png(order_id: int, amount: Optional[float] = None
         media_type="image/png",
         headers={
             "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
-            "X-Payment-Code": get_order_payment_code(order),
+            "X-Payment-Code": pay_code,
         },
     )
 
@@ -250,14 +267,18 @@ async def admin_sepay_connection_status(_admin=Depends(require_admin)):
     if api_token:
         try:
             import urllib.request
-            req = urllib.request.Request(
-                f"{settings.sepay_api_base_url.rstrip('/')}/transactions?per_page=1",
-                headers={"Authorization": f"Bearer {api_token}", "User-Agent": "LaptopAI-HealthCheck/2.0"},
-            )
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                if resp.status == 200:
-                    sepay_api_reachable = True
-                    sepay_api_note = "Kết nối SePay Cloud API (userapi.sepay.vn) ổn định (HTTP 200)"
+            def _probe_sepay_health() -> int:
+                req = urllib.request.Request(
+                    f"{settings.sepay_api_base_url.rstrip('/')}/transactions?per_page=1",
+                    headers={"Authorization": f"Bearer {api_token}", "User-Agent": "LaptopAI-HealthCheck/2.0"},
+                )
+                with urllib.request.urlopen(req, timeout=4) as resp:
+                    return int(resp.status)
+
+            status_code = await asyncio.to_thread(_probe_sepay_health)
+            if status_code == 200:
+                sepay_api_reachable = True
+                sepay_api_note = "Kết nối SePay Cloud API (userapi.sepay.vn) ổn định (HTTP 200)"
         except Exception as exc:
             sepay_api_note = f"Lỗi kết nối SePay Cloud API: {exc}"
 

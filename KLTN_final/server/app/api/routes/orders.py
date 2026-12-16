@@ -1,3 +1,4 @@
+import asyncio
 import re
 from typing import Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
@@ -293,7 +294,8 @@ async def send_invoice_email_endpoint(
     user_name = getattr(user_obj, "full_name", None) or getattr(current_user, "full_name", None) or getattr(current_user, "username", None) or target_email
 
     _INVOICE_EMAIL_LAST_SENT[rl_key] = now_ts
-    res = send_vat_invoice_email(
+    res = await asyncio.to_thread(
+        send_vat_invoice_email,
         recipient_email=target_email,
         order=order,
         user_name=user_name,
