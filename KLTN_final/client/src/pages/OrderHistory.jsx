@@ -187,7 +187,7 @@ function OrderItemCard({ order, onStatusChange, onRefreshOrders }) {
     <>
       <motion.div
         variants={fadeSlideUp}
-        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs space-y-3"
+        className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs flex flex-col h-full gap-3"
       >
         {/* Top Metadata Strip */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 pb-3 border-b border-slate-100 dark:border-slate-800 text-xs">
@@ -245,7 +245,7 @@ function OrderItemCard({ order, onStatusChange, onRefreshOrders }) {
           const visibleItems = showAllItems ? allOrderItems : allOrderItems.slice(0, 1)
           const hiddenCount = Math.max(0, allOrderItems.length - 1)
           return (
-            <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30 p-3 sm:p-4 space-y-3">
+            <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30 p-3 sm:p-4 space-y-3 min-h-[126px] flex flex-col justify-between">
               {visibleItems.map((item, idx) => (
                 <div
                   key={idx}
@@ -377,39 +377,41 @@ function OrderItemCard({ order, onStatusChange, onRefreshOrders }) {
           </AnimatePresence>
         </div>
 
-        {/* 4-Step Visual Order Tracker (Image 4 Highlighted Box) */}
-        <OrderProgressStepper status={localStatus} />
+        {/* 4-Step Visual Order Tracker + Quick Actions Footer (neo thẳng đáy cho mọi thẻ) */}
+        <div className="mt-auto space-y-3">
+          <OrderProgressStepper status={localStatus} />
 
-        {/* Quick Actions Footer */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleReorder}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 transition-colors cursor-pointer"
-            >
-              <ShoppingCart className="h-3.5 w-3.5" />
-              <span>Mua lại đơn này</span>
-            </button>
-            <Link
-              to="/warranty"
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-              <span>Tra cứu bảo hành</span>
-            </Link>
+          {/* Quick Actions Footer */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleReorder}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 transition-colors cursor-pointer"
+              >
+                <ShoppingCart className="h-3.5 w-3.5" />
+                <span>Mua lại đơn này</span>
+              </button>
+              <Link
+                to="/warranty"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                <span>Tra cứu bảo hành</span>
+              </Link>
+            </div>
+
+            {canCancel && (
+              <button
+                type="button"
+                onClick={handleCancel}
+                disabled={cancelling}
+                className="text-xs font-semibold text-rose-600 hover:underline disabled:opacity-50 cursor-pointer text-center sm:text-right py-1"
+              >
+                {cancelling ? 'Đang xử lý...' : 'Yêu cầu hủy đơn hàng'}
+              </button>
+            )}
           </div>
-
-          {canCancel && (
-            <button
-              type="button"
-              onClick={handleCancel}
-              disabled={cancelling}
-              className="text-xs font-semibold text-rose-600 hover:underline disabled:opacity-50 cursor-pointer text-center sm:text-right py-1"
-            >
-              {cancelling ? 'Đang xử lý...' : 'Yêu cầu hủy đơn hàng'}
-            </button>
-          )}
         </div>
       </motion.div>
 
@@ -547,7 +549,7 @@ export default function OrderHistory() {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-stretch">
           {filteredOrders.map(order => (
             <OrderItemCard
               key={order.id}
