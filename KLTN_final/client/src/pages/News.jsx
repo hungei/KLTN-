@@ -296,11 +296,30 @@ export default function News() {
             )}
           </div>
 
-          {filteredArticles.length === 0 ? (
+          {loading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              {[0, 1, 2, 3].map((i) => (
+                <div
+                  key={`news-skel-${i}`}
+                  className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden animate-pulse"
+                >
+                  <div className="aspect-[16/10] bg-slate-200 dark:bg-slate-800" />
+                  <div className="p-5 space-y-3">
+                    <div className="h-3 w-1/3 rounded bg-slate-200 dark:bg-slate-800" />
+                    <div className="h-4 w-5/6 rounded bg-slate-200 dark:bg-slate-800" />
+                    <div className="h-3 w-full rounded bg-slate-200 dark:bg-slate-800" />
+                    <div className="h-3 w-2/3 rounded bg-slate-200 dark:bg-slate-800" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filteredArticles.length === 0 ? (
             <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-12 text-center space-y-3">
               <Newspaper className="h-10 w-10 text-slate-400 mx-auto" />
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Không tìm thấy bài viết nào khớp với từ khóa "{searchQuery}"
+                {searchQuery.trim()
+                  ? `Không tìm thấy bài viết nào khớp với từ khóa "${searchQuery}"`
+                  : 'Chưa có bài viết nào trong danh mục này'}
               </h3>
               <button
                 type="button"
