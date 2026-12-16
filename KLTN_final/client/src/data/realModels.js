@@ -241,10 +241,10 @@ const GPUS = {
     fitAxis: 'x', fitSize: 1.56, anchor: 'backCenter', offset: [0, 0, -0.105],
   },
   buildcores_2slot: {
-    id: 'buildcores_2slot', label: 'MSI GeForce RTX VENTUS OC (PBR Solid)',
-    url: BASE + 'msi_geforce_rtx_5070_ventus_3x_oc.glb',
-    orient: [['y', -90], ['x', 90]], orientV: [['y', -90]],
-    fitAxis: 'x', fitSize: 1.42, anchor: 'backCenter',
+    id: 'buildcores_2slot', label: 'Card VGA 2-Slot BuildCores Official CAD',
+    url: BC_BASE + 'two_slot_ghost_gpu.glb',
+    orient: [['y', 90]], orientV: [['y', 90], ['x', 90]],
+    fitAxis: 'x', fitSize: 1.35, anchor: 'backCenter',
   },
   rx480: {
     id: 'sapphire_nitro', label: 'Sapphire Nitro+ Radeon RX 480 8GB',
@@ -555,9 +555,7 @@ export function pickRealSpec(type, product, opts = {}) {
         return GPUS.gold_gpu
       }
       if (/4060|7600|dual|2x|twin|ventus 2x|compact|1650|1660|3050|3060/i.test(h)) {
-        if (/7600|radeon|\brx\b|amd/i.test(h)) return GPUS.rx480
-        if (/asus|rog|tuf/i.test(h)) return GPUS.rtx5070
-        return GPUS.msi5070
+        return GPUS.buildcores_2slot
       }
       if (/7800|7900|6800|6900|radeon\s*vii|nitro\+|xtx/i.test(h)) {
         return GPUS.radeon_vii
