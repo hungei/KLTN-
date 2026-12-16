@@ -207,9 +207,22 @@ export default function PCBuilder() {
         else if (presetKey === 'esport') picked = searchPool.find(p => /32gb|16gb/i.test(p.name)) || searchPool[0]
         else if (presetKey === 'creator') picked = searchPool.find(p => /64gb|32gb/i.test(p.name)) || searchPool[0]
       } else if (step.componentType === 'psu') {
-        if (presetKey === 'flagship' || presetKey === 'dream_pc') picked = pool.find(p => /1000|1200/i.test(p.name) || (p.specs?.wattage >= 1000))
-        else if (presetKey === 'esport') picked = pool.find(p => /850|750/i.test(p.name) || (p.specs?.wattage >= 750))
-        else if (presetKey === 'creator') picked = pool.find(p => /1000|1200/i.test(p.name) || (p.specs?.wattage >= 1000))
+        const getPsuWatt = (p) => {
+          const w = Number(p?.specs?.wattage || p?.technicalAttributes?.wattage || 0)
+          if (w > 0) return w
+          const m = String(p?.name || '').match(/(\d{3,4})\s*w/i)
+          return m ? Number(m[1]) : 0
+        }
+        const sortedByWatt = [...pool].sort((a, b) => getPsuWatt(b) - getPsuWatt(a))
+        if (presetKey === 'flagship' || presetKey === 'dream_pc' || presetKey === 'creator') {
+          picked = sortedByWatt.find(p => getPsuWatt(p) >= 1000)
+                || sortedByWatt.find(p => getPsuWatt(p) >= 850)
+                || sortedByWatt[0]
+        } else if (presetKey === 'esport') {
+          picked = sortedByWatt.find(p => getPsuWatt(p) >= 750 && getPsuWatt(p) <= 900)
+                || sortedByWatt.find(p => getPsuWatt(p) >= 750)
+                || sortedByWatt[0]
+        }
       } else if (step.componentType === 'storage') {
         if (presetKey === 'flagship' || presetKey === 'dream_pc') picked = pool.find(p => /2tb|1tb|990|980/i.test(p.name))
         else if (presetKey === 'esport') picked = pool.find(p => /1tb|500gb/i.test(p.name))
