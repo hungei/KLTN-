@@ -222,8 +222,6 @@ export default function News() {
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3.5 w-3.5" /> {formatVNDate(featuredPrimary.publishedAt)}
                   </span>
-                  <span>•</span>
-                  <span>{featuredPrimary.readTime || '5 phút đọc'}</span>
                 </div>
 
                 <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-cyan-400 transition-colors leading-snug">
@@ -264,8 +262,6 @@ export default function News() {
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2 text-[11px] text-slate-400">
                       <span>{formatVNDate(art.publishedAt)}</span>
-                      <span>•</span>
-                      <span>{art.readTime || '4 phút đọc'}</span>
                     </div>
                     <h3 className="text-base font-extrabold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-cyan-400 transition-colors line-clamp-2 leading-snug">
                       {art.title}
@@ -367,9 +363,6 @@ export default function News() {
                       >
                         Đọc bài viết <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
-                      <span className="text-slate-400 text-[11px]">
-                        {art.readTime || '4 phút đọc'}
-                      </span>
                     </div>
                   </motion.div>
                 ))}

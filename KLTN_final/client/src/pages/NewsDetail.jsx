@@ -152,10 +152,6 @@ export default function NewsDetail() {
                   <Calendar className="h-4 w-4 text-slate-400" />
                   {formatVNDate(article.publishedAt)}
                 </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Clock className="h-4 w-4 text-slate-400" />
-                  {article.readTime || '5 phút đọc'}
-                </span>
               </div>
 
               <div className="flex items-center gap-2">

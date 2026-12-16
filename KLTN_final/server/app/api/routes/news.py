@@ -1,7 +1,10 @@
+import asyncio
 import html
 import json
 import re
+import time
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -10,6 +13,9 @@ from app.api.routes.auth import require_admin
 router = APIRouter()
 
 SEED_PATH = Path(__file__).resolve().parent.parent.parent / "services" / "gearvn_news_seed.json"
+_LAST_AUTO_SYNC_TS: float = 0.0
+_AUTO_SYNC_RUNNING: bool = False
+_AUTO_SYNC_INTERVAL_SEC: float = 1800.0  # Tự động kiểm tra bài mới mỗi 30 phút (không chặn request)
 
 CAT_LABELS = {
     "cong-nghe": "Tin Công Nghệ",
@@ -56,7 +62,7 @@ def _parse_full_article_html(ahtml: str, url: str, cat_slug: str) -> Optional[di
     elif image.startswith("http://"):
         image = image.replace("http://", "https://", 1)
     excerpt = html.unescape((og_desc.group(1) if og_desc else "").strip())
-    published_at = (pub_m.group(1) if pub_m else "2026-11-22T09:00:00Z").strip()
+    published_at = (pub_m.group(1) if pub_m else datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")).strip()
     author = html.unescape((auth_m.group(1) if auth_m else "Ban Biên Tập AI BUILD").strip())
     if "gearvn" in author.lower():
         author = "Ban Biên Tập AI BUILD"
@@ -215,15 +221,78 @@ def _load_seed() -> List[dict]:
     return []
 
 
+def _sync_latest_news_sync(max_new: int = 6) -> int:
+    """Kéo bài viết mới nhất từ nguồn tin công nghệ (chạy trong thread nền, không chặn FastAPI)."""
+    global _CACHE, _LAST_AUTO_SYNC_TS, _AUTO_SYNC_RUNNING
+    if _AUTO_SYNC_RUNNING:
+        return 0
+    _AUTO_SYNC_RUNNING = True
+    _LAST_AUTO_SYNC_TS = time.time()
+    added = 0
+    try:
+        items = list(_load_seed())
+        existing_slugs = {a.get("slug") for a in items}
+        existing_titles = {a.get("title") for a in items}
+        req = urllib.request.Request(
+            "https://gearvn.com/blogs/all",
+            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            idx_html = resp.read().decode("utf-8", errors="ignore")
+        matches = re.findall(r'href="(/blogs/([a-z0-9\-]+)/([a-z0-9\-]+))"', idx_html, re.I)
+        candidates = []
+        for full_path, cat_slug, slug in matches:
+            if cat_slug in ("all", "author") or slug in ("tagged", "all") or len(slug) < 8:
+                continue
+            if slug not in existing_slugs:
+                existing_slugs.add(slug)
+                candidates.append((f"https://gearvn.com{full_path}", cat_slug, slug))
+
+        for url, cat_slug, slug in candidates[:max_new]:
+            try:
+                art_req = urllib.request.Request(
+                    url,
+                    headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
+                )
+                with urllib.request.urlopen(art_req, timeout=8) as aresp:
+                    ahtml = aresp.read().decode("utf-8", errors="ignore")
+                parsed = _parse_full_article_html(ahtml, url, cat_slug)
+                if parsed and parsed["title"] not in existing_titles:
+                    existing_titles.add(parsed["title"])
+                    parsed["id"] = len(items) + 1
+                    items.insert(0, parsed)
+                    added += 1
+            except Exception:
+                continue
+
+        # Luôn sắp xếp mới nhất lên đầu ngay cả khi không có bài mới
+        items.sort(key=lambda x: str(x.get("publishedAt") or ""), reverse=True)
+        _CACHE = items
+        if added > 0:
+            try:
+                SEED_PATH.write_text(json.dumps(_CACHE, ensure_ascii=False, indent=2), encoding="utf-8")
+            except Exception:
+                pass
+    except Exception:
+        pass
+    finally:
+        _AUTO_SYNC_RUNNING = False
+    return added
+
+
 @router.get("")
 @router.get("/")
 async def list_news(
     category: Optional[str] = Query(default=None),
     q: Optional[str] = Query(default=None),
-    limit: int = Query(default=40, ge=1, le=100),
+    limit: int = Query(default=40, ge=1, le=120),
 ):
-    """Lấy danh sách đầy đủ bài viết tin tức công nghệ đã được chuẩn hóa nội dung."""
+    """Lấy danh sách đầy đủ bài viết tin tức công nghệ (tự động đồng bộ bài mới mỗi 30 phút dưới nền)."""
+    if (time.time() - _LAST_AUTO_SYNC_TS) > _AUTO_SYNC_INTERVAL_SEC and not _AUTO_SYNC_RUNNING:
+        asyncio.create_task(asyncio.to_thread(_sync_latest_news_sync, 6))
+
     items = _load_seed()
+    items = sorted(items, key=lambda x: str(x.get("publishedAt") or ""), reverse=True)
     if category and category != "all":
         items = [a for a in items if a.get("category") == category]
     if q:
@@ -243,52 +312,8 @@ async def list_news(
 
 @router.post("/sync")
 async def sync_from_gearvn(_admin=Depends(require_admin)):
-    """Đồng bộ tự động các bài viết mới nhất với đầy đủ 100% nội dung chi tiết, bảng biểu và hình ảnh."""
-    global _CACHE
-    items = list(_load_seed())
-    existing_slugs = {a.get("slug") for a in items}
-    existing_titles = {a.get("title") for a in items}
-    added = 0
-    try:
-        req = urllib.request.Request(
-            "https://gearvn.com/blogs/all",
-            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
-        )
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            idx_html = resp.read().decode("utf-8", errors="ignore")
-        matches = re.findall(r'href="(/blogs/([a-z0-9\-]+)/([a-z0-9\-]+))"', idx_html, re.I)
-        candidates = []
-        for full_path, cat_slug, slug in matches:
-            if cat_slug == "all" or slug in ("tagged", "all") or len(slug) < 8:
-                continue
-            if slug not in existing_slugs:
-                existing_slugs.add(slug)
-                candidates.append((f"https://gearvn.com{full_path}", cat_slug, slug))
-
-        for url, cat_slug, slug in candidates[:4]:
-            try:
-                art_req = urllib.request.Request(
-                    url,
-                    headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
-                )
-                with urllib.request.urlopen(art_req, timeout=8) as aresp:
-                    ahtml = aresp.read().decode("utf-8", errors="ignore")
-                parsed = _parse_full_article_html(ahtml, url, cat_slug)
-                if parsed and parsed["title"] not in existing_titles:
-                    existing_titles.add(parsed["title"])
-                    parsed["id"] = len(items) + 1
-                    items.insert(0, parsed)
-                    added += 1
-            except Exception:
-                continue
-        if added > 0:
-            _CACHE = items
-            try:
-                SEED_PATH.write_text(json.dumps(_CACHE, ensure_ascii=False, indent=2), encoding="utf-8")
-            except Exception:
-                pass
-    except Exception:
-        pass
+    """Đồng bộ thủ công ngay lập tức các bài viết mới nhất."""
+    added = await asyncio.to_thread(_sync_latest_news_sync, 8)
     return {
         "added": added,
         "total": len(_CACHE),
