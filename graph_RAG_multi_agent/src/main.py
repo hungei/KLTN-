@@ -618,6 +618,13 @@ async def validate_build_with_neo4j(payload: BuildValidateRequest):
     }
 
 
+@app.get("/api/v1/telemetry/llm")
+async def get_llm_inference_telemetry():
+    """Trả về thông số Inference Telemetry thật từ Groq LPU API (tokens, eval time, tok/s, sampler params)."""
+    from src.services.llm_telemetry import get_telemetry_summary
+    return get_telemetry_summary()
+
+
 @app.get("/health")
 async def health_check():
     """

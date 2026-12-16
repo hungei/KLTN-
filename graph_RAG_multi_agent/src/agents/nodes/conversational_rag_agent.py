@@ -98,6 +98,8 @@ def _call_groq_fast_text(
                 payload["response_format"] = {"type": "json_object"}
             if "gpt-oss" in model_id:
                 payload["reasoning_effort"] = "low"
+            import time as _t_rag
+            _t0_rag = _t_rag.perf_counter()
             resp = client.post(
                 "https://api.groq.com/openai/v1/chat/completions",
                 headers={
@@ -108,7 +110,21 @@ def _call_groq_fast_text(
                 timeout=timeout_seconds,
             )
             if resp.status_code == 200:
-                choices = resp.json().get("choices") or []
+                data = resp.json()
+                try:
+                    from src.services.llm_telemetry import record_groq_usage
+                    record_groq_usage(
+                        stage="fast_synthesizer",
+                        model=model_id,
+                        usage=data.get("usage"),
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                        reasoning_effort=payload.get("reasoning_effort"),
+                        wall_ms=(_t_rag.perf_counter() - _t0_rag) * 1000.0,
+                    )
+                except Exception:
+                    pass
+                choices = data.get("choices") or []
                 if choices:
                     content = (choices[0].get("message") or {}).get("content", "")
                     if content:

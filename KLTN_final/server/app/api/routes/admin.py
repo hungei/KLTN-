@@ -409,6 +409,37 @@ async def delete_product(product_id: int, background_tasks: BackgroundTasks, _ad
     return {"message": "Xóa sản phẩm thành công"}
 
 
+@router.get("/ai-telemetry")
+async def get_ai_inference_telemetry(_admin=Depends(require_admin)):
+    """Proxy lấy thông số Groq LPU Inference Telemetry thật từ AI Advisor cho trang AI Observatory."""
+    from app.core.config import settings
+    advisor_url = getattr(settings, "ai_advisor_url", "http://127.0.0.1:8000").rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=4.0) as client:
+            resp = await client.get(f"{advisor_url}/api/v1/telemetry/llm")
+            if resp.status_code == 200:
+                return resp.json()
+    except Exception:
+        pass
+    return {
+        "provider": "Groq LPU Cloud",
+        "activeModels": [
+            {"role": "Semantic Router & Safety", "model": "openai/gpt-oss-120b", "contextLength": 131072, "temperature": 0.0, "reasoningEffort": "low"},
+            {"role": "Fast Synthesizer & Auditor", "model": "openai/gpt-oss-20b", "contextLength": 131072, "temperature": 0.2, "reasoningEffort": "low"},
+        ],
+        "totalCalls": 0,
+        "avgPromptTokens": 0,
+        "avgCompletionTokens": 0,
+        "avgPromptEvalMs": 0.0,
+        "avgEvalMs": 0.0,
+        "avgEvalTokensPerSec": 0.0,
+        "avgPromptTokensPerSec": 0.0,
+        "avgTotalMs": 0.0,
+        "latest": None,
+        "recentCalls": [],
+    }
+
+
 @router.post("/sync-neo4j")
 async def trigger_full_neo4j_sync(_admin=Depends(require_admin)):
     """Kích hoạt đồng bộ toàn bộ danh mục sản phẩm từ Web Store sang Neo4j Knowledge Graph."""

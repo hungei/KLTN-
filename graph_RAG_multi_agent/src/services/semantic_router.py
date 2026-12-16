@@ -335,6 +335,8 @@ def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 6.0) -> Op
             }
             if "gpt-oss" in model_id:
                 payload["reasoning_effort"] = "low"
+            import time as _t_sr
+            _t0_sr = _t_sr.perf_counter()
             resp = client.post(
                 "https://api.groq.com/openai/v1/chat/completions",
                 headers={
@@ -346,6 +348,19 @@ def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 6.0) -> Op
             )
             if resp.status_code == 200:
                 data = resp.json()
+                try:
+                    from src.services.llm_telemetry import record_groq_usage
+                    record_groq_usage(
+                        stage="semantic_router",
+                        model=model_id,
+                        usage=data.get("usage"),
+                        temperature=0.0,
+                        max_tokens=500,
+                        reasoning_effort=payload.get("reasoning_effort"),
+                        wall_ms=(_t_sr.perf_counter() - _t0_sr) * 1000.0,
+                    )
+                except Exception:
+                    pass
                 choices = data.get("choices") or []
                 if choices:
                     content = choices[0].get("message", {}).get("content", "")
