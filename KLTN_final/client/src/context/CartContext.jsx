@@ -20,7 +20,11 @@ function loadCart() {
 
 function saveCart(items) {
   try {
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items))
+    if (!Array.isArray(items) || items.length === 0) {
+      localStorage.removeItem(CART_STORAGE_KEY)
+    } else {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items))
+    }
   } catch {
     // ignore
   }
@@ -215,6 +219,8 @@ export function CartProvider({ children }) {
         }
       })
     }
+    itemsRef.current = []
+    saveCart([])
     setItems([])
     if (skipRestore) {
       refreshLiveStock()
@@ -224,7 +230,10 @@ export function CartProvider({ children }) {
   const removeCheckedOut = useCallback((productIds = []) => {
     const idSet = new Set((productIds || []).map(id => String(id)))
     if (idSet.size === 0) return
-    setItems(prev => prev.filter(x => !idSet.has(String(x?.product?.id))))
+    const nextItems = itemsRef.current.filter(x => !idSet.has(String(x?.product?.id)))
+    itemsRef.current = nextItems
+    saveCart(nextItems)
+    setItems(nextItems)
     refreshLiveStock()
   }, [refreshLiveStock])
 

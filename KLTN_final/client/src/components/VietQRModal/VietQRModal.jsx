@@ -4,13 +4,15 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   X, Copy, CheckCircle2, ShieldCheck,
   RefreshCw, AlertTriangle, Download, HelpCircle, Loader2,
-  Building2, UserCheck, CreditCard, Printer, FileCheck2, Sparkles, ArrowRight, Package
+  Building2, UserCheck, CreditCard, Printer, FileCheck2, Sparkles, ArrowRight, ArrowLeft, Package,
+  Clock, Link2, XCircle, QrCode
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useToast } from '../../context/ToastContext.jsx'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { formatPrice } from '../../utils/formatPrice.js'
 import { getOrderPaymentInfo, pollOrderPaymentStatus } from '../../services/payment.service.js'
+import { cancelOrder } from '../../services/order.service.js'
 import InvoiceModal from '../InvoiceModal/InvoiceModal.jsx'
 import sepayStaticQrImg from '../../assets/images/sepay_bank_qr.png'
 import api from '../../services/api.js'
@@ -29,9 +31,14 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
   const { user } = useAuth()
   const navigate = useNavigate()
 
-  const INITIAL_TIME = 1800 // 30 phút phiên chờ thanh toán
+  const INITIAL_TIME = 1800 // 30 phút cố định từ lúc tạo đơn hàng
   const [countdown, setCountdown] = useState(INITIAL_TIME)
   const [isExpired, setIsExpired] = useState(false)
+  const [expiresAtMs, setExpiresAtMs] = useState(null)
+  const [lastCheckedTime, setLastCheckedTime] = useState(() =>
+    new Date().toLocaleTimeString('vi-VN', { hour12: false })
+  )
+  const [cancellingOrder, setCancellingOrder] = useState(false)
 
   // Dữ liệu thanh toán đồng bộ tự động từ Backend & SePay
   const [paymentInfo, setPaymentInfo] = useState(null)
@@ -43,6 +50,31 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
   const lastPartialAmountRef = useRef(0)
 
   const orderId = order?.id
+
+  // Tính mốc hết hạn cố định cho đơn hàng (ưu tiên expiresAt từ server, fallback createdAt + 30p, fallback localStorage)
+  const resolveOrderExpiresAtMs = useCallback((infoObj) => {
+    if (infoObj?.expiresAt) {
+      const parsed = Date.parse(infoObj.expiresAt)
+      if (!Number.isNaN(parsed)) return parsed
+    }
+    if (typeof infoObj?.remainingSeconds === 'number') {
+      return Date.now() + Math.max(0, infoObj.remainingSeconds) * 1000
+    }
+    if (order?.createdAt) {
+      const createdMs = Date.parse(order.createdAt)
+      if (!Number.isNaN(createdMs)) return createdMs + INITIAL_TIME * 1000
+    }
+    const storageKey = `qr_expires_at_${orderId}`
+    try {
+      const saved = Number(localStorage.getItem(storageKey))
+      if (saved && !Number.isNaN(saved)) return saved
+      const fresh = Date.now() + INITIAL_TIME * 1000
+      localStorage.setItem(storageKey, String(fresh))
+      return fresh
+    } catch {
+      return Date.now() + INITIAL_TIME * 1000
+    }
+  }, [orderId, order?.createdAt])
   const defaultPaymentCode = order?.paymentCode || `DH${String(orderId || 1).padStart(6, '0')}`
   const paymentCode = paymentInfo?.paymentCode || defaultPaymentCode
   const transferContent = paymentInfo?.transferContent || order?.transferContent || `THANHTOAN ${paymentCode}`
@@ -73,6 +105,11 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
       const info = await getOrderPaymentInfo(orderId)
       if (info) {
         setPaymentInfo(info)
+        const expMs = resolveOrderExpiresAtMs(info)
+        setExpiresAtMs(expMs)
+        const rem = Math.max(0, Math.floor((expMs - Date.now()) / 1000))
+        setCountdown(rem)
+        setIsExpired(rem <= 0)
         if (info.paymentStatus === 'paid') {
           successTriggeredRef.current = true
         }
@@ -80,15 +117,21 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
     } catch {
       // Fallback sang thông tin sẵn có trên object order
     }
-  }, [orderId])
+  }, [orderId, resolveOrderExpiresAtMs])
 
-  // Tự động kiểm tra biến động số dư từ SePay ngầm mỗi 2.5 giây
+  // Tự động kiểm tra biến động số dư từ SePay ngầm mỗi 3 giây
   const autoPollSePayBalance = useCallback(async (isForced = false) => {
     if (!orderId) return
+    if (isForced) setCheckingManual(true)
     try {
       const statusData = await pollOrderPaymentStatus(orderId, isForced ? { force: true } : {})
+      setLastCheckedTime(new Date().toLocaleTimeString('vi-VN', { hour12: false }))
       if (statusData) {
         setPaymentInfo((prev) => ({ ...(prev || {}), ...statusData }))
+        if (statusData.expiresAt) {
+          const parsed = Date.parse(statusData.expiresAt)
+          if (!Number.isNaN(parsed)) setExpiresAtMs(parsed)
+        }
 
         // Thông báo tự động khi phát hiện khách vừa chuyển khoản một phần
         if (
@@ -111,10 +154,16 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
             'success'
           )
           fetchFullPaymentInfo()
+        } else if (isForced && statusData.paymentStatus !== 'paid') {
+          addToast('Chưa ghi nhận giao dịch mới từ ngân hàng. Nếu bạn vừa chuyển khoản, vui lòng chờ vài giây rồi thử lại.', 'info')
         }
       }
     } catch {
-      // Tự động thử lại ở chu kỳ tiếp theo
+      if (isForced) {
+        addToast('Không thể kiểm tra lúc này, hệ thống sẽ tự thử lại sau 3 giây.', 'warning')
+      }
+    } finally {
+      if (isForced) setCheckingManual(false)
     }
   }, [orderId, addToast, fetchFullPaymentInfo])
 
@@ -122,8 +171,13 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
     if (!isOpen || !orderId) return
     successTriggeredRef.current = order?.paymentStatus === 'paid'
     lastPartialAmountRef.current = Number(order?.paidAmount || 0)
-    setCountdown(INITIAL_TIME)
-    setIsExpired(false)
+
+    const initialExpMs = resolveOrderExpiresAtMs(paymentInfo)
+    setExpiresAtMs(initialExpMs)
+    const initialRem = Math.max(0, Math.floor((initialExpMs - Date.now()) / 1000))
+    setCountdown(initialRem)
+    setIsExpired(initialRem <= 0)
+
     fetchFullPaymentInfo()
     if (order?.paymentStatus !== 'paid') {
       autoPollSePayBalance()
@@ -133,32 +187,28 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
       if (!successTriggeredRef.current) {
         autoPollSePayBalance()
       }
-    }, 2000)
+    }, 3000)
 
-    const timer = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer)
-          setIsExpired(true)
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
-
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') handleCloseModal()
-    }
-    document.addEventListener('keydown', handleKeyDown)
     document.body.style.overflow = 'hidden'
 
     return () => {
       clearInterval(pollInterval)
-      clearInterval(timer)
-      document.removeEventListener('keydown', handleKeyDown)
       document.body.style.overflow = 'unset'
     }
-  }, [isOpen, orderId, order?.paymentStatus, order?.paidAmount, fetchFullPaymentInfo, autoPollSePayBalance])
+  }, [isOpen, orderId, order?.paymentStatus, order?.paidAmount, fetchFullPaymentInfo, autoPollSePayBalance, resolveOrderExpiresAtMs])
+
+  // Đồng hồ đếm ngược bám chặt mốc expiresAtMs cố định — đóng mở nhiều lần hay reload đều không bị reset
+  useEffect(() => {
+    if (!isOpen || !expiresAtMs || paymentStatus === 'paid') return
+    const tick = () => {
+      const rem = Math.max(0, Math.floor((expiresAtMs - Date.now()) / 1000))
+      setCountdown(rem)
+      setIsExpired(rem <= 0)
+    }
+    tick()
+    const timer = setInterval(tick, 1000)
+    return () => clearInterval(timer)
+  }, [isOpen, expiresAtMs, paymentStatus])
 
   if (!isOpen || !order) return null
 
@@ -177,13 +227,35 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
     addToast('Đã tải ảnh QR ngân hàng SePay', 'info')
   }
 
+  const handleCopyQrLink = () => {
+    const fullUrl = dynamicQrSrc.startsWith('http')
+      ? dynamicQrSrc
+      : `${window.location.origin}${dynamicQrSrc}`
+    navigator.clipboard.writeText(fullUrl)
+    addToast('Đã sao chép đường dẫn mã QR thanh toán', 'success')
+  }
+
+  const handleCancelTransaction = async () => {
+    if (!orderId) return
+    if (!window.confirm(`Bạn có chắc chắn muốn hủy giao dịch đơn hàng #${orderId}?`)) return
+    setCancellingOrder(true)
+    try {
+      await cancelOrder(orderId)
+      addToast(`Đã hủy đơn hàng #${orderId} thành công`, 'info')
+      if (onClose) onClose()
+    } catch (e) {
+      addToast(e?.response?.data?.detail || 'Không thể hủy giao dịch lúc này', 'error')
+    } finally {
+      setCancellingOrder(false)
+    }
+  }
+
   const handleCloseModal = () => {
     if (paymentStatus === 'paid' && onSuccess) {
       onSuccess({ ...order, ...(paymentInfo || {}), paymentStatus: 'paid' })
       return
     }
     if (onClose) onClose()
-    else navigate('/orders', { state: { newOrderId: order.id, justOrdered: true } })
   }
 
   const handleTrackOrder = () => {
@@ -212,13 +284,13 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
   const modalContent = (
     <AnimatePresence>
       <div className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-        {/* Backdrop */}
+        {/* Backdrop — KHÔNG đóng modal ngoài ý muốn khi đang chờ quét QR */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm"
-          onClick={handleCloseModal}
+          onClick={paymentStatus === 'paid' ? handleCloseModal : undefined}
         />
 
         {/* Payment Gateway / Paid Receipt Container */}
@@ -230,7 +302,7 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
           className={`relative w-full ${
             paymentStatus === 'paid'
               ? 'max-w-4xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100'
-              : 'max-w-[360px] rounded-3xl bg-white border border-slate-200/90 text-slate-800'
+              : 'max-w-[440px] rounded-2xl bg-white border border-slate-200/90 text-slate-800'
           } shadow-2xl z-10 overflow-hidden my-auto`}
           onClick={(e) => e.stopPropagation()}
         >
@@ -424,69 +496,184 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
             </motion.div>
           ) : (
             /* ══════════════════════════════════════════════════════════════════════════════
-               TRẠNG THÁI 2: KHUNG QUÉT MÃ QR CÂN ĐỐI CHUẨN MẪU (QR + HUY HIỆU TỰ ĐỘNG ĐIỀN + THỜI GIAN CHỜ & TẢI ẢNH QR)
+               TRẠNG THÁI 2: GIAO DIỆN THANH TOÁN QR SEPAY CHUẨN MẪU
             ══════════════════════════════════════════════════════════════════════════════ */
-            <div className="p-5 flex flex-col items-center space-y-3.5 text-slate-800 bg-white">
-              {!isExpired ? (
-                <div className="w-full rounded-2xl overflow-hidden border border-slate-100 bg-white flex flex-col items-center justify-center p-3 shadow-2xs">
+            <div className="p-5 sm:p-6 flex flex-col items-center space-y-3.5 text-slate-800 bg-white max-h-[92vh] overflow-y-auto">
+              {/* Header: Icon + Title + Subtitle + Amount + Expiry Badge */}
+              <div className="flex flex-col items-center text-center space-y-1.5 w-full pt-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-white shadow-sm">
+                    <QrCode className="h-4 w-4" />
+                  </span>
+                  <h3 className="text-base font-extrabold text-slate-900 tracking-tight">
+                    Thanh toán QR SePay
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-500">
+                  Thanh toán đơn hàng #{order.id} • AI BUILD
+                </p>
+                <div className="text-3xl font-black text-blue-600 tracking-tight pt-0.5">
+                  {formatPrice(amountToTransfer)}
+                </div>
+                <div
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold border ${
+                    isExpired
+                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                  }`}
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>
+                    {isExpired ? 'Mã QR đã hết hạn' : `Hết hạn sau ${formattedCountdown}`}
+                  </span>
+                </div>
+              </div>
+
+              {/* Center QR Card */}
+              <div className="w-full max-w-[270px] rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs flex flex-col items-center">
+                {/* Top SePay Brand */}
+                <div className="flex items-center gap-1.5 mb-2.5">
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-blue-600 text-white text-[10px] font-black">
+                    S
+                  </span>
+                  <span className="text-base font-black tracking-tight text-blue-700">
+                    SePay
+                  </span>
+                </div>
+
+                {/* QR Image */}
+                <div className="relative w-full aspect-square max-w-[210px] flex items-center justify-center">
                   <img
                     src={qrImageSrc}
                     alt={`Mã QR Thanh Toán ${paymentCode}`}
-                    className="w-full max-w-[260px] h-auto object-contain select-none"
-                    onError={() => {
-                      setDynamicQrFailed(true)
-                    }}
+                    className={`w-full h-full object-contain select-none transition-opacity ${
+                      isExpired ? 'opacity-20 grayscale' : 'opacity-100'
+                    }`}
+                    onError={() => setDynamicQrFailed(true)}
                   />
-                  <div className="mt-2.5 text-center space-y-1 border-t border-slate-100 pt-2.5 w-full">
-                    <span className="inline-block rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-0.5 text-[11px] font-extrabold">
-                      ✓ Tự động điền {formatPrice(amountToTransfer)} & "{transferContent}"
-                    </span>
-                    <p className="text-[11px] font-semibold text-slate-500 pt-0.5">
-                      Cổng Thanh Toán Định Danh Bảo Mật SePay • AI BUILD
-                    </p>
-                    <p className="mt-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-                      ⚠️ Dự án phục vụ khóa luận tốt nghiệp, vui lòng không thanh toán số tiền quá lớn.
-                    </p>
-                  </div>
+                  {isExpired && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-2">
+                      <AlertTriangle className="h-7 w-7 text-rose-500 mb-1" />
+                      <span className="text-xs font-extrabold text-rose-700">
+                        Phiên QR đã hết hạn
+                      </span>
+                      <span className="text-[11px] text-slate-600 mt-0.5">
+                        Vui lòng hủy và đặt lại đơn mới
+                      </span>
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <div className="h-64 w-full flex flex-col items-center justify-center p-4 rounded-2xl bg-rose-50 border-2 border-dashed border-rose-300 text-center">
-                  <AlertTriangle className="h-8 w-8 text-rose-500 mb-2" />
-                  <span className="text-xs font-bold text-rose-700">Phiên hiển thị QR đã hết thời gian</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCountdown(INITIAL_TIME)
-                      setIsExpired(false)
-                    }}
-                    className="mt-3 btn btn-primary btn-sm text-[11px] font-bold py-1.5"
-                  >
-                    <RefreshCw className="h-3 w-3" /> Gia hạn phiên chờ thanh toán
-                  </button>
-                </div>
-              )}
 
-              {/* Countdown + Tải ảnh QR */}
-              <div className="w-full flex items-center justify-between text-xs text-slate-500 px-1 pt-2.5 border-t border-slate-100">
-                <span>
-                  Thời gian chờ: <b className="font-mono text-slate-700">{formattedCountdown}</b>
-                </span>
+                {/* Partner Strip */}
+                <div className="mt-2.5 pt-2 border-t border-slate-100 w-full flex items-center justify-center gap-2 text-[10px] font-extrabold tracking-tight text-slate-500">
+                  <span className="text-blue-700 italic">napas 247</span>
+                  <span className="text-slate-300">|</span>
+                  <span className="text-slate-700 uppercase">{paymentInfo?.bankCode || 'MBBank'}</span>
+                  <span className="text-slate-300">|</span>
+                  <span className="text-rose-600">VIETQR</span>
+                </div>
+              </div>
+
+              {/* Copy QR Link & Download QR */}
+              <div className="flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyQrLink}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors cursor-pointer shadow-2xs"
+                >
+                  <Link2 className="h-3.5 w-3.5 text-slate-500" />
+                  <span>Sao chép link QR</span>
+                </button>
                 <button
                   type="button"
                   onClick={handleDownloadQR}
-                  className="font-bold text-[#005baa] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors cursor-pointer shadow-2xs"
                 >
-                  <Download className="h-3.5 w-3.5" />
+                  <Download className="h-3.5 w-3.5 text-slate-500" />
                   <span>Tải ảnh QR</span>
                 </button>
               </div>
 
-              {/* Lưu ý hệ thống Demo KLTN */}
-              <div className="w-full flex items-start gap-2 py-2 px-3 rounded-xl bg-amber-50 text-amber-800 text-[11px] leading-snug border border-amber-200">
-                <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
+              {/* Transfer Details Box */}
+              <div className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
+                  <span className="text-slate-500">Ngân hàng</span>
+                  <span className="font-bold text-slate-900 text-right">
+                    {paymentInfo?.bankCode || 'MBBank'} • Napas 247
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
+                  <span className="text-slate-500">Số tài khoản</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono font-bold text-slate-900">
+                      {paymentInfo?.accountNumber || 'Định danh tự động theo mã QR'}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
+                  <span className="text-slate-500">Chủ tài khoản</span>
+                  <span className="font-bold text-slate-900 uppercase text-right">
+                    {paymentInfo?.accountName || 'CỔNG THANH TOÁN ĐỊNH DANH AI BUILD'}
+                  </span>
+                </div>
+                <div className="space-y-1.5 pt-0.5">
+                  <span className="block text-[11px] text-slate-500">
+                    Nội dung chuyển khoản (giữ nguyên để tự động xác nhận):
+                  </span>
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50/90 px-3 py-2">
+                    <span className="font-mono text-xs font-black text-slate-900 tracking-wide">
+                      {transferContent}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(transferContent, 'nội dung chuyển khoản')}
+                      className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white hover:bg-amber-100/60 px-2.5 py-1 text-[11px] font-bold text-slate-800 transition-colors cursor-pointer shrink-0"
+                    >
+                      <Copy className="h-3 w-3" />
+                      <span>Chép mã</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Live Auto-Reconcile Indicator */}
+              <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
+                <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                 <span>
-                  <b>Lưu ý Demo KLTN:</b> Website phục vụ bảo vệ Khóa luận Tốt nghiệp — vui lòng không chuyển khoản số tiền lớn; mọi giao dịch kiểm thử sẽ được hoàn lại.
+                  Đang tự động đối soát mỗi 3 giây • <b className="font-mono text-slate-700">{lastCheckedTime}</b>
                 </span>
+              </div>
+
+              {/* Primary Action: Check Transaction Now */}
+              <button
+                type="button"
+                disabled={checkingManual}
+                onClick={() => autoPollSePayBalance(true)}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] disabled:opacity-60 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-all cursor-pointer"
+              >
+                <RefreshCw className={`h-4 w-4 ${checkingManual ? 'animate-spin' : ''}`} />
+                <span>{checkingManual ? 'Đang kiểm tra giao dịch...' : 'Kiểm tra giao dịch ngay'}</span>
+              </button>
+
+              {/* Secondary Row: Cancel Transaction | Go Back */}
+              <div className="w-full grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={cancellingOrder || paymentStatus === 'partially_paid'}
+                  onClick={handleCancelTransaction}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 px-3 py-2 text-xs font-bold text-rose-700 transition-colors cursor-pointer"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  <span>{cancellingOrder ? 'Đang hủy...' : 'Hủy giao dịch'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCloseModal}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Quay lại</span>
+                </button>
               </div>
             </div>
           )}

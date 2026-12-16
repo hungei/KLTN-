@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { fadeSlideUp, EASE_PREMIUM } from '../utils/motion.js'
 import VietQRModal from '../components/VietQRModal/VietQRModal.jsx'
 import { updateProfile } from '../services/auth.service.js'
+import { invalidateProductsCache } from '../services/product.service.js'
 
 import laptopImg from '../assets/images/laptop_hero.png'
 import pcImg from '../assets/images/pc_hero.png'
@@ -77,10 +78,10 @@ export default function Checkout() {
   const { items: allCartItems, total: allCartTotal, clear, remove, removeCheckedOut } = useCart()
   const location = useLocation()
   const selectedIds = Array.isArray(location.state?.selectedIds) && location.state.selectedIds.length > 0
-    ? new Set(location.state.selectedIds)
+    ? new Set(location.state.selectedIds.map(String))
     : null
   const items = selectedIds
-    ? allCartItems.filter((x) => selectedIds.has(x.product.id))
+    ? allCartItems.filter((x) => selectedIds.has(String(x.product.id)))
     : allCartItems
   const total = selectedIds
     ? items.reduce((sum, x) => sum + x.qty * Number(x.product.price || 0), 0)
@@ -339,12 +340,13 @@ export default function Checkout() {
       }
 
       const order = await createOrder(payload)
-      const checkedOutIds = items.map(x => x.product.id)
-      if (selectedIds) {
+      const checkedOutIds = items.map(x => String(x.product.id))
+      if (selectedIds && allCartItems.length > items.length) {
         removeCheckedOut(checkedOutIds)
       } else {
         clear({ skipRestore: true })
       }
+      invalidateProductsCache()
       window.dispatchEvent(new Event('productStockUpdated'))
       window.dispatchEvent(new Event('notificationsUpdated'))
       localStorage.removeItem('laptopai_selected_gift')

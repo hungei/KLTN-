@@ -1,8 +1,14 @@
 import { requestJson } from './api.js'
 
-const CACHE_TTL_MS = 30_000
+const CACHE_TTL_MS = 10_000
 const _productsCache = new Map()
 const _inflightRequests = new Map()
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('productStockUpdated', () => {
+    _productsCache.clear()
+  })
+}
 
 function _buildCacheKey(prefix, params = {}) {
   const entries = Object.entries(params || {})

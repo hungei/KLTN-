@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
@@ -104,6 +105,32 @@ async def get_order_dynamic_qr_png(order_id: int, amount: Optional[float] = None
     )
 
 
+QR_EXPIRE_SECONDS = 1800  # 30 phút cố định kể từ lúc tạo đơn hàng
+
+
+def _compute_order_qr_expiry(order) -> tuple[str, int]:
+    """Tính mốc hết hạn QR cố định theo thời điểm tạo đơn (không reset khi đóng/mở lại modal)."""
+    import time as _time
+    created_ts = None
+    raw_created = getattr(order, "created_at", None)
+    if raw_created:
+        try:
+            dt = datetime.fromisoformat(str(raw_created).replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                # Server tạo naive datetime bằng datetime.now() -> lấy timestamp theo giờ local của server
+                created_ts = dt.timestamp()
+            else:
+                created_ts = dt.timestamp()
+        except Exception:
+            created_ts = None
+    if created_ts is None:
+        created_ts = _time.time()
+    expires_ts = created_ts + QR_EXPIRE_SECONDS
+    remaining = max(0, int(expires_ts - _time.time()))
+    expires_iso = datetime.fromtimestamp(expires_ts, tz=timezone.utc).isoformat().replace("+00:00", "Z")
+    return expires_iso, remaining
+
+
 @router.get("/orders/{order_id}/info")
 async def get_order_payment_info(order_id: int, current_user=Depends(get_current_user)):
     """Lấy thông tin thanh toán QR và trạng thái thời gian thực của đơn hàng (Bảo mật tuyệt đối thông tin chủ TK)."""
@@ -121,6 +148,7 @@ async def get_order_payment_info(order_id: int, current_user=Depends(get_current
     paid = int(round(float(getattr(order, "paid_amount", 0) or 0)))
     remaining = max(0, required - paid)
     amount_for_qr = remaining if remaining > 0 else required
+    expires_at_iso, remaining_seconds = _compute_order_qr_expiry(order)
 
     return {
         "orderId": order.id,
@@ -133,11 +161,13 @@ async def get_order_payment_info(order_id: int, current_user=Depends(get_current
         "paidAmount": paid,
         "remainingAmount": remaining,
         "paidAt": getattr(order, "paid_at", "") or "",
+        "expiresAt": expires_at_iso,
+        "remainingSeconds": remaining_seconds,
         "bankCode": settings.sepay_bank_code,
-        "bankFullName": "Cổng Thanh Toán Tự Động SePay 24/7 (Napas247)",
-        "accountNumber": "Bảo mật theo chuẩn PCI/SePay",
-        "maskedAccountNumber": "Bảo mật định danh",
-        "accountName": "CỔNG THANH TOÁN ĐỊNH DANH LAPTOPAI",
+        "bankFullName": f"{settings.sepay_bank_code} • Chuyển khoản nhanh Napas 247",
+        "accountNumber": "Định danh tự động theo mã QR",
+        "maskedAccountNumber": "Định danh tự động",
+        "accountName": "CỔNG THANH TOÁN ĐỊNH DANH AI BUILD",
         "qrImageUrl": build_dynamic_sepay_qr_url(order, amount=amount_for_qr),
         "dynamicQrUrl": build_dynamic_sepay_qr_url(order, amount=amount_for_qr),
         "isStaticQr": False,
@@ -163,6 +193,7 @@ async def poll_order_payment_status(order_id: int, force: bool = False, current_
     paid = int(round(float(getattr(order, "paid_amount", 0) or 0)))
     txs = store.list_sepay_transactions(order_id=order.id)
     latest_tx = txs[0] if txs else None
+    expires_at_iso, remaining_seconds = _compute_order_qr_expiry(order)
 
     return {
         "orderId": order.id,
@@ -174,6 +205,8 @@ async def poll_order_payment_status(order_id: int, force: bool = False, current_
         "paidAmount": paid,
         "remainingAmount": max(0, required - paid),
         "paidAt": getattr(order, "paid_at", "") or "",
+        "expiresAt": expires_at_iso,
+        "remainingSeconds": remaining_seconds,
         "sepayId": latest_tx.sepay_id if latest_tx else None,
         "referenceCode": latest_tx.reference_code if latest_tx else "",
         "gateway": latest_tx.gateway if latest_tx else settings.sepay_bank_code,

@@ -121,8 +121,11 @@ export default function ProductList() {
     const urlBrand = searchParams.get('brand') || ''
 
     setQ(urlQ)
-    if (urlBrand) {
-      setBrand(urlBrand)
+    setBrand(urlBrand)
+    if (urlQ) {
+      setPriceMin(0)
+      setPriceMax(0)
+      setSelectedTheme('')
     }
 
     const isPcComp = PC_COMPONENT_FILTERS.some(c => c.value && c.value === urlCat)
@@ -145,22 +148,28 @@ export default function ProductList() {
 
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    const params = {}
-    if (q) params.q = q
-    if (type) params.category = type
-    if (subType) params.component_type = subType
-    getProducts(params)
-      .then(res => {
-        if (!cancelled) setAllItems(Array.isArray(res) ? res : (res?.items || []))
-      })
-      .catch(() => {
-        if (!cancelled) setAllItems([])
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => { cancelled = true }
+    const timer = setTimeout(() => {
+      setLoading(true)
+      const params = {}
+      const trimmedQ = q.trim()
+      if (trimmedQ) params.q = trimmedQ
+      if (type) params.category = type
+      if (subType) params.component_type = subType
+      getProducts(params)
+        .then(res => {
+          if (!cancelled) setAllItems(Array.isArray(res) ? res : (res?.items || []))
+        })
+        .catch(() => {
+          if (!cancelled) setAllItems([])
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false)
+        })
+    }, q ? 220 : 0)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [q, type, subType])
 
   useEffect(() => { setPage(1) }, [q, type, subType, sort, priceMin, priceMax, brand, selectedTheme, inStockOnly])
@@ -274,6 +283,9 @@ export default function ProductList() {
     setBrand('')
     setSelectedTheme('')
     setInStockOnly(false)
+    if (searchParams.toString()) {
+      setSearchParams({})
+    }
   }
 
   const hasActiveFilter = q || type || subType || sort || priceMin > 0 || priceMax > 0 || brand || selectedTheme || inStockOnly

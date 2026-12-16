@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -29,6 +29,19 @@ export default function Cart() {
   const nav = useNavigate()
   const { addToast } = useToast()
   const [selected, setSelected] = useState(new Set())
+
+  // Tự động loại bỏ các ID đã thanh toán/xóa khỏi danh sách đang chọn
+  useEffect(() => {
+    const validIds = new Set(items.map(x => String(x?.product?.id)))
+    setSelected(prev => {
+      if (prev.size === 0) return prev
+      const next = new Set()
+      prev.forEach(id => {
+        if (validIds.has(String(id))) next.add(id)
+      })
+      return next.size === prev.size ? prev : next
+    })
+  }, [items])
 
   const toggleSelect = (id) => setSelected(prev => {
     const next = new Set(prev)

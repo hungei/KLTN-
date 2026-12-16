@@ -202,15 +202,9 @@ def search_components_catalog(
     else:
         where_clauses = ["(n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:PSU OR n:Cooler OR n:Case OR n:Storage OR n:Audio OR n:Keyboard OR n:Laptop OR n:Product)"]
 
-    # Chỉ lọc sản phẩm test/giá thấp khi duyệt danh mục chung (không có từ khóa tìm đích danh)
-    if keyword and str(keyword).strip():
-        where_clauses.append("n.name IS NOT NULL AND size(trim(n.name)) >= 2")
-        where_clauses.append("coalesce(n.price_vnd, n.price, 0) > 0")
-    else:
-        where_clauses.append("n.name IS NOT NULL AND size(trim(n.name)) >= 4")
-        where_clauses.append("coalesce(n.price_vnd, 0) >= 50000")
-        where_clauses.append("NOT (toLower(n.name) CONTAINS 'test' OR toLower(trim(n.name)) IN ['hung', 'hungne', 'demo', 'abc'])")
-        where_clauses.append("NOT (trim(n.name) =~ '^[0-9]+$')")
+    # Chỉ yêu cầu có tên hợp lệ và giá > 0 (hỗ trợ cả sản phẩm kiểm thử/giá thấp 10,000đ)
+    where_clauses.append("n.name IS NOT NULL AND size(trim(n.name)) >= 2")
+    where_clauses.append("coalesce(n.price_vnd, n.price, 0) > 0")
 
     if min_price is not None and min_price > 0:
         where_clauses.append("n.price_vnd >= $min_price")
@@ -266,15 +260,15 @@ def search_components_catalog(
     where_stmt = "WHERE " + " AND ".join(where_clauses)
 
     if sort_by == "price_asc":
-        order_stmt = "ORDER BY n.price_vnd ASC"
+        order_stmt = "ORDER BY coalesce(n.price_vnd, n.price, 0) ASC"
     elif sort_by in ("price_desc", "latest"):
-        order_stmt = "ORDER BY n.price_vnd DESC"
+        order_stmt = "ORDER BY coalesce(n.price_vnd, n.price, 0) DESC"
     elif sort_by in ["score", "expert_score"]:
-        order_stmt = "ORDER BY coalesce(n.expert_score, 0.0) DESC, n.price_vnd ASC"
+        order_stmt = "ORDER BY coalesce(n.expert_score, 0.0) DESC, coalesce(n.price_vnd, n.price, 0) ASC"
     elif sort_by == "performance":
-        order_stmt = "ORDER BY coalesce(n.cores, 0) DESC, coalesce(n.boost_clock_mhz, 0) DESC, coalesce(n.expert_score, 0.0) DESC, n.price_vnd DESC"
+        order_stmt = "ORDER BY coalesce(n.cores, 0) DESC, coalesce(n.boost_clock_mhz, 0) DESC, coalesce(n.expert_score, 0.0) DESC, coalesce(n.price_vnd, n.price, 0) DESC"
     else:
-        order_stmt = "ORDER BY n.price_vnd ASC"
+        order_stmt = "ORDER BY coalesce(n.price_vnd, n.price, 0) ASC"
 
     # Khi sort_by="latest" hoặc cần khử trùng lặp, lấy tập ứng viên rộng hơn rồi xếp hạng theo thế hệ kiến trúc thật
     fetch_limit = max(limit * 6, 40) if sort_by == "latest" else max(limit * 2, limit + 5)
@@ -415,10 +409,8 @@ def count_and_sample_catalog(
     else:
         where_clauses = ["(n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:PSU OR n:Cooler OR n:Case OR n:Storage OR n:Audio OR n:Keyboard OR n:Laptop OR n:Product)"]
 
-    where_clauses.append("n.name IS NOT NULL AND size(trim(n.name)) >= 4")
-    where_clauses.append("coalesce(n.price_vnd, 0) >= 50000")
-    where_clauses.append("NOT (toLower(n.name) CONTAINS 'test' OR toLower(trim(n.name)) IN ['hung', 'hungne', 'demo', 'abc'])")
-    where_clauses.append("NOT (trim(n.name) =~ '^[0-9]+$')")
+    where_clauses.append("n.name IS NOT NULL AND size(trim(n.name)) >= 2")
+    where_clauses.append("coalesce(n.price_vnd, n.price, 0) > 0")
 
     if keyword and keyword.strip():
         kw_clean = keyword.strip().lower()

@@ -124,6 +124,17 @@ export default function Compare() {
       socket_ho_tro: 'Socket hỗ trợ',
       loai_tan_nhiet: 'Loại tản nhiệt',
       tdp_w: 'TDP',
+      efficiency: 'Chứng nhận hiệu suất',
+      modularity: 'Thiết kế dây nguồn',
+      formfactor: 'Chuẩn kích thước',
+      formFactor: 'Chuẩn kích thước',
+      vram: 'Dung lượng VRAM',
+      cores: 'Số nhân xử lý',
+      threads: 'Số luồng xử lý',
+      tdp: 'Công suất nhiệt (TDP)',
+      speed: 'Tốc độ',
+      interface: 'Chuẩn giao tiếp',
+      coolertype: 'Loại tản nhiệt',
       weight: 'Trọng lượng',
       battery: 'Pin',
       warranty: 'Bảo hành',
@@ -131,10 +142,10 @@ export default function Compare() {
 
     const formatAttrVal = (key, val) => {
       if (val == null || val === '') return '—'
-      if (Array.isArray(val)) return val.join(', ')
-      if (typeof val === 'object') return JSON.stringify(val)
+      if (Array.isArray(val)) return val.filter(x => x != null && typeof x !== 'object').join(', ') || '—'
+      if (typeof val === 'object') return '—'
       const str = String(val).trim()
-      if (!str) return '—'
+      if (!str || /\.glb\b/i.test(str) || str.includes('/models/')) return '—'
       if ((key === 'wattage' || key === 'cong_suat_w' || key === 'cong_suat_tieu_thu_w' || key === 'cong_suat_nguon_khuyen_nghi_w' || key === 'tdp_w') && /^\d+$/.test(str)) {
         return `${str}W`
       }
@@ -178,16 +189,24 @@ export default function Compare() {
     }
 
     // Gom tất cả thông số kỹ thuật thật từ technicalAttributes của các sản phẩm đang so sánh
-    const hiddenKeys = new Set(['brand', 'source', 'sourceurl', 'referenceurl', 'vendor', 'sourceprice', 'url'])
+    // Ẩn hoàn toàn các khóa nội bộ (model3d, glbUrl, đường dẫn file, nguồn crawl...)
+    const hiddenKeys = new Set([
+      'brand', 'source', 'sourceurl', 'referenceurl', 'vendor', 'sourceprice', 'url',
+      'model3d', 'model_3d', 'glburl', 'modelurl', 'modelid', 'modelkey', 'modellabel',
+      'fitaxis', 'fitsize', 'anchor', 'orient', 'loadpriority', 'filesizekb', 'fileexistsondisk',
+      'image', 'images', 'imageurls', 'image_urls', 'id', '_id', 'sku',
+    ])
     const usedKeys = new Set(hasSystemDevice ? ['cpu', 'gpu', 'ram', 'storage', 'display', 'screen'] : [])
     const dynamicKeys = []
     compareList.forEach(p => {
       const attrs = p.technicalAttributes || {}
       Object.keys(attrs).forEach(k => {
         const kl = k.toLowerCase()
-        if (hiddenKeys.has(kl) || usedKeys.has(kl)) return
+        if (hiddenKeys.has(kl) || usedKeys.has(kl) || kl.includes('model3d') || kl.includes('glb')) return
         const v = attrs[k]
         if (v == null || v === '' || (Array.isArray(v) && v.length === 0)) return
+        if (typeof v === 'object' && !Array.isArray(v)) return
+        if (typeof v === 'string' && (/\.glb\b/i.test(v) || v.includes('/models/'))) return
         usedKeys.add(kl)
         dynamicKeys.push(k)
       })
