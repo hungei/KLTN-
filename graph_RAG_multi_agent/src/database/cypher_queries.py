@@ -202,9 +202,21 @@ def search_components_catalog(
     else:
         where_clauses = ["(n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:PSU OR n:Cooler OR n:Case OR n:Storage OR n:Audio OR n:Keyboard OR n:Laptop OR n:Product)"]
 
-    # Chỉ yêu cầu có tên hợp lệ và giá > 0 (hỗ trợ cả sản phẩm kiểm thử/giá thấp 10,000đ)
+    # Luôn loại bỏ bản ghi test rác (giá < 1000đ hoặc chứa 'test prod' / 'test admin')
     where_clauses.append("n.name IS NOT NULL AND size(trim(n.name)) >= 2")
-    where_clauses.append("coalesce(n.price_vnd, n.price, 0) > 0")
+    where_clauses.append("coalesce(n.price_vnd, n.price, 0) >= 1000")
+    where_clauses.append("NOT (toLower(n.name) CONTAINS 'test prod' OR toLower(n.name) CONTAINS 'test admin' OR toLower(coalesce(n.sku, '')) CONTAINS 'test')")
+    # Chỉ cho phép sản phẩm giá siêu thấp (< 50k, VD sản phẩm 10k) khi tìm đích danh theo keyword HOẶC hỏi 'rẻ nhất' (price_asc không kèm max_price lớn)
+    is_cheapest_browse = (sort_by == "price_asc") and (max_price is None or max_price < 500_000)
+    if not (keyword and str(keyword).strip()) and not is_cheapest_browse:
+        where_clauses.append("size(trim(n.name)) >= 4")
+        where_clauses.append("coalesce(n.price_vnd, n.price, 0) >= 50000")
+        where_clauses.append("NOT (toLower(n.name) CONTAINS 'test' OR toLower(trim(n.name)) IN ['hung', 'hungne', 'demo', 'abc'])")
+        where_clauses.append("NOT (trim(n.name) =~ '^[0-9]+$')")
+        if category and category.strip().lower() in ("laptop", "pc"):
+            where_clauses.append("coalesce(n.price_vnd, n.price, 0) >= 2000000")
+            if category.strip().lower() == "laptop":
+                where_clauses.append("NOT toLower(n.name) CONTAINS 'màn hình'")
 
     if min_price is not None and min_price > 0:
         where_clauses.append("n.price_vnd >= $min_price")
@@ -409,8 +421,10 @@ def count_and_sample_catalog(
     else:
         where_clauses = ["(n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:PSU OR n:Cooler OR n:Case OR n:Storage OR n:Audio OR n:Keyboard OR n:Laptop OR n:Product)"]
 
-    where_clauses.append("n.name IS NOT NULL AND size(trim(n.name)) >= 2")
-    where_clauses.append("coalesce(n.price_vnd, n.price, 0) > 0")
+    where_clauses.append("n.name IS NOT NULL AND size(trim(n.name)) >= 4")
+    where_clauses.append("coalesce(n.price_vnd, n.price, 0) >= 50000")
+    where_clauses.append("NOT (toLower(n.name) CONTAINS 'test' OR toLower(trim(n.name)) IN ['hung', 'hungne', 'demo', 'abc'])")
+    where_clauses.append("NOT (trim(n.name) =~ '^[0-9]+$')")
 
     if keyword and keyword.strip():
         kw_clean = keyword.strip().lower()

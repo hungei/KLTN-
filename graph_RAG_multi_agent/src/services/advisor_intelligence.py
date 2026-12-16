@@ -324,7 +324,20 @@ def enrich_advisor_response(
     }
     is_no_product_advisory = (
         execution_route == "budget_infeasible_advisory"
-        or any(k in enriched.lower() for k in ["không tìm được cấu hình", "chưa thể tìm được cấu hình", "chưa tìm được cấu hình"])
+        or any(
+            k in enriched.lower()
+            for k in [
+                "không tìm được cấu hình",
+                "chưa thể tìm được cấu hình",
+                "chưa tìm được cấu hình",
+                "không còn trong kho",
+                "không có mẫu",
+                "chưa có mẫu",
+                "không có sản phẩm nào",
+                "không thể cung cấp giá",
+                "hiện hết hàng",
+            ]
+        )
     )
     if (
         intent in product_intents

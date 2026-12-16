@@ -316,9 +316,40 @@ def _execute_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         sort_by = args.get("sort_by") or "score"
         max_price = int(args.get("max_price") or 0) or None
         limit = min(int(args.get("limit") or 5), 8)
-        comps = search_components_catalog(category=cat, keyword=kw, max_price=max_price, sort_by=sort_by, limit=limit)
+        # Khi duyệt gợi ý theo ngân sách (VD: laptop tầm 13 triệu) mà không có keyword -> ưu tiên mẫu sát ngân sách nhất (price_desc) thay vì lôi đồ giá siêu rẻ lên đầu
+        effective_sort = sort_by
+        if max_price and max_price >= 1_000_000 and not kw and sort_by == "price_asc":
+            effective_sort = "price_desc"
+        comps = search_components_catalog(category=cat, keyword=kw, max_price=max_price, sort_by=effective_sort, limit=limit)
         if comps:
             return {"tool": "search_catalog", "found": True, "products": comps, "summary": _format_products_block(comps)}
+        # Nếu tìm đích danh 1 sản phẩm (có keyword) kèm max_price mà không khớp giá -> tra lại không giới hạn max_price để báo đúng giá niêm yết thật, KHÔNG bịa 'không còn trong kho'
+        if kw and max_price:
+            comps_no_cap = search_components_catalog(category=cat, keyword=kw, max_price=None, sort_by="price_asc", limit=limit)
+            if comps_no_cap:
+                return {
+                    "tool": "search_catalog",
+                    "found": True,
+                    "products": comps_no_cap,
+                    "summary": (
+                        f"Sản phẩm khớp '{kw}' hiện ĐANG CÓ trong kho AI Build (giá niêm yết cao hơn mức {max_price:,} VNĐ khách hỏi, cửa hàng bán đúng giá niêm yết):\n"
+                        + _format_products_block(comps_no_cap)
+                    ),
+                }
+        # Nếu duyệt theo ngân sách (VD: laptop <= 13 triệu) mà không có mẫu nào dưới ngưỡng -> gợi ý 3 mẫu gần nhất phía trên ngưỡng
+        if max_price and not kw:
+            comps_near = search_components_catalog(category=cat, keyword=None, max_price=None, sort_by="price_asc", limit=3)
+            if comps_near:
+                return {
+                    "tool": "search_catalog",
+                    "found": True,
+                    "products": comps_near,
+                    "summary": (
+                        f"Hiện tại trong kho AI Build chưa có mẫu {cat or 'sản phẩm'} nào dưới {max_price:,} VNĐ. "
+                        f"Các mẫu {cat or 'sản phẩm'} chính hãng có mức giá gần nhất hiện có:\n"
+                        + _format_products_block(comps_near)
+                    ),
+                }
         return {"tool": "search_catalog", "found": False, "products": [], "summary": f"Hiện tại trong kho AI Build không có sản phẩm nào khớp [{cat or ''} {kw or ''}]."}
 
     if name == "search_store_policy":

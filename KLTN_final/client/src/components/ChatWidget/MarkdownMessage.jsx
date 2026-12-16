@@ -129,7 +129,17 @@ export function extractProductsFromMarkdown(text) {
     const seenNames = new Set()
 
     const addProd = (name, rawName, sku, price, catType) => {
-      let cleanN = safeCleanString(name.replace(/\*\*/g, '').replace(/`/g, ''))
+      // Strip cú pháp Markdown hyperlink [Tên sản phẩm](/products/...) để không bao giờ hiển thị thô ngoặc vuông/URL trong bảng
+      let unwrappedName = String(name || '')
+      let unwrappedRaw = String(rawName || '')
+      const mdLinkRe = /\[([^\]]+)\]\(([^)]+)\)/g
+      if (mdLinkRe.test(unwrappedName)) {
+        unwrappedName = unwrappedName.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
+      }
+      if (/\[([^\]]+)\]\(([^)]+)\)/.test(unwrappedRaw)) {
+        unwrappedRaw = unwrappedRaw.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
+      }
+      let cleanN = safeCleanString(unwrappedName.replace(/\*\*/g, '').replace(/`/g, ''))
       cleanN = cleanN.replace(/^(?:phương án|lựa chọn|mẫu|option)\s*#?\d*[:.–\s]*/i, '').trim()
       cleanN = cleanN.replace(/^[\d.\s–—#-]+/, '').trim()
       if (!cleanN || cleanN.length < 3) return
@@ -155,7 +165,7 @@ export function extractProductsFromMarkdown(text) {
       
       // Bóc tách số lượng từ rawName (Ví dụ: "2 x Bộ nhớ/ Ram Desktop Apacer..." -> quantity = 2)
       let quantity = 1
-      const safeRaw = safeCleanString(rawName) || cleanN
+      const safeRaw = safeCleanString(unwrappedRaw) || cleanN
       const mQty = safeRaw.match(/^(?:(\d+)\s*[xX*]|\((\d+)\s*[xX*]\))/)
       if (mQty) {
         quantity = parseInt(mQty[1] || mQty[2], 10) || 1
