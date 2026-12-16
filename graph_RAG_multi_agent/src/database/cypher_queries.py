@@ -1754,12 +1754,13 @@ def validate_pc_build_rules(
         if records and records[0]["cpu_socket"]:
             rec = records[0]
             cpu_s_norm = rec["cpu_socket"].replace(" ", "").upper()
-            sup_norm = [s.replace(" ", "").upper() for s in rec["supported_sockets"]]
-            is_match = (cpu_s_norm in sup_norm)
-            if is_match:
-                passed_rules.append(f"Tản nhiệt tương thích: Tản nhiệt ({rec['cooler_matched']}) hỗ trợ đúng Socket {rec['cpu_socket']} của CPU.")
-            else:
-                failed_rules.append(f"Tản nhiệt không hỗ trợ Socket CPU ({rec['cpu_socket']}). Danh sách hỗ trợ: {rec['supported_sockets']}.")
+            sup_norm = [s.replace(" ", "").upper() for s in (rec["supported_sockets"] or []) if s]
+            if sup_norm:
+                is_match = (cpu_s_norm in sup_norm)
+                if is_match:
+                    passed_rules.append(f"Tản nhiệt tương thích: Tản nhiệt ({rec['cooler_matched']}) hỗ trợ đúng Socket {rec['cpu_socket']} của CPU.")
+                else:
+                    failed_rules.append(f"Tản nhiệt không hỗ trợ Socket CPU ({rec['cpu_socket']}). Danh sách hỗ trợ: {rec['supported_sockets']}.")
 
         # Kiểm toán quan hệ trực tiếp CAN_COOL_CPU
         cooler_cpu_res = check_cooler_cpu_compatibility(cooler_name, cpu_name)

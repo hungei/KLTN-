@@ -434,6 +434,7 @@ export default function PCBuilder() {
     if (!hasAny) { setReport(null); lastCompatAlertRef.current = ''; return }
 
     let active = true
+    setReport(prev => (prev ? { ...prev, errors: [], compatible: true } : null))
     const applyReport = (data) => {
       if (!active) return
       setReport(data)
