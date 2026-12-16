@@ -296,7 +296,11 @@ def _execute_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         comp = get_component_by_sku(sku)
         if comp:
             return {"tool": "lookup_sku", "found": True, "products": [comp], "summary": _format_products_block([comp])}
-        return {"tool": "lookup_sku", "found": False, "products": [], "summary": f"Không tìm thấy sản phẩm nào có mã SKU '{sku}' trong kho AI Build."}
+        # Fallback: nhiều mã model (VD: AL14-45P-R7Z3, B760M-K) nằm trong tên sản phẩm chứ không phải trường sku
+        by_name = search_components_catalog(keyword=sku, max_price=None, sort_by="price_asc", limit=3) if sku else []
+        if by_name:
+            return {"tool": "lookup_sku", "found": True, "products": by_name, "summary": _format_products_block(by_name)}
+        return {"tool": "lookup_sku", "found": False, "products": [], "summary": f"Không tìm thấy sản phẩm nào có mã '{sku}' trong kho AI Build."}
 
     if name == "count_catalog":
         cat = args.get("category") or None
@@ -482,7 +486,8 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
             "2. **Phần dữ liệu chuẩn xác:** Trình bày rõ ràng số lượng, danh sách sản phẩm, giá niêm yết VND, mã SKU hoặc chính sách dựa **100% VÀO DỮ LIỆU CÔNG CỤ BÊN DƯỚI**. BẮT BUỘC giữ nguyên định dạng hyperlink Markdown `[Tên sản phẩm](/products/...)` cho từng sản phẩm để khách bấm xem chi tiết ngay. Khi hỏi sản phẩm mới nhất của hãng, nêu rõ 'Trong danh mục hiện có của cửa hàng AI Build...'.\n"
             "3. **Câu chốt gợi mở (1 câu):** Đặt 1 câu hỏi gợi mở tự nhiên gắn trực tiếp với ngữ cảnh vừa trả lời (VD: hỏi tầm giá/nhu cầu để lọc tiếp, hoặc hỏi khách có muốn thêm sản phẩm vào giỏ hàng không).\n\n"
             "QUY TẮC KHÓA CỨNG CHỐNG ẢO GIÁC (BẮT BUỘC):\n"
-            "- TUYỆT ĐỐI KHÔNG tự bịa số lượng, giá bán, mã SKU, hoặc sản phẩm không có trong DỮ LIỆU CÔNG CỤ (ví dụ không bịa RTX 5090 nếu kho không có).\n"
+            "- TUYỆT ĐỐI KHÔNG tự bịa số lượng, giá bán, mã SKU, hoặc sản phẩm không có trong DỮ LIỆU CÔNG CỤ (ví dụ không bịa RTX 5090 hay các mẫu laptop không có trong dữ liệu công cụ).\n"
+            "- KHI KHÁCH TRẢ GIÁ / XIN GIẢM GIÁ (VD: 'giảm xuống 13 triệu được không?'): trả lời lịch sự rằng cửa hàng AI Build bán đúng giá niêm yết công khai (nêu rõ giá thật từ DỮ LIỆU CÔNG CỤ), không thể tự giảm giá trực tiếp; gợi ý khách săn mã tại Vòng quay Voucher hoặc hỏi khách có muốn tìm các mẫu khác trong tầm giá khách mong muốn không.\n"
             "- TUYỆT ĐỐI KHÔNG tự bịa mã giảm giá, tên voucher hay chương trình khuyến mãi không có trong tài liệu; nếu khách hỏi voucher mà tài liệu không có mã cụ thể, trả lời trung thực hiện chưa có mã áp dụng sẵn và hướng dẫn xem Vòng quay Voucher trên `https://aibuild.ap.vn` hoặc liên hệ Hotline `1900 1234`.\n"
             "- KHÔNG tự ý xuất bảng cấu hình trọn bộ 8 linh kiện khi khách chưa yêu cầu build PC.\n"
             "- Luôn dùng tên thương hiệu **AI Build** (không nhắc TechShop hay LaptopAI).\n"

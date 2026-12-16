@@ -344,6 +344,7 @@ def enrich_advisor_response(
         and not is_no_product_advisory
         and re.search(r"\b\d{1,3}(?:[.,]\d{3})+\s*(?:VND|VNĐ|vnd|vnđ|đ|₫)\b", enriched)
         and "giỏ hàng" not in enriched.lower()
+        and not enriched.rstrip().endswith("?")
     ):
         enriched += "\n\nBạn có muốn tôi thêm vào giỏ hàng giúp bạn không?"
 
