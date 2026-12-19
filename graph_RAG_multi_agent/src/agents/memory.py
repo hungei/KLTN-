@@ -1,5 +1,9 @@
 from typing import Dict, List, Any, Optional
+from collections import OrderedDict
 from datetime import datetime, timezone
+import re
+import threading
+import time
 
 class BuildContextMemory:
     """
@@ -10,8 +14,15 @@ class BuildContextMemory:
     SESSION_TTL_SECONDS = 6 * 3600
     MAX_HISTORY_PER_SESSION = 40
     MAX_INSIGHTS_PER_SESSION = 30
+    GLOBAL_CACHE_MAX_ENTRIES = 256
+    GLOBAL_CACHE_TTL_SECONDS = 300
 
     def __init__(self):
+        # Khóa luồng cho Cross-Session Global Response Cache (an toàn khi nhiều phiên đồng thời)
+        self._global_cache_lock = threading.RLock()
+        self._global_response_cache: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+        self._global_cache_hits = 0
+        self._global_cache_misses = 0
         # Lưu trữ lịch sử chat: session_id -> list of message dicts
         self._history: Dict[str, List[Dict[str, Any]]] = {}
         # Lưu trữ ngữ cảnh cấu hình đang build: session_id -> dict of component slots
@@ -643,6 +654,120 @@ class BuildContextMemory:
 
         return None
 
+    def _is_global_cacheable_query(self, query: str) -> bool:
+        """Kiểm tra câu hỏi có độc lập ngữ cảnh để dùng Cross-Session Global Response Cache hay không."""
+        q_low = (query or "").lower().strip()
+        clean_q = re.sub(r"[^\w\s]", " ", q_low).strip()
+        tokens = [t for t in clean_q.split() if len(t) > 1]
+        if len(tokens) < 3:
+            return False
+        followup_markers = (
+            "còn này", "con này", "cái này", "cái đó", "bộ trên", "dàn trên", "cấu hình trên",
+            "ở trên", "vừa rồi", "lúc nãy", "như trên", "tốt hơn ở trên", "con nào hơn", "cái nào hơn",
+            "thay ", "đổi ", "nâng cấp", "giữ lại", "bỏ ", "thêm vào giỏ", "gửi mail", "gửi báo giá",
+            "email", "nhắc lại", "xem lại", "nói lại", "tối ưu lại", "sửa lại", "chỉnh lại",
+            "tận dụng", "đã có", "có sẵn", "ở nhà có", "đang có",
+        )
+        return not any(m in q_low for m in followup_markers)
+
+    def _build_global_cache_key(self, query: str, budget_vnd: Optional[int] = None) -> str:
+        clean_q = re.sub(r"[^\w\s]", " ", (query or "").lower()).strip()
+        norm_q = re.sub(r"\s+", " ", clean_q)
+        b_key = int(budget_vnd or 0)
+        return f"{norm_q}|b={b_key}"
+
+    def get_global_cached_response(
+        self,
+        query: str,
+        budget_vnd: Optional[int] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Tra cứu Cross-Session Global Response Cache (LRU + TTL 300s, thread-safe bằng RLock).
+        Chỉ áp dụng cho câu hỏi đơn lượt, độc lập ngữ cảnh giữa các phiên khác nhau.
+        """
+        if not self._is_global_cacheable_query(query):
+            return None
+        key = self._build_global_cache_key(query, budget_vnd)
+        now = time.time()
+        with self._global_cache_lock:
+            entry = self._global_response_cache.get(key)
+            if not entry:
+                self._global_cache_misses += 1
+                return None
+            if (now - entry["created_at"]) > self.GLOBAL_CACHE_TTL_SECONDS:
+                self._global_response_cache.pop(key, None)
+                self._global_cache_misses += 1
+                return None
+            self._global_response_cache.move_to_end(key)
+            self._global_cache_hits += 1
+            return {
+                "answer": entry["answer"],
+                "intent": entry["intent"],
+                "execution_route": entry["execution_route"],
+                "components": list(entry.get("components", [])),
+                "budget_vnd": entry.get("budget_vnd"),
+                "cache_hit": True,
+                "cache_layer": "global_response_cache",
+            }
+
+    def set_global_cached_response(
+        self,
+        query: str,
+        intent: str,
+        answer: str,
+        components: Optional[List[Any]] = None,
+        budget_vnd: Optional[int] = None,
+        execution_route: str = "global_cache",
+    ) -> bool:
+        """Lưu phản hồi vào Cross-Session Global Response Cache nếu câu hỏi an toàn để tái sử dụng."""
+        if not answer or not self._is_global_cacheable_query(query):
+            return False
+        non_cacheable_intents = {
+            "add_to_cart",
+            "email_quote",
+            "security_block",
+            "error",
+            "system_recovery_fallback",
+            "upgrade_consultation",
+            "vision_error_fallback",
+        }
+        if intent in non_cacheable_intents:
+            return False
+        key = self._build_global_cache_key(query, budget_vnd)
+        now = time.time()
+        with self._global_cache_lock:
+            self._global_response_cache[key] = {
+                "query": query,
+                "intent": intent,
+                "execution_route": execution_route,
+                "answer": answer,
+                "components": list(components or []),
+                "budget_vnd": budget_vnd,
+                "created_at": now,
+            }
+            self._global_response_cache.move_to_end(key)
+            while len(self._global_response_cache) > self.GLOBAL_CACHE_MAX_ENTRIES:
+                self._global_response_cache.popitem(last=False)
+        return True
+
+    def get_global_cache_stats(self) -> Dict[str, Any]:
+        with self._global_cache_lock:
+            total = self._global_cache_hits + self._global_cache_misses
+            return {
+                "entries": len(self._global_response_cache),
+                "hits": self._global_cache_hits,
+                "misses": self._global_cache_misses,
+                "hit_rate": round(self._global_cache_hits / total, 4) if total else 0.0,
+                "ttl_seconds": self.GLOBAL_CACHE_TTL_SECONDS,
+                "max_entries": self.GLOBAL_CACHE_MAX_ENTRIES,
+            }
+
+    def clear_global_cache(self) -> int:
+        with self._global_cache_lock:
+            n = len(self._global_response_cache)
+            self._global_response_cache.clear()
+            return n
+
     def invalidate_catalog_insights(self) -> int:
         """Xóa các insight cache liên quan đến sản phẩm/tồn kho trên toàn bộ phiên khi kho hàng thay đổi."""
         live_intents = {
@@ -658,6 +783,7 @@ class BuildContextMemory:
             kept = [ins for ins in items if ins.get("intent") not in live_intents and not ins.get("components")]
             removed += len(items) - len(kept)
             self._insights[sid] = kept
+        removed += self.clear_global_cache()
         return removed
 
 

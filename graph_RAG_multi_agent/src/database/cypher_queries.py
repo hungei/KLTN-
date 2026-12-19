@@ -665,9 +665,19 @@ def calculate_cpu_performance_index(cpu: Dict[str, Any]) -> float:
     trong Neo4j: cores, threads, boost_clock_mhz, cache_mb, và phân khúc series.
     Khắc phục triệt để việc Neo4j CPU node thiếu trường expert_score.
     """
-    cores = cpu.get("cores") or 4
-    threads = cpu.get("threads") or cores
-    boost_clock = cpu.get("boost_clock_mhz") or 3600
+    def _to_num(val: Any, default: float) -> float:
+        if val is None or val == "":
+            return default
+        if isinstance(val, (int, float)):
+            return float(val)
+        m = re.search(r"\d+(?:\.\d+)?", str(val))
+        return float(m.group(0)) if m else default
+
+    cores = _to_num(cpu.get("cores"), 4.0)
+    threads = _to_num(cpu.get("threads"), cores)
+    boost_clock = _to_num(cpu.get("boost_clock_mhz"), 3600.0)
+    if boost_clock < 20:  # e.g. GHz stored as 5.3 instead of 5300 MHz
+        boost_clock *= 1000.0
     name = (cpu.get("name") or "").lower()
 
     # Điểm xung nhịp đơn nhân (Single-core Boost Clock)
@@ -1683,19 +1693,30 @@ def validate_pc_build_rules(
             warnings.append("Không tìm thấy đủ thông tin chuẩn RAM giữa Mainboard và RAM.")
 
     # 3. Check PSU Wattage vs System Load
+    def _to_int_w(val: Any, default: int) -> int:
+        if val is None:
+            return default
+        if isinstance(val, (int, float)):
+            return int(val)
+        m = re.search(r"\d+", str(val))
+        return int(m.group(0)) if m else default
+
     cpu_tdp = 65
     gpu_power = 0
     recommended_psu = 500
 
     if cpu_name:
-        cpu_tdp = resolved_cpu.get("tdp") or resolved_cpu.get("tdp_w") or resolved_cpu.get("max_tdp") or resolved_cpu.get("base_tdp") or 65 if resolved_cpu else 65
+        raw_tdp = resolved_cpu.get("tdp") or resolved_cpu.get("tdp_w") or resolved_cpu.get("max_tdp") or resolved_cpu.get("base_tdp") if resolved_cpu else None
+        cpu_tdp = _to_int_w(raw_tdp, 65)
         has_cooler = resolved_cpu.get("has_stock_cooler", True) if resolved_cpu else True
         if not has_cooler and not cooler_name and cpu_tdp > 65:
             warnings.append(f"Lưu ý tản nhiệt: CPU ({cpu_target or cpu_name}) có TDP {cpu_tdp}W và không đi kèm tản nhiệt stock. Bắt buộc trang bị thêm tản nhiệt rời (Cooler).")
 
     if gpu_name:
-        gpu_power = resolved_gpu.get("power_consumption_w") or 150 if resolved_gpu else 150
-        recommended_psu = resolved_gpu.get("recommended_psu_w") or 550 if resolved_gpu else 550
+        raw_gpu_p = resolved_gpu.get("power_consumption_w") if resolved_gpu else None
+        raw_rec_psu = resolved_gpu.get("recommended_psu_w") if resolved_gpu else None
+        gpu_power = _to_int_w(raw_gpu_p, 150)
+        recommended_psu = _to_int_w(raw_rec_psu, 550)
 
     min_required_wattage = cpu_tdp + gpu_power + 120  # 120W buffer cho mainboard, ram, ssd, fans
     details["power_estimate"] = {

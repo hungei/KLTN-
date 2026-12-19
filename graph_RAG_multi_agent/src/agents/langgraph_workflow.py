@@ -470,7 +470,8 @@ def run_hybrid_orchestrator(
     user_query: str,
     budget_vnd: Optional[int] = None,
     session_id: str = "default_user",
-    user_id: Optional[str] = None
+    user_id: Optional[str] = None,
+    use_global_cache: bool = True,
 ) -> Dict[str, Any]:
     """
     Hàm entry point chạy luồng Hybrid Orchestrator:
@@ -538,6 +539,29 @@ def run_hybrid_orchestrator(
                 }
             }
 
+    # 4b. Cross-Session Global Response Cache (chỉ cho câu hỏi đơn lượt, độc lập ngữ cảnh, không dùng linh kiện sẵn có)
+    can_use_global_cache = (
+        use_global_cache
+        and not has_reuse_intent
+        and not active_owned_comps
+        and len(agent_memory.get_history(session_id, limit=1)) == 0
+    )
+    if can_use_global_cache:
+        global_hit = agent_memory.get_global_cached_response(user_query, budget_vnd=effective_budget)
+        if global_hit:
+            return {
+                "answer": global_hit["answer"],
+                "intent": global_hit["intent"],
+                "execution_route": "global_response_cache",
+                "cache_hit": True,
+                "cache_layer": "global_response_cache",
+                "state": {
+                    "final_output": global_hit["answer"],
+                    "intent": global_hit["intent"],
+                    "execution_route": "global_response_cache",
+                },
+            }
+
     initial_state: PCBuildState = {
         "user_query": user_query,
         "budget_vnd": effective_budget,
@@ -579,10 +603,21 @@ def run_hybrid_orchestrator(
             build_context=agent_memory.get_build_context(session_id),
             execution_route=final_route,
         )
+        final_answer_clean = sanitize_sensitive_output(enriched_ans)
+        if can_use_global_cache:
+            agent_memory.set_global_cached_response(
+                query=user_query,
+                intent=final_intent,
+                answer=final_answer_clean,
+                components=agent_memory.get_recent_components(session_id),
+                budget_vnd=result.get("budget_vnd") or effective_budget,
+                execution_route=final_route,
+            )
         return {
-            "answer": sanitize_sensitive_output(enriched_ans),
+            "answer": final_answer_clean,
             "intent": final_intent,
             "execution_route": final_route,
+            "cache_hit": False,
             "state": result
         }
     else:

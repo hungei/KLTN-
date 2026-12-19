@@ -1787,21 +1787,29 @@ def node_critic_debate(state: PCBuildState) -> Dict[str, Any]:
 
         tdp_cpu = (cpu_comp.get("base_tdp") or cpu_comp.get("tdp_w") or 65) if cpu_comp else 65
         tdp_gpu = (gpu_comp.get("power_consumption_w") or gpu_comp.get("tdp_w") or 150) if gpu_comp else 0
-        psu_w = (psu_comp.get("wattage_w") or psu_comp.get("wattage") or psu_comp.get("power_w") or 0) if psu_comp else 0
+        def _safe_int(val: Any, default: int = 0) -> int:
+            if val is None or val == "":
+                return default
+            if isinstance(val, (int, float)):
+                return int(val)
+            m = re.search(r"\d+", str(val))
+            return int(m.group(0)) if m else default
+
+        psu_w = _safe_int(psu_comp.get("wattage_w") or psu_comp.get("wattage") or psu_comp.get("power_w"), 0) if psu_comp else 0
         if psu_w == 0 and psu_name:
             w_match = re.search(r'(\d{3,4})\s*w\b', psu_name, re.IGNORECASE)
             if w_match:
                 psu_w = int(w_match.group(1))
         if psu_w == 0:
             psu_w = 500
-        rec_psu_w = (gpu_comp.get("recommended_psu_w") or 0) if gpu_comp else 0
-        actual_vram = (gpu_comp.get("vram_gb") or 0) if gpu_comp else 0
+        rec_psu_w = _safe_int(gpu_comp.get("recommended_psu_w"), 0) if gpu_comp else 0
+        actual_vram = _safe_int(gpu_comp.get("vram_gb"), 0) if gpu_comp else 0
         if actual_vram == 0 and gpu_name:
             v_match = re.search(r'(\d+)\s*(?:gb|g)\b', gpu_name, re.IGNORECASE)
             if v_match:
                 actual_vram = int(v_match.group(1))
 
-        actual_ram = (ram_comp.get("capacity_gb") or 0) if ram_comp else 0
+        actual_ram = _safe_int(ram_comp.get("capacity_gb"), 0) if ram_comp else 0
         if actual_ram == 0 and ram_name:
             r_match = re.search(r'(\d+)\s*(?:gb|g)\b', ram_name, re.IGNORECASE)
             if r_match:
@@ -1809,7 +1817,7 @@ def node_critic_debate(state: PCBuildState) -> Dict[str, Any]:
         if ram_name and ram_name.strip().lower().startswith(("2 x ", "2x ", "2*")):
             actual_ram *= 2
 
-        cpu_cores = (cpu_comp.get("cores") or 4) if cpu_comp else 4
+        cpu_cores = _safe_int(cpu_comp.get("cores"), 4) if cpu_comp else 4
         if cpu_cores <= 4 and cpu_name:
             if "i3" in cpu_name.lower():
                 cpu_cores = 4

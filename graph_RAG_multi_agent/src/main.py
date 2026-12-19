@@ -273,6 +273,38 @@ async def chat_with_multi_agent(payload: ChatRequest):
                 }
             )
 
+        # 0b. Cross-Session Global Response Cache (tái sử dụng câu trả lời đơn lượt giữa nhiều phiên độc lập)
+        global_cached = (
+            agent_memory.get_global_cached_response(payload.user_question, budget_vnd=payload.budget_vnd)
+            if (not payload.image_base64 and framework == "hybrid" and len(agent_memory.get_history(active_session, limit=1)) == 0)
+            else None
+        )
+        if global_cached:
+            execution_time = round(time.time() - start_time, 4)
+            cached_answer = global_cached["answer"]
+            agent_memory.add_message(active_session, role="user", content=payload.user_question)
+            agent_memory.add_message(
+                active_session,
+                role="assistant",
+                content=cached_answer,
+                metadata={"intent": global_cached.get("intent", "cached_qa"), "components": global_cached.get("components", [])}
+            )
+            return ChatResponse(
+                answer=cached_answer,
+                status="success",
+                metadata={
+                    "execution_time_seconds": execution_time,
+                    "engine": "Cross-Session Global Response Cache (LRU + TTL 300s)",
+                    "intent": global_cached.get("intent", "cached_qa"),
+                    "execution_route": "global_response_cache",
+                    "database": "In-Memory Global Cache (Thread-Safe RLock)",
+                    "framework": framework,
+                    "session_id": active_session,
+                    "cache_hit": True,
+                    "cache_layer": "global_response_cache",
+                }
+            )
+
         # Trích xuất hoặc kế thừa ngân sách (Budget Resolution & Memory Continuity)
         resolved_budget = payload.budget_vnd
         if not resolved_budget or resolved_budget <= 0:

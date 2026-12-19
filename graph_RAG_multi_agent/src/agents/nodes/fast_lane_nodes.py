@@ -1531,6 +1531,16 @@ def node_upgrade_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
     """
     query = state.get("user_query", "")
     budget = state.get("budget_vnd", 0)
+    session_id = state.get("session_id", "default_user")
+
+    # Nạp bộ cấu hình 8 món đang có trong phiên để hậu kiểm tương thích khi nâng cấp / hạ cấp
+    from src.agents.memory import agent_memory as _am_upgrade
+    _raw_build_ctx = (_am_upgrade.get_build_context(session_id) or {}).get("components") or {}
+    active_build_comps: Dict[str, str] = {}
+    if isinstance(_raw_build_ctx, dict):
+        for slot_k, slot_v in _raw_build_ctx.items():
+            if slot_k in ("CPU", "GPU", "Mainboard", "RAM", "PSU", "Cooler", "Case", "Storage") and slot_v:
+                active_build_comps[slot_k] = str(slot_v).strip()
 
     # 1. Trích xuất ngân sách nếu state chưa có
     if not budget or budget == 0:
@@ -1654,6 +1664,10 @@ def node_upgrade_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
             cat_guess, _, _ = _extract_category_and_keywords(query)
             target_category = cat_guess or "GPU"
 
+    if not curr_comp and target_category in active_build_comps and active_build_comps.get(target_category):
+        curr_comp_name = active_build_comps[target_category]
+        curr_comp = get_component_by_name(curr_comp_name)
+
     if curr_comp:
         curr_comp_name = curr_comp.get("name")
         curr_score = float(curr_comp.get("expert_score") or 7.0)
@@ -1725,27 +1739,132 @@ def node_upgrade_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
                 limit=4
             )
 
+    # Nhận diện yêu cầu giảm cấp / tiết kiệm chi phí tường minh
+    is_explicit_downgrade = any(
+        k in query_lower
+        for k in ["giảm", "hạ ", "hạ xuống", "rẻ hơn", "tiết kiệm", "cắt giảm", "bớt tiền", "xuống đời"]
+    )
+
+    # Nếu giảm cấp mà chưa có target_keyword và chưa có budget rõ ràng, sắp xếp theo giá tăng dần để ưu tiên phương án rẻ hơn
+    if is_explicit_downgrade and not target_keyword and (not budget or budget == 0):
+        cheap_cands = get_components_by_category(
+            category=target_category,
+            sort_by="price_asc",
+            limit=10
+        )
+        if cheap_cands:
+            candidates = cheap_cands
+
     # NGUYÊN TẮC CHỐNG CẢI LÙI (DOWNGRADE PREVENTION RULE):
-    # Nếu khách đang dùng linh kiện X, TUYỆT ĐỐI không đề xuất linh kiện yếu hơn linh kiện cũ!
+    # Chỉ chặn cải lùi khi khách KHÔNG chủ động yêu cầu giảm/hạ cấu hình để tiết kiệm chi phí.
     valid_upgrades: List[Dict[str, Any]] = []
     for c in candidates:
         if curr_comp_name and c.get("name") == curr_comp_name:
             continue
-        c_score = float(c.get("expert_score") or 7.5)
-        if target_category == "GPU" and curr_comp:
-            curr_vram = curr_comp.get("vram_gb") or 4
-            cand_vram = c.get("vram_gb") or 4
-            # Chặn GTX 1650 hoặc GT 1030 khi khách đang dùng GTX 1660 / 1660 Ti / RTX
-            if "1650" in c.get("name", "") and any(k in curr_comp_name.lower() for k in ["1660", "2060", "3060", "4060", "rx 6"]):
+        if not is_explicit_downgrade:
+            c_score = float(c.get("expert_score") or 7.5)
+            if target_category == "GPU" and curr_comp:
+                curr_vram = curr_comp.get("vram_gb") or 4
+                cand_vram = c.get("vram_gb") or 4
+                # Chặn GTX 1650 hoặc GT 1030 khi khách đang dùng GTX 1660 / 1660 Ti / RTX
+                if "1650" in c.get("name", "") and any(k in curr_comp_name.lower() for k in ["1660", "2060", "3060", "4060", "rx 6"]):
+                    continue
+                if c_score < curr_score - 0.2 and cand_vram <= curr_vram:
+                    continue
+            elif curr_comp and c_score < curr_score - 0.2:
                 continue
-            if c_score < curr_score - 0.2 and cand_vram <= curr_vram:
-                continue
-        elif curr_comp and c_score < curr_score - 0.2:
-            continue
 
         valid_upgrades.append(c)
 
-    final_candidates = valid_upgrades[:4] if valid_upgrades else candidates[:4]
+    # 5b. HẬU KIỂM TƯƠNG THÍCH NEO4J VỚI 7 LINH KIỆN CÒN LẠI TRONG BỘ PC 8 MÓN (nếu có active build trong phiên)
+    build_reaudit_active = False
+    build_reaudit_summary = None
+    core_pc_slots = ("CPU", "GPU", "Mainboard", "RAM", "PSU", "Cooler", "Case", "Storage")
+    pool_to_audit = list((valid_upgrades or candidates)[:8])
+
+    # Bổ sung ứng viên cùng chuẩn RAM/Socket với Mainboard đang dùng (nếu khách không chỉ định ngược chuẩn)
+    if active_build_comps.get("Mainboard") and target_category in ("RAM", "CPU"):
+        mb_info = get_component_by_name(active_build_comps["Mainboard"]) or {}
+        mb_name_low = str(mb_info.get("name") or active_build_comps["Mainboard"]).lower()
+        extra_compat_cands: List[Dict[str, Any]] = []
+        if target_category == "RAM":
+            req_ram = str(mb_info.get("ram_type") or "").strip().upper()
+            if not req_ram:
+                if "ddr4" in mb_name_low:
+                    req_ram = "DDR4"
+                elif "ddr5" in mb_name_low:
+                    req_ram = "DDR5"
+            explicit_opposite_ram = (
+                (req_ram == "DDR4" and "ddr5" in query_lower)
+                or (req_ram == "DDR5" and "ddr4" in query_lower)
+            )
+            if req_ram and not explicit_opposite_ram:
+                extra_compat_cands = search_components_catalog(
+                    category="RAM",
+                    keyword=req_ram,
+                    max_price=budget if (budget and budget > 0) else None,
+                    limit=8,
+                )
+        elif target_category == "CPU" and not target_keyword:
+            req_socket = str(mb_info.get("socket") or "").strip()
+            if req_socket:
+                extra_compat_cands = search_components_catalog(
+                    category="CPU",
+                    keyword=req_socket,
+                    max_price=budget if (budget and budget > 0) else None,
+                    limit=8,
+                )
+        if extra_compat_cands:
+            seen_names = {str(x.get("name") or "").strip().lower() for x in extra_compat_cands}
+            merged_pool = list(extra_compat_cands)
+            for item_p in pool_to_audit:
+                nm_p = str(item_p.get("name") or "").strip().lower()
+                if nm_p and nm_p not in seen_names:
+                    merged_pool.append(item_p)
+                    seen_names.add(nm_p)
+            pool_to_audit = merged_pool[:12]
+
+    if len(active_build_comps) >= 2 and target_category in core_pc_slots and pool_to_audit:
+        build_reaudit_active = True
+        compat_ok_list: List[Dict[str, Any]] = []
+        compat_fail_list: List[Dict[str, Any]] = []
+        for c in pool_to_audit:
+            swapped = {**active_build_comps, target_category: c.get("name")}
+            try:
+                audit = validate_pc_build_rules(
+                    cpu_name=swapped.get("CPU"),
+                    main_name=swapped.get("Mainboard"),
+                    ram_name=swapped.get("RAM"),
+                    gpu_name=swapped.get("GPU"),
+                    psu_name=swapped.get("PSU"),
+                    cooler_name=swapped.get("Cooler"),
+                    case_name=swapped.get("Case"),
+                )
+                c_errors = list(audit.get("failed_rules") or [])
+                c_warns = list(audit.get("warnings") or [])
+            except Exception as audit_err:
+                c_errors = []
+                c_warns = [f"Không thể hoàn tất kiểm toán tự động: {audit_err}"]
+            c_copy = dict(c)
+            c_copy["compat_errors"] = c_errors
+            c_copy["compat_warnings"] = c_warns
+            c_copy["compat_ok"] = len(c_errors) == 0
+            if c_copy["compat_ok"]:
+                compat_ok_list.append(c_copy)
+            else:
+                compat_fail_list.append(c_copy)
+
+        final_candidates = compat_ok_list[:4] if compat_ok_list else (compat_ok_list + compat_fail_list)[:4]
+        build_reaudit_summary = {
+            "active_slots": active_build_comps,
+            "target_category": target_category,
+            "is_explicit_downgrade": is_explicit_downgrade,
+            "audited_count": len(pool_to_audit),
+            "compatible_count": len(compat_ok_list),
+            "incompatible_count": len(compat_fail_list),
+        }
+    else:
+        final_candidates = valid_upgrades[:4] if valid_upgrades else candidates[:4]
 
     # Kiểm tra xem toàn bộ ứng viên có vượt quá ngân sách khách yêu cầu không
     all_exceed_budget = bool(budget and budget > 0 and final_candidates and all((c.get("price_vnd") or 0) > budget for c in final_candidates))
@@ -1757,7 +1876,6 @@ def node_upgrade_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
     if llm and final_candidates:
         try:
             from src.agents.memory import agent_memory
-            session_id = state.get("session_id", "default_user")
             conv_context = agent_memory.get_conversation_context_str(session_id=session_id, limit=4)
 
             cand_summaries = []
@@ -1769,6 +1887,16 @@ def node_upgrade_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
                 psu_req = f"Nguồn tối thiểu {c.get('recommended_psu_w')}W" if c.get('recommended_psu_w') else ""
                 pros = c.get('uu_diem') or c.get('pros') or ""
                 cons = c.get('nhuoc_diem') or c.get('cons') or ""
+                compat_line = ""
+                if build_reaudit_active:
+                    if c.get("compat_ok"):
+                        warn_txt = f" (Lưu ý: {'; '.join(c.get('compat_warnings', [])[:2])})" if c.get("compat_warnings") else ""
+                        compat_line = f"\n   - Kiểm định tương thích với 7 linh kiện còn lại: ✅ Tương thích 100%{warn_txt}"
+                    else:
+                        compat_line = (
+                            f"\n   - Kiểm định tương thích với 7 linh kiện còn lại: ⚠️ XUNG ĐỘT CẦN ĐỔI KÈM: "
+                            f"{'; '.join(c.get('compat_errors', []))}"
+                        )
                 cand_summaries.append(
                     f"Phương án {idx}: **{c.get('name')}**\n"
                     f"   - Giá bán: {p_str}\n"
@@ -1776,11 +1904,14 @@ def node_upgrade_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
                     f"   - Thông số: {vram or cores}\n"
                     f"   - Yêu cầu nguồn/kỹ thuật: {psu_req}\n"
                     f"   - Ưu điểm: {pros}\n"
-                    f"   - Nhược điểm/Lưu ý: {cons}"
+                    f"   - Nhược điểm/Lưu ý: {cons}{compat_line}"
                 )
             cand_text = "\n\n".join(cand_summaries)
 
             curr_text = f"- Linh kiện hiện tại của khách: **{curr_comp_name}** (Điểm chuyên gia: {curr_score}/10, VRAM: {curr_comp.get('vram_gb', 'N/A')}GB)" if curr_comp else "- Linh kiện hiện tại: Khách muốn tìm mua hoặc nâng cấp trong phân khúc này."
+            if build_reaudit_active:
+                slots_lines = "\n".join(f"  + {k}: {v}" for k, v in active_build_comps.items())
+                curr_text += f"\n- Toàn bộ cấu hình 8 món hiện tại trong phiên (đã được hậu kiểm chéo):\n{slots_lines}"
 
             is_pc_part = target_category in ["CPU", "GPU", "Mainboard", "RAM", "Storage", "PSU", "Cooler", "Case"]
             category_title = target_category.upper() if target_category else "SẢN PHẨM"
@@ -1826,7 +1957,8 @@ def node_upgrade_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
                 "   - Bàn phím cơ: switch Linear (gõ mượt, êm ái, không khấc cản, không gây ồn), switch Tactile (có khấc phản hồi êm tay khi nhấn, cân bằng tốt giữa gõ văn bản và chơi game), switch Clicky (có khấc nảy và phát tiếng 'click' đanh rõ ràng); Layout: Full-size (104 phím có cụm số tiện nhập liệu), Tenkeyless/TKL (87 phím lược bỏ cụm số giúp bàn gọn hơn), 68/84 phím (rút gọn tối đa, dễ mang theo di chuyển).\n"
                 "   - Chuột & Tai nghe: DPI (độ nhạy con trỏ chuột), Polling rate (tần số quét tín hiệu), Driver âm thanh (màng loa).\n"
                 "   - Linh kiện PC: Socket (chân cắm CPU tương thích với bo mạch chủ), Bus RAM (tốc độ truyền tải dữ liệu của bộ nhớ), PCIe (khe cắm tốc độ cao cho card đồ họa và ổ cứng SSD).\n"
-                "5. SẢN PHẨM: CHỈ sử dụng các sản phẩm có trong [DANH SÁCH SẢN PHẨM CÓ SẴN TẠI CỬA HÀNG] được cung cấp dưới đây, giữ nguyên giá bán thực tế.\n\n"
+                "5. SẢN PHẨM: CHỈ sử dụng các sản phẩm có trong [DANH SÁCH SẢN PHẨM CÓ SẴN TẠI CỬA HÀNG] được cung cấp dưới đây, giữ nguyên giá bán thực tế.\n"
+                "6. HẬU KIỂM TƯƠNG THÍCH BẮT BUỘC: TUYỆT ĐỐI KHÔNG khẳng định linh kiện 'tương thích hoàn toàn' nếu mục Kiểm định tương thích ghi nhận xung đột. Phải nêu rõ lỗi xung đột và tư vấn linh kiện cần đổi kèm (Mainboard / RAM / Nguồn PSU / Vỏ case).\n\n"
                 f"{budget_guidance}\n"
                 "CẤU TRÚC PHẢN HỒI (Markdown chuẩn):\n"
                 f"### 🚀 TƯ VẤN NÂNG CẤP {category_title}\n\n"
@@ -1866,6 +1998,9 @@ def node_upgrade_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
             "candidates": final_candidates,
             "query": query,
             "current_component": curr_comp_name,
+            "is_explicit_downgrade": is_explicit_downgrade,
+            "build_reaudit_active": build_reaudit_active,
+            "build_reaudit_summary": build_reaudit_summary,
             "llm_analysis": llm_analysis
         },
         "execution_route": "langgraph_upgrade_consultation"
