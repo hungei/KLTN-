@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { Fragment, useEffect, useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -597,7 +597,7 @@ export default function OrderHistory() {
                 {Array.from({ length: totalPages }, (_, i) => i + 1)
                   .filter(p => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
                   .map((p, idx, arr) => (
-                    <React.Fragment key={p}>
+                    <Fragment key={p}>
                       {idx > 0 && p - arr[idx - 1] > 1 && <span className="px-1 text-slate-400">…</span>}
                       <button
                         type="button"
@@ -610,7 +610,7 @@ export default function OrderHistory() {
                       >
                         {p}
                       </button>
-                    </React.Fragment>
+                    </Fragment>
                   ))}
                 <button
                   type="button"
