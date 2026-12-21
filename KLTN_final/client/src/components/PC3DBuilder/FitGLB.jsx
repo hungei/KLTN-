@@ -41,7 +41,7 @@ function buildQuaternion(list) {
   return q
 }
 
-function Inner({ spec, vertical, rgbThemeKey }) {
+function Inner({ spec, vertical, rgbThemeKey, explode = 0 }) {
   const { scene } = useGLTF(spec.url)
   const { gl } = useThree()
   const { xray } = useContext(PartStateContext)
@@ -185,12 +185,53 @@ function Inner({ spec, vertical, rgbThemeKey }) {
     const scale = dim > 0 ? spec.fitSize / dim : 1
     const c = box.getCenter(new THREE.Vector3())
 
+    // Compute per-mesh radial explode vectors in each mesh's parent local space so
+    // any GLB model (including non-NZXT cases and showcase builds) supports Explode View.
+    inner.updateMatrixWorld(true)
+    const maxRadius = Math.max(size.length() * 0.5, 1e-4)
+    const maxWorldOffset = 0.55
+    const maxInnerOffset = scale > 0 ? maxWorldOffset / scale : 0.55
+    const explodeItems = []
+    const invParent = new THREE.Matrix4()
+    const zeroVec = new THREE.Vector3()
+    const tmpEnd = new THREE.Vector3()
+
     // Enable castShadow ONLY on major structural meshes in world scale (> 0.14 world units),
     // skipping hundreds of tiny SMD capacitors/pins that would otherwise bottleneck shadow maps
     inner.traverse((o) => {
       if (o.isMesh && o.visible) {
         const worldRadius = (o.geometry?.boundingSphere?.radius ?? 1) * scale
         o.castShadow = !isProMobo && worldRadius > 0.14
+
+        // Skip nested meshes whose ancestor is already a mesh to avoid double-shifting
+        let anc = o.parent
+        let hasMeshAncestor = false
+        while (anc && anc !== inner) {
+          if (anc.isMesh) {
+            hasMeshAncestor = true
+            break
+          }
+          anc = anc.parent
+        }
+        if (!hasMeshAncestor && o.parent) {
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox()
+          const meshCenter = o.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(o.matrixWorld)
+          const dir = meshCenter.sub(c)
+          const dist = dir.length()
+          if (dist > 1e-5) {
+            const distRatio = Math.min(1, Math.max(0.25, dist / maxRadius))
+            const deltaInner = dir.normalize().multiplyScalar(maxInnerOffset * distRatio)
+            invParent.copy(o.parent.matrixWorld).invert()
+            const p0 = zeroVec.set(0, 0, 0).applyMatrix4(invParent)
+            const p1 = tmpEnd.copy(deltaInner).applyMatrix4(invParent)
+            const deltaLocal = p1.sub(p0).clone()
+            explodeItems.push({
+              mesh: o,
+              basePos: o.position.clone(),
+              deltaLocal,
+            })
+          }
+        }
       }
     })
 
@@ -210,8 +251,21 @@ function Inner({ spec, vertical, rgbThemeKey }) {
       position,
       size: size.clone().multiplyScalar(scale),
       center: c.clone().sub(p).multiplyScalar(scale),
+      explodeItems,
     }
   }, [scene, gl, spec.url, spec.fitAxis, spec.fitSize, spec.anchor, orientKey])
+
+  useEffect(() => {
+    if (!built?.explodeItems?.length) return
+    const t = Math.max(0, Math.min(1, Number(explode) || 0))
+    for (const item of built.explodeItems) {
+      if (t === 0) {
+        item.mesh.position.copy(item.basePos)
+      } else {
+        item.mesh.position.copy(item.basePos).addScaledVector(item.deltaLocal, t)
+      }
+    }
+  }, [built, explode])
 
   useEffect(() => {
     if (!built?.inner) return
@@ -251,12 +305,12 @@ function Inner({ spec, vertical, rgbThemeKey }) {
   )
 }
 
-export default function FitGLB({ spec, vertical = false, rgbThemeKey, hovered = false, fallback = null }) {
+export default function FitGLB({ spec, vertical = false, rgbThemeKey, hovered = false, explode = 0, fallback = null }) {
   if (!spec?.url) return fallback
   return (
     <GLBBoundary url={spec.url} fallback={fallback}>
       <Suspense fallback={fallback}>
-        <Inner spec={spec} vertical={vertical} rgbThemeKey={rgbThemeKey} hovered={hovered} />
+        <Inner spec={spec} vertical={vertical} rgbThemeKey={rgbThemeKey} hovered={hovered} explode={explode} />
       </Suspense>
     </GLBBoundary>
   )

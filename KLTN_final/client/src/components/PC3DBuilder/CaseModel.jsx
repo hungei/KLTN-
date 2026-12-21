@@ -180,7 +180,7 @@ export default function CaseModel({
         <Suspense fallback={<ProceduralCaseFallback isWhite={isWhite} showGlass={showGlass} rgbThemeKey={rgbThemeKey} />}>
           {isNonNzxtSpec ? (
             <group position={[0, -0.05, 0]}>
-              <FitGLB spec={spec} hovered={hovered} rgbThemeKey={rgbThemeKey} />
+              <FitGLB spec={spec} hovered={hovered} rgbThemeKey={rgbThemeKey} explode={explode} />
             </group>
           ) : (
             <RealNZXTCase

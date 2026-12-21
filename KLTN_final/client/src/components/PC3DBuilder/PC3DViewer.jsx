@@ -562,10 +562,19 @@ function Scene({
   const ramSticks = [board.ram[1], board.ram[3]]
   const ramMid = [(ramSticks[0][0] + ramSticks[1][0]) / 2, ramSticks[0][1]]
 
-  // Trong chế độ Góc Gaming Dream Setup 3D, luôn dựng thùng máy lắp ghép 8 món thực tế đặt trên mặt bàn
-  const effectiveCaseData = isDreamSetup ? { name: 'Vỏ Case Gaming NZXT Flow Mid-Tower' } : caseData
-  const caseSpec = pickRealSpec('case', effectiveCaseData)
-  const isFullBuildCase = !isDreamSetup && (caseSpec?.id === 'dream_setup_pc' || caseSpec?.id === 'custom_gaming_showcase' || caseSpec?.id === 'gaming_desktop_master')
+  const rawCaseSpec = pickRealSpec('case', caseData)
+  const isShowcaseFullRoomCase =
+    rawCaseSpec?.id === 'dream_setup_pc' ||
+    rawCaseSpec?.id === 'custom_gaming_showcase' ||
+    rawCaseSpec?.id === 'gaming_desktop_master'
+
+  // Trong chế độ Góc Gaming Dream Setup 3D: giữ nguyên vỏ Case người dùng đã chọn;
+  // chỉ fallback sang NZXT Flow khi người dùng đang chọn mô hình nguyên căn phòng/showcase để tránh lồng 2 phòng vào nhau.
+  const effectiveCaseData =
+    isDreamSetup && isShowcaseFullRoomCase
+      ? { name: 'Vỏ Case Gaming NZXT Flow Mid-Tower' }
+      : caseData
+  const isFullBuildCase = !isDreamSetup && isShowcaseFullRoomCase
 
   return (
     <group>
