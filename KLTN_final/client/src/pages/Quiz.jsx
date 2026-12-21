@@ -74,7 +74,12 @@ export default function Quiz() {
   const [allProducts, setAllProducts] = useState([])
 
   useEffect(() => {
-    getProducts().then(res => setAllProducts(Array.isArray(res) ? res : [])).catch(() => {})
+    getProducts({ category: 'laptop' })
+      .then((res) => {
+        const list = Array.isArray(res) ? res : (Array.isArray(res?.items) ? res.items : [])
+        setAllProducts(list)
+      })
+      .catch(() => {})
   }, [])
 
   const handleSelectOption = (stepId, optionId) => {
@@ -89,57 +94,166 @@ export default function Quiz() {
     }
   }
 
+  const extractScreenInches = (product) => {
+    const attrs = product?.technicalAttributes || {}
+    const screenText = [
+      attrs.screen,
+      attrs.display,
+      attrs.screen_size,
+      attrs.monitor_size,
+      product?.name,
+      product?.description,
+    ]
+      .filter(Boolean)
+      .join(' ')
+    const match = screenText.match(/\b(1[1-8](?:\.[0-9])?)\s*(?:"|''|″|inch|in\b)/i)
+    if (match) return parseFloat(match[1])
+    // Fallback for common laptop naming like "15.6 FHD" or "14 OLED"
+    const fallback = screenText.match(/\b(13\.3|13\.4|13\.6|14\.0|14\.2|14\.5|15\.3|15\.6|16\.0|16\.1|17\.3)\b/)
+    return fallback ? parseFloat(fallback[1]) : null
+  }
+
+  const matchesMobility = (inches, mobility) => {
+    if (!inches || !mobility) return null
+    if (mobility === 'light') return inches <= 14.5
+    if (mobility === 'standard') return inches > 14.5 && inches <= 15.8
+    if (mobility === 'large') return inches >= 15.9
+    return null
+  }
+
+  const matchesBrand = (product, brandChoice) => {
+    if (!brandChoice || brandChoice === 'any') return true
+    const text = `${product?.brand || ''} ${product?.name || ''}`.toLowerCase()
+    if (brandChoice === 'apple') return /apple|macbook/.test(text)
+    if (brandChoice === 'asus_lenovo') return /asus|rog|zenbook|vivobook|tuf|lenovo|legion|thinkpad|ideapad|loq/.test(text)
+    if (brandChoice === 'dell_hp') return /\bdell\b|inspiron|xps|latitude|vostro|\bhp\b|victus|envy|pavilion|omen|probook|elitebook/.test(text)
+    return true
+  }
+
   const computeRecommendations = (ans) => {
     setIsAnalyzing(true)
     setTimeout(() => {
-      const laptops = allProducts.filter(p => p.category === 'laptop' || !p.componentType)
-      const budgetOpt = QUIZ_STEPS[1].options.find(o => o.id === ans.budget)
-
-      // Score each laptop based on user's choices
-      const scored = laptops.map(laptop => {
-        let score = 70 // Base score
-
-        // Budget scoring
-        if (budgetOpt?.minPrice && laptop.price >= budgetOpt.minPrice) score += 15
-        if (budgetOpt?.maxPrice && laptop.price <= budgetOpt.maxPrice) score += 15
-        if (budgetOpt?.maxPrice && laptop.price > budgetOpt.maxPrice * 1.25) score -= 25
-
-        // Purpose scoring
-        const name = (laptop.name || '').toLowerCase()
-        const desc = (laptop.description || '').toLowerCase()
-        if (ans.purpose === 'gaming') {
-          if (name.includes('gaming') || name.includes('rtx') || name.includes('tuf') || name.includes('rog') || name.includes('legion')) {
-            score += 20
-          }
-        } else if (ans.purpose === 'creator') {
-          if (name.includes('pro') || name.includes('oled') || name.includes('creator') || name.includes('rtx')) {
-            score += 20
-          }
-        } else if (ans.purpose === 'code') {
-          if (desc.includes('16gb') || name.includes('i7') || name.includes('ryzen 7') || name.includes('m2') || name.includes('m3')) {
-            score += 15
-          }
-        } else if (ans.purpose === 'office') {
-          if (laptop.price <= 20000000) score += 15
-        }
-
-        // Brand scoring
-        if (ans.brand === 'apple' && name.includes('macbook')) score += 30
-        if (ans.brand === 'asus_lenovo' && (name.includes('asus') || name.includes('lenovo'))) score += 15
-        if (ans.brand === 'dell_hp' && (name.includes('dell') || name.includes('hp'))) score += 15
-
-        // Stock bonus
-        if ((laptop.stock ?? 0) > 0) score += 5
-
-        // Cap match percentage at 99%
-        const matchPercent = Math.min(99, Math.max(68, score))
-        return { product: laptop, matchPercent }
+      // Strictly filter real laptops only (never mix mice, keyboards, monitors, software, or PC parts)
+      const laptops = allProducts.filter((p) => {
+        const cat = String(p.category || '').toLowerCase()
+        const comp = String(p.componentType || '').toLowerCase()
+        const name = String(p.name || '').toLowerCase()
+        const price = Number(p.price || 0)
+        if (price < 3000000) return false
+        if (cat === 'laptop' || comp === 'laptop') return true
+        return /\b(laptop|macbook|thinkpad|zenbook|vivobook|ideapad|legion|rog|victus|inspiron|pavilion|nitro|katana|cyborg)\b/.test(name)
       })
 
-      scored.sort((a, b) => b.matchPercent - a.matchPercent)
+      const budgetOpt = QUIZ_STEPS[1].options.find((o) => o.id === ans.budget)
+      const minP = budgetOpt?.minPrice ?? 0
+      const maxP = budgetOpt?.maxPrice ?? Infinity
+
+      const scored = laptops.map((laptop) => {
+        const price = Number(laptop.price || 0)
+        const attrs = laptop.technicalAttributes || {}
+        const name = (laptop.name || '').toLowerCase()
+        const desc = (laptop.description || '').toLowerCase()
+        const specsText = `${name} ${desc} ${JSON.stringify(attrs).toLowerCase()}`
+        const inches = extractScreenInches(laptop)
+        const reasons = []
+
+        // 1. Budget (weight: 35 pts)
+        let budgetScore = 0
+        const inBudget = price >= minP && price <= maxP
+        if (inBudget) {
+          budgetScore = 35
+          reasons.push('Đúng ngân sách')
+        } else {
+          const dist = price < minP ? (minP - price) / Math.max(minP, 1) : (price - maxP) / Math.max(maxP, 1)
+          if (dist <= 0.15) {
+            budgetScore = 18
+            reasons.push('Sát ngân sách')
+          } else if (dist <= 0.30) {
+            budgetScore = 5
+          } else {
+            budgetScore = -25
+          }
+        }
+
+        // 2. Screen size / Mobility (weight: 25 pts)
+        let mobilityScore = 0
+        const mobMatch = matchesMobility(inches, ans.mobility)
+        if (mobMatch === true) {
+          mobilityScore = 25
+          reasons.push(`Màn ${inches}"`)
+        } else if (mobMatch === false) {
+          mobilityScore = -20
+        } else {
+          // Unknown screen size -> slight heuristic from keywords
+          if (ans.mobility === 'light' && /ultrabook|air|slim|mỏng nhẹ|zenbook|swift/.test(specsText)) mobilityScore = 14
+          else if (ans.mobility === 'large' && /16|17|rog|legion|predator|raider/.test(specsText)) mobilityScore = 14
+          else mobilityScore = 6
+        }
+
+        // 3. Purpose / Hardware fit (weight: 25 pts)
+        let purposeScore = 0
+        const hasDiscreteGpu = /\b(rtx|gtx|rx\s*[567]\d{3}|radeon\s*rx|quadro|arc\s*a)\b/.test(specsText)
+        const has16GbPlus = /\b(16\s*gb|24\s*gb|32\s*gb|64\s*gb)\b/.test(specsText)
+        const hasHighCpu = /\b(i7|i9|ultra\s*[79]|ryzen\s*[79]|m[234]\s*(pro|max)?)\b/.test(specsText)
+        const hasCreatorDisplay = /\b(oled|2\.8k|3k|4k|retina|100%\s*srgb|dci-p3|proart|creator|studio)\b/.test(specsText)
+
+        if (ans.purpose === 'gaming') {
+          if (hasDiscreteGpu) { purposeScore += 18; reasons.push('Có GPU rời') }
+          else purposeScore -= 15
+          if (/\b(gaming|144hz|165hz|240hz|rog|tuf|legion|loq|nitro|victus|katana|cyborg|msi)\b/.test(specsText)) purposeScore += 7
+        } else if (ans.purpose === 'creator') {
+          if (hasDiscreteGpu) purposeScore += 13
+          if (hasCreatorDisplay) { purposeScore += 12; reasons.push('Màn chuẩn màu') }
+          else if (has16GbPlus) purposeScore += 6
+          if (!hasDiscreteGpu && !hasCreatorDisplay) purposeScore -= 10
+        } else if (ans.purpose === 'code') {
+          if (has16GbPlus) { purposeScore += 13; reasons.push('RAM ≥ 16GB') }
+          if (hasHighCpu) purposeScore += 12
+          else if (/\b(i5|ryzen\s*5|ultra\s*5|m1|m2|m3)\b/.test(specsText)) purposeScore += 7
+        } else if (ans.purpose === 'office') {
+          if (!hasDiscreteGpu) purposeScore += 12
+          if (/\b(office|văn phòng|mỏng nhẹ|air|zenbook|vivobook|inspiron|modern|swift|thinkpad|ideapad)\b/.test(specsText)) purposeScore += 13
+          else purposeScore += 8
+        }
+
+        // 4. Brand (weight: 15 pts)
+        let brandScore = 0
+        const brandOk = matchesBrand(laptop, ans.brand)
+        if (ans.brand === 'any') {
+          brandScore = 10
+        } else if (brandOk) {
+          brandScore = 15
+          reasons.push('Đúng thương hiệu')
+        } else {
+          brandScore = -18
+        }
+
+        const stockBonus = (laptop.stock ?? 0) > 0 ? 4 : -10
+        const rawScore = 15 + budgetScore + mobilityScore + purposeScore + brandScore + stockBonus
+        const matchPercent = Math.min(99, Math.max(40, Math.round(rawScore)))
+
+        return {
+          product: laptop,
+          matchPercent,
+          inBudget,
+          mobMatch: mobMatch === true,
+          brandOk,
+          inches,
+          reasons: reasons.slice(0, 3),
+        }
+      })
+
+      // Sort strictly: prioritize laptops matching budget & brand & screen first, then by score
+      scored.sort((a, b) => {
+        if (b.matchPercent !== a.matchPercent) return b.matchPercent - a.matchPercent
+        if (a.inBudget !== b.inBudget) return a.inBudget ? -1 : 1
+        if (a.mobMatch !== b.mobMatch) return a.mobMatch ? -1 : 1
+        return (b.product.stock ?? 0) - (a.product.stock ?? 0)
+      })
+
       setRecommendations(scored.slice(0, 3))
       setIsAnalyzing(false)
-    }, 1200)
+    }, 600)
   }
 
   const handleReset = () => {
@@ -306,9 +420,10 @@ export default function Quiz() {
 
           {/* Recommended Cards */}
           <div className="grid gap-6 md:grid-cols-3">
-            {recommendations.map(({ product, matchPercent }, idx) => {
+            {recommendations.map(({ product, matchPercent, inches, reasons = [] }, idx) => {
               const inStock = (product.stock ?? 0) > 0
               const isBest = idx === 0
+              const screenDisplay = product.technicalAttributes?.screen || product.technicalAttributes?.display || (inches ? `${inches} inch` : null)
               return (
                 <div
                   key={product.id}
@@ -326,6 +441,19 @@ export default function Quiz() {
                       <span className="badge badge-success text-[10px]">Lựa chọn #1</span>
                     )}
                   </div>
+
+                  {reasons.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mb-3">
+                      {reasons.map((r) => (
+                        <span
+                          key={r}
+                          className="inline-flex items-center rounded-md bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                        >
+                          ✓ {r}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                   {/* Image */}
                   <div className="h-40 w-full flex items-center justify-center bg-slate-50 dark:bg-slate-800/50 rounded-xl p-3 mb-4">
@@ -353,6 +481,9 @@ export default function Quiz() {
                   </div>
 
                   <div className="space-y-1.5 text-xs text-slate-500 dark:text-slate-400 mb-4 border-t border-slate-100 dark:border-slate-800 pt-3">
+                    {screenDisplay && (
+                      <p className="truncate"><strong>Màn hình:</strong> {screenDisplay}</p>
+                    )}
                     {product.technicalAttributes?.cpu && (
                       <p className="truncate"><strong>CPU:</strong> {product.technicalAttributes.cpu}</p>
                     )}

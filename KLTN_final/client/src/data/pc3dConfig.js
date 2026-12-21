@@ -14,9 +14,9 @@ export const CASE_DIMS = {
   psuHeight: 0.55,
 }
 
-// Back tray plate is at Z = -0.49.
-// Motherboard is mounted on standoffs at Z = -0.46, flush with the rear I/O panel at X = -1.04.
-export const MB_POSITION = [-0.44, 0.22, -0.46]
+// Back tray plate sits around Z ≈ -0.425 in real GLB cases.
+// Motherboard is mounted on standoffs at Z = -0.37 so the entire PCB sits cleanly in front of the tray without clipping.
+export const MB_POSITION = [-0.44, 0.22, -0.37]
 export const MB_DIMS = {
   'ATX':       { w: 1.24, h: 1.48 },
   'Micro-ATX': { w: 1.24, h: 1.28 },

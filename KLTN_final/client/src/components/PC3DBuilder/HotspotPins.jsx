@@ -11,12 +11,12 @@ import { RefreshCw, Search } from 'lucide-react'
 // Well-spaced 8-part coordinates avoiding any overlapping or clustering
 const HOTSPOT_DEFS = [
   { id: 'case',        label: 'Vỏ Case PC',         pos: [-0.92, 0.88, 0.48],  explodeVec: [-0.32, 0.08, 0.22], desc: 'Khung vỏ & luồng gió tản nhiệt' },
-  { id: 'motherboard', label: 'Bo Mạch Chủ',        pos: [-0.78, 0.22, -0.36], explodeVec: [0, 0, 0.08],        desc: 'Nền tảng kết nối toàn hệ thống' },
-  { id: 'cpu',         label: 'Bộ Xử Lý (CPU)',     pos: [-0.50, 0.46, -0.35], explodeVec: [0, 0, 0.22],        desc: 'Socket AM5 / LGA1700' },
-  { id: 'gpu',         label: 'Card VGA Đồ Họa',   pos: [-0.14, -0.18, 0.16], explodeVec: [0, 0, 0.48],        desc: 'Khe PCIe 5.0 x16' },
+  { id: 'motherboard', label: 'Bo Mạch Chủ',        pos: [-0.78, 0.22, -0.27], explodeVec: [0, 0, 0.08],        desc: 'Nền tảng kết nối toàn hệ thống' },
+  { id: 'cpu',         label: 'Bộ Xử Lý (CPU)',     pos: [-0.50, 0.46, -0.26], explodeVec: [0, 0, 0.22],        desc: 'Socket AM5 / LGA1700' },
+  { id: 'gpu',         label: 'Card VGA Đồ Họa',   pos: [-0.14, -0.18, 0.24], explodeVec: [0, 0, 0.48],        desc: 'Khe PCIe 5.0 x16' },
   { id: 'cpu_cooler',  label: 'Tản Nhiệt CPU',      pos: [-0.08, 1.00, 0.05],  explodeVec: [0, 0, 0.42],        desc: 'Giải nhiệt CPU tải nặng' },
-  { id: 'ram',         label: 'Bộ Nhớ RAM',         pos: [-0.08, 0.46, -0.24], explodeVec: [0, 0, 0.30],        desc: 'Kênh đôi Dual-Channel' },
-  { id: 'storage',     label: 'Ổ Cứng SSD M.2',     pos: [-0.44, 0.10, -0.34], explodeVec: [0, 0, 0.28],        desc: 'NVMe PCIe Gen 4x4' },
+  { id: 'ram',         label: 'Bộ Nhớ RAM',         pos: [-0.08, 0.46, -0.15], explodeVec: [0, 0, 0.30],        desc: 'Kênh đôi Dual-Channel' },
+  { id: 'storage',     label: 'Ổ Cứng SSD M.2',     pos: [-0.44, 0.10, -0.25], explodeVec: [0, 0, 0.28],        desc: 'NVMe PCIe Gen 4x4' },
   { id: 'psu',         label: 'Bộ Nguồn PSU',       pos: [-0.64, -0.92, 0.25], explodeVec: [0, 0, 0.26],        desc: 'Khoang nguồn ATX 3.0' },
 ]
 
