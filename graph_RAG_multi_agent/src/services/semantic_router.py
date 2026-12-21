@@ -318,8 +318,9 @@ def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 9.0) -> Op
     primary_router_model = (os.getenv("GROQ_ROUTER_MODEL") or os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-120b").strip()
     fallback_router_model = (os.getenv("GROQ_FAST_MODEL") or "openai/gpt-oss-20b").strip()
     models_to_try = [primary_router_model]
-    if fallback_router_model not in models_to_try:
-        models_to_try.append(fallback_router_model)
+    for extra_m in (fallback_router_model, "llama-3.3-70b-versatile", "llama-3.1-8b-instant"):
+        if extra_m and extra_m not in models_to_try:
+            models_to_try.append(extra_m)
 
     for model_id in models_to_try:
         for attempt in range(2):

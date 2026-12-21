@@ -292,12 +292,18 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
     # 6. OFFLINE FALLBACK (chỉ chạy khi Groq API hoàn toàn không khả dụng)
     if pending_opts and isinstance(pending_opts.get("options"), list):
         import re as _re
+        q_off_low = raw_query.lower().strip()
         m_opt = _re.search(
             r"(?:hướng|phương án|cách|lựa chọn|chọn|số|thứ)\s*(?:xử lý\s*)?(?:thứ\s*)?([1-9])\b|^\s*([1-9])\s*$",
-            raw_query.lower(),
+            q_off_low,
         )
-        if m_opt:
-            picked_id = m_opt.group(1) or m_opt.group(2)
+        picked_id = (m_opt.group(1) or m_opt.group(2)) if m_opt else None
+        # Nếu khách đồng ý nâng ngân sách bằng ngôn ngữ tự nhiên ("nâng đi", "ok nâng lên", "đồng ý", "chốt", "lên đi") -> chọn Option #1
+        if not picked_id and any(k in q_off_low for k in ("nâng đi", "nâng lên", "tăng lên", "ok nâng", "đồng ý", "lên đi", "chốt luôn", "rồi đưa cấu hình")):
+            picked_id = "1"
+        elif not picked_id and any(k in q_off_low for k in ("giữ nguyên", "giữ mức", "không nâng", "hạ yêu cầu", "đồ họa tích hợp")):
+            picked_id = "2"
+        if picked_id:
             matched_off = next(
                 (o for o in pending_opts["options"] if str(o.get("id")) == str(picked_id)),
                 None,

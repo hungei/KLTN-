@@ -80,8 +80,9 @@ def _call_groq_fast_text(
     fast_model = (os.getenv("GROQ_FAST_MODEL") or "openai/gpt-oss-20b").strip()
     fallback_model = (os.getenv("GROQ_MODEL_NAME") or "openai/gpt-oss-120b").strip()
     models = [fast_model]
-    if fallback_model not in models:
-        models.append(fallback_model)
+    for extra_m in (fallback_model, "llama-3.3-70b-versatile", "llama-3.1-8b-instant"):
+        if extra_m and extra_m not in models:
+            models.append(extra_m)
 
     for model_id in models:
         for attempt in range(2):
@@ -376,6 +377,117 @@ def _execute_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     return {"tool": name, "found": False, "products": [], "summary": ""}
 
 
+def _verify_and_ground_rag_answer(
+    answer: str,
+    collected_products: List[Dict[str, Any]],
+    user_query: str = "",
+) -> str:
+    """
+    Chốt chặn chống ảo giác (Deterministic Post-Generation Grounding Validator):
+    - Kiểm tra mọi link sản phẩm [Tên](/products...) và mọi giá tiền trong câu trả lời LLM.
+    - Nếu LLM tự bịa sản phẩm không có trong `collected_products` HOẶC bịa sai giá niêm yết
+      (VD: ESET 160,000đ bị LLM viết thành 1,200,000đ) -> tự động thay bằng danh sách tiền định 100% thật.
+    - Nếu `collected_products` rỗng mà LLM vẫn tự vẽ bảng sản phẩm/link `/products` -> chặn ngay.
+    """
+    if not answer:
+        return answer
+
+    # 1. Gỡ backtick vô tình bọc quanh Markdown hyperlink
+    cleaned = re.sub(r"`(\[[^\]]+\]\(/products[^)]*\))`", r"\1", answer)
+
+    # 2. Thu thập tập tên sản phẩm & giá thật hợp lệ từ collected_products
+    valid_names = [str(p.get("name") or "").strip().lower() for p in (collected_products or []) if p.get("name")]
+    valid_prices = {
+        int(round(float(p.get("price_vnd") or p.get("price") or 0)))
+        for p in (collected_products or [])
+        if (p.get("price_vnd") or p.get("price"))
+    }
+    # Cho phép các con số giá mà chính khách hàng vừa nhắc trong câu hỏi (VD: "giảm xuống 13 triệu")
+    q_nums = set()
+    for m_q in re.finditer(r"\b(\d+(?:[.,]\d+)?)\s*(?:triệu|trieu|tr|củ)\b", (user_query or "").lower()):
+        try:
+            q_nums.add(int(round(float(m_q.group(1).replace(",", ".")) * 1_000_000)))
+        except Exception:
+            pass
+    for m_q2 in re.finditer(r"\b(\d{1,3}(?:[.,\s]\d{3})+)\b", user_query or ""):
+        try:
+            q_nums.add(int(re.sub(r"[^\d]", "", m_q2.group(1))))
+        except Exception:
+            pass
+    allowed_prices = valid_prices | q_nums
+
+    hallucinated = False
+
+    # Kiểm tra mọi hyperlink /products mà LLM viết ra
+    linked_names = re.findall(r"\[([^\]]+)\]\(/products[^)]*\)", cleaned)
+    if linked_names:
+        if not collected_products:
+            hallucinated = True
+        else:
+            for ln in linked_names:
+                ln_low = ln.strip().lower()
+                if not any(ln_low in vn or vn in ln_low for vn in valid_names):
+                    hallucinated = True
+                    break
+
+    # Kiểm tra mọi mức giá >= 10,000đ xuất hiện trong bảng hoặc câu trả lời khi có sản phẩm
+    if not hallucinated and collected_products:
+        price_matches = re.findall(r"\b(\d{1,3}(?:[., ]\d{3})+)\b", cleaned)
+        for pm in price_matches:
+            digits = re.sub(r"[^\d]", "", pm)
+            if not digits:
+                continue
+            val = int(digits)
+            # Bỏ qua số hotline 1900 1234 hoặc mã SKU toàn số (>= 8 chữ số như 260808025)
+            if val < 10_000 or val >= 1_000_000_000 or len(digits) >= 9:
+                continue
+            if digits.startswith("1900") or digits.startswith("260"):
+                continue
+            if allowed_prices and val not in allowed_prices:
+                # Cho phép sai số làm tròn nhỏ (<= 1000đ)
+                if not any(abs(val - ap) <= 1000 for ap in allowed_prices):
+                    hallucinated = True
+                    break
+
+    if not hallucinated:
+        return cleaned
+
+    print(f"[ConversationalRAG] 🛡️ Grounding Validator detected hallucinated product/price -> rebuilding deterministically.")
+    if collected_products:
+        real_block = _format_products_block(collected_products[:6])
+        q_low = (user_query or "").lower()
+        is_bargain = any(k in q_low for k in ("rẻ hơn", "giảm giá", "giảm xuống", "bớt", "fix giá", "mặc cả", "trả giá"))
+        if is_bargain:
+            return (
+                "Chào bạn! Hiện tại **AI Build** bán đúng giá niêm yết công khai nên không thể giảm giá trực tiếp từng món ạ. "
+                "Bạn có thể săn thêm mã ưu đãi tại **Vòng quay Voucher** trên trang chủ hoặc tham khảo các sản phẩm giá tốt thực tế đang có sẵn trong kho:\n\n"
+                f"{real_block}\n\n"
+                "Bạn muốn mình tư vấn kỹ hơn mẫu nào hoặc lọc theo tầm ngân sách cụ thể không?"
+            )
+        return (
+            "Chào bạn! Mình gửi bạn thông tin sản phẩm chính xác hiện có trong kho **AI Build**:\n\n"
+            f"{real_block}\n\n"
+            "Bạn muốn xem chi tiết mẫu nào hoặc cần mình lọc thêm theo nhu cầu và tầm giá không?"
+        )
+
+    # Nếu không có sản phẩm nào từ tool mà LLM tự bịa bảng/link -> trả lời CSKH sạch sẽ không bịa
+    q_low = (user_query or "").lower()
+    if any(k in q_low for k in ("rẻ hơn", "giảm giá", "giảm xuống", "bớt", "fix giá", "mặc cả", "trả giá")):
+        return (
+            "Chào bạn! Hiện tại **AI Build** bán đúng giá niêm yết công khai nên chưa hỗ trợ giảm giá trực tiếp ạ. "
+            "Tuy nhiên, bạn có thể thử **Vòng quay Voucher** ngay trên website `https://aibuild.ap.vn` để nhận mã giảm giá, "
+            "hoặc nhắn mình tầm ngân sách mong muốn để mình tìm các mẫu phù hợp nhất trong kho nhé!"
+        )
+    # Xóa các dòng bảng Markdown và link sản phẩm bịa nếu có
+    safe_lines = [
+        ln for ln in cleaned.splitlines()
+        if not ln.strip().startswith("|") and "](/products" not in ln
+    ]
+    return "\n".join(safe_lines).strip() or (
+        "Chào bạn! Bạn có thể cho mình biết rõ hơn tên sản phẩm hoặc tầm ngân sách bạn đang quan tâm để mình tra cứu chính xác từ kho AI Build nhé!"
+    )
+
+
 def _format_products_block(products: List[Dict[str, Any]]) -> str:
     from src.services.live_store_client import overlay_live_store_stock
     overlay_live_store_stock(products)
@@ -495,8 +607,8 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
             "2. **Phần dữ liệu chuẩn xác:** Trình bày rõ ràng số lượng, danh sách sản phẩm, giá niêm yết VND, mã SKU hoặc chính sách dựa **100% VÀO DỮ LIỆU CÔNG CỤ BÊN DƯỚI**. BẮT BUỘC giữ nguyên định dạng hyperlink Markdown `[Tên sản phẩm](/products/...)` cho từng sản phẩm (TUYỆT ĐỐI KHÔNG bọc hyperlink trong dấu backtick `` `...` `` để link bấm được ngay). Khi hỏi sản phẩm mới nhất của hãng, nêu rõ 'Trong danh mục hiện có của cửa hàng AI Build...'.\n"
             "3. **Câu chốt gợi mở (1 câu):** Đặt 1 câu hỏi gợi mở tự nhiên gắn trực tiếp với ngữ cảnh vừa trả lời (VD: hỏi tầm giá/nhu cầu để lọc tiếp, hoặc hỏi khách có muốn thêm sản phẩm vào giỏ hàng không).\n\n"
             "QUY TẮC KHÓA CỨNG CHỐNG ẢO GIÁC (BẮT BUỘC):\n"
-            "- TUYỆT ĐỐI KHÔNG tự bịa số lượng, giá bán, mã SKU, hoặc sản phẩm không có trong DỮ LIỆU CÔNG CỤ (ví dụ không bịa RTX 5090 hay các mẫu laptop không có trong dữ liệu công cụ).\n"
-            "- KHI KHÁCH TRẢ GIÁ / XIN GIẢM GIÁ (VD: 'giảm xuống 13 triệu được không?'): trả lời lịch sự rằng cửa hàng AI Build bán đúng giá niêm yết công khai (nêu rõ giá thật từ DỮ LIỆU CÔNG CỤ), không thể tự giảm giá trực tiếp; gợi ý khách săn mã tại Vòng quay Voucher hoặc hỏi khách có muốn tìm các mẫu khác trong tầm giá khách mong muốn không.\n"
+            "- TUYỆT ĐỐI KHÔNG tự bịa số lượng, giá bán, mã SKU, hoặc sản phẩm không có trong DỮ LIỆU CÔNG CỤ (ví dụ không bịa RTX 5090 hay bất kỳ mẫu bàn phím/phần mềm/laptop nào không có trong dữ liệu công cụ). MỌI giá tiền và SKU phải khớp CHÍNH XÁC TỪNG CHỮ SỐ với DỮ LIỆU CÔNG CỤ; nếu KHÔNG có mục `[DỮ LIỆU CÔNG CỤ THỰC TẾ]` thì TUYỆT ĐỐI KHÔNG được vẽ bảng sản phẩm hay liệt kê giá bán.\n"
+            "- KHI KHÁCH TRẢ GIÁ / XIN GIẢM GIÁ (VD: 'bán rẻ hơn đi', 'giảm xuống 13 triệu được không?'): trả lời lịch sự rằng cửa hàng AI Build bán đúng giá niêm yết công khai (chỉ nêu giá thật từ DỮ LIỆU CÔNG CỤ nếu có), không thể tự giảm giá trực tiếp; gợi ý khách săn mã tại Vòng quay Voucher hoặc hỏi khách có muốn tìm các mẫu khác trong tầm giá khách mong muốn không.\n"
             "- TUYỆT ĐỐI KHÔNG tự bịa mã giảm giá, tên voucher hay chương trình khuyến mãi không có trong tài liệu; nếu khách hỏi voucher mà tài liệu không có mã cụ thể, trả lời trung thực hiện chưa có mã áp dụng sẵn và hướng dẫn xem Vòng quay Voucher trên `https://aibuild.ap.vn` hoặc liên hệ Hotline `1900 1234`.\n"
             "- KHÔNG tự ý xuất bảng cấu hình trọn bộ 8 linh kiện khi khách chưa yêu cầu build PC.\n"
             "- Luôn dùng tên thương hiệu **AI Build** (không nhắc TechShop hay LaptopAI).\n"
@@ -520,7 +632,7 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
             sys_prompt,
             user_content,
             max_tokens=950,
-            temperature=0.45,
+            temperature=0.15,
             json_mode=False,
             timeout_seconds=10.0,
         )
@@ -533,8 +645,7 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
                     {"role": "user", "content": user_content},
                 ])
         if resp and len(resp.strip()) > 10:
-            # Gỡ bỏ dấu backtick vô tình bọc quanh Markdown hyperlink (`[Tên](/products...)` -> [Tên](/products...))
-            answer = re.sub(r"`(\[[^\]]+\]\(/products[^)]*\))`", r"\1", resp.strip())
+            answer = _verify_and_ground_rag_answer(resp.strip(), collected_products, user_query=query)
     except Exception as e:
         print(f"[ConversationalRAG] Synthesize fallback: {e}")
 
@@ -557,8 +668,14 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
         "execution_route": f"conversational_rag_{'_'.join(used_tools) if used_tools else 'direct'}",
     }
     if collected_products:
-        result["inquiry_results"] = collected_products
-        result["inquiry_result"] = collected_products[0]
+        # Chỉ lưu vào ngữ cảnh lượt sau những sản phẩm THỰC SỰ đã được nhắc trong câu trả lời cho khách
+        ans_low = (answer or "").lower()
+        mentioned_products = [
+            p for p in collected_products
+            if str(p.get("name") or "").strip().lower() in ans_low
+        ] or collected_products[:3]
+        result["inquiry_results"] = mentioned_products
+        result["inquiry_result"] = mentioned_products[0]
         # Lưu đầy đủ thông tin sản phẩm vừa tư vấn vào bộ nhớ phiên cho mọi lượt kế tiếp (build PC / thêm giỏ hàng)
         try:
             cart_items = [
@@ -569,7 +686,7 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
                     "category": p.get("category") or "linhkien",
                     "quantity": 1,
                 }
-                for p in collected_products[:8]
+                for p in mentioned_products[:8]
                 if p.get("name")
             ]
             agent_memory.set_inquiry_items(session_id, cart_items)
