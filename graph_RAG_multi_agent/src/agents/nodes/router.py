@@ -243,6 +243,21 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
             resolved_budget = llm_resolved_budget
         else:
             resolved_budget = llm_resolved_budget or state.get("budget_vnd") or 0
+
+        # Chốt chặn "dùng tiền đó / tiền dư nâng cấp các linh kiện": KHÔNG BAO GIỜ để ngân sách tụt xuống bằng số tiền dư (VD: 7.36M < 25M)
+        raw_q_low_b = raw_query.lower()
+        is_leftover_upgrade = any(
+            k in raw_q_low_b
+            for k in ("dùng tiền đó", "dùng số tiền đó", "tiền dư", "tiền thừa", "tiền còn lại", "số tiền còn dư", "nâng cấp các linh kiện")
+        )
+        saved_prev_budget = int(agent_memory.get_last_budget(session_id) or build_ctx.get("budget_vnd") or 0)
+        if is_leftover_upgrade and saved_prev_budget > 0:
+            if resolved_budget <= 0 or resolved_budget < saved_prev_budget:
+                resolved_budget = saved_prev_budget
+                is_modifying_prev = True
+                if sem_intent in ("upgrade_consultation", "clarification_needed", "conversational_rag"):
+                    sem_intent = "deep_consultation"
+                print(f"💰 [LEFTOVER BUDGET GUARD] Giữ nguyên tổng ngân sách {resolved_budget:,} VND để nâng cấp bằng tiền dư.")
         is_extreme_lookup = any(k in raw_query.lower() for k in ["rẻ nhất", "đắt nhất", "mới nhất", "cao cấp nhất"])
         if sem_intent in ("deep_consultation", "laptop_consultation", "desktop_consultation"):
             if resolved_budget <= 0 and not is_extreme_lookup:

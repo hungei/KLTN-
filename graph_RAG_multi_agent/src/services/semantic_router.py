@@ -86,6 +86,9 @@ QUY TẮC PHÂN TÍCH NGÂN SÁCH (budget):
 - "range": Nêu khoảng ("40-50 triệu", "từ 35 đến 45 củ") -> {"mode": "range", "min_vnd": 40000000, "max_vnd": 50000000}
 - "floor": Nêu ngưỡng sàn tối thiểu ("trên 30 triệu", "từ 30tr trở lên", "hơn 30 củ", "30tr+") -> {"mode": "floor", "min_vnd": 30000000, "max_vnd": null}
 - "unlimited": Không giới hạn tiền ("bất kể giá", "tẹt ga", "không giới hạn", "bao nhiêu cũng được", "tiền không thiếu", "khủng nhất") -> {"mode": "unlimited", "min_vnd": null, "max_vnd": null}
+- QUAN TRỌNG VỀ "TIỀN DƯ / DÙNG TIỀN ĐÓ NÂNG CẤP": Khi ở lượt trước AI báo "tổng chi phí X VND, còn dư Y VND trong ngân sách B VND" (VD: tổng 17.6M, còn dư 7.36M trong ngân sách 25M) và khách nhắn "dùng tiền đó nâng cấp các linh kiện đi" / "dùng tiền dư nâng cấp thêm":
+  + TUYỆT ĐỐI KHÔNG đặt `budget.max_vnd = Y` (7,361,000)! Số tiền dư Y chỉ là phần còn trống trong TỔNG NGÂN SÁCH B (25,000,000).
+  + BẮT BUỘC giữ nguyên tổng ngân sách `budget = {"mode": "exact", "min_vnd": null, "max_vnd": B}` (25,000,000), đặt `intent = "deep_consultation"`, `is_modifying_previous_build = true`, và viết lại `rewritten_query` yêu cầu nâng cấp tối đa các linh kiện còn lại cho sát ngân sách B (vẫn giữ nguyên linh kiện khách đã có sẵn như card đồ họa RTX 3060 nếu có).
 - QUAN TRỌNG VỀ TIẾNG LÓNG / ƯỚC LƯỢNG MƠ HỒ: Nếu khách dùng cách nói ước lượng mơ hồ KHÔNG có con số cụ thể (VD: "dăm chục chiệu", "vài chục củ", "mấy chục triệu", "loanh quanh vài củ", hoặc viết sai chính tả/tiếng lóng dày đặc gây khó hiểu ngân sách), TUYỆT ĐỐI KHÔNG tự đoán một con số (như 10 triệu hay 50 triệu). BẮT BUỘC đặt `budget = {"mode": "none", "min_vnd": null, "max_vnd": null}`, `intent = "clarification_needed"`, và đưa `"budget"` vào `missing_info` để yêu cầu khách nhập lại rõ ràng hơn.
 
 QUY TẮC NỐI MẠCH CHỌN PHƯƠNG ÁN (KHI CÓ [CÁC PHƯƠNG ÁN ĐANG CHỜ KHÁCH CHỌN]):

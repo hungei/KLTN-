@@ -692,8 +692,11 @@ export function ProductTableRow({ product, index, mobile = false }) {
   }
 
   const displayName = product.name
+  const isOwned = /đã có sẵn|tận dụng/i.test(`${product.name || ''} ${product.rawName || ''}`)
   const itemQty = Number(product.quantity) > 1 ? Number(product.quantity) : 1
-  const displayPrice = product.price > 0 ? product.price : (realProduct?.price ? realProduct.price * itemQty : 0)
+  const displayPrice = isOwned
+    ? 0
+    : (product.price > 0 ? product.price : (realProduct?.price ? realProduct.price * itemQty : 0))
   const unitPrice = itemQty > 1 && displayPrice > 0 ? Math.round(displayPrice / itemQty) : displayPrice
   const typeLabel = inferProductType(displayName, realProduct?.component_type || realProduct?.category || product.type)
   const detailPath = realProduct?.id
@@ -725,23 +728,29 @@ export function ProductTableRow({ product, index, mobile = false }) {
         <div className="flex items-center justify-between gap-2 pl-4">
           <div className="flex flex-col">
             <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-              {displayPrice > 0 ? formatPrice(displayPrice) : 'Liên hệ'}
+              {isOwned ? '0 ₫' : (displayPrice > 0 ? formatPrice(displayPrice) : 'Liên hệ')}
             </span>
-            {itemQty > 1 && unitPrice > 0 && (
+            {itemQty > 1 && unitPrice > 0 && !isOwned && (
               <span className="text-[10px] text-slate-500 dark:text-slate-400">
                 ({itemQty} × {formatPrice(unitPrice)})
               </span>
             )}
           </div>
-          <button
-            onClick={handleAddToCart}
-            disabled={adding}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand hover:text-white text-slate-800 dark:text-slate-100 text-[11px] font-medium border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer disabled:opacity-50"
-            title="Thêm vào giỏ hàng"
-          >
-            {adding ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShoppingCart className="h-3 w-3" />}
-            <span>Thêm giỏ</span>
-          </button>
+          {isOwned ? (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold border border-emerald-200 dark:border-emerald-800">
+              Đã có sẵn
+            </span>
+          ) : (
+            <button
+              onClick={handleAddToCart}
+              disabled={adding}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand hover:text-white text-slate-800 dark:text-slate-100 text-[11px] font-medium border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer disabled:opacity-50"
+              title="Thêm vào giỏ hàng"
+            >
+              {adding ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShoppingCart className="h-3 w-3" />}
+              <span>Thêm giỏ</span>
+            </button>
+          )}
         </div>
       </div>
     )
@@ -773,23 +782,29 @@ export function ProductTableRow({ product, index, mobile = false }) {
         </div>
       </td>
       <td className="px-2.5 py-2 text-right font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-        <div>{displayPrice > 0 ? formatPrice(displayPrice) : 'Liên hệ'}</div>
-        {itemQty > 1 && unitPrice > 0 && (
+        <div>{isOwned ? '0 ₫' : (displayPrice > 0 ? formatPrice(displayPrice) : 'Liên hệ')}</div>
+        {itemQty > 1 && unitPrice > 0 && !isOwned && (
           <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
             {itemQty} × {formatPrice(unitPrice)}
           </div>
         )}
       </td>
       <td className="px-2.5 py-2 text-center whitespace-nowrap">
-        <button
-          onClick={handleAddToCart}
-          disabled={adding}
-          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand hover:text-white text-slate-800 dark:text-slate-100 text-[11px] font-medium border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer disabled:opacity-50"
-          title="Thêm vào giỏ hàng"
-        >
-          {adding ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShoppingCart className="h-3 w-3" />}
-          <span>Thêm giỏ</span>
-        </button>
+        {isOwned ? (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold border border-emerald-200 dark:border-emerald-800">
+            Đã có sẵn
+          </span>
+        ) : (
+          <button
+            onClick={handleAddToCart}
+            disabled={adding}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand hover:text-white text-slate-800 dark:text-slate-100 text-[11px] font-medium border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer disabled:opacity-50"
+            title="Thêm vào giỏ hàng"
+          >
+            {adding ? <Loader2 className="h-3 w-3 animate-spin" /> : <ShoppingCart className="h-3 w-3" />}
+            <span>Thêm giỏ</span>
+          </button>
+        )}
       </td>
     </tr>
   )
@@ -1082,11 +1097,12 @@ export default function MarkdownMessage({ content, isBot = true }) {
   }
 
   const handleAddAllToCart = async () => {
-    if (!products.length || addingAll) return
+    const buyableProducts = products.filter(p => !/đã có sẵn|tận dụng/i.test(`${p.name || ''} ${p.rawName || ''}`))
+    if (!buyableProducts.length || addingAll) return
     setAddingAll(true)
     let count = 0
     try {
-      for (const prod of products) {
+      for (const prod of buyableProducts) {
         let target = await searchProductSmart(prod)
 
         const rawN = (prod.rawName || prod.name || '').toLowerCase()
