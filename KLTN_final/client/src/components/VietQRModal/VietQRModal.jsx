@@ -42,6 +42,7 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess, onCance
 
   // Dữ liệu thanh toán đồng bộ tự động từ Backend & SePay
   const [paymentInfo, setPaymentInfo] = useState(null)
+  const [loadingInfo, setLoadingInfo] = useState(true)
   const [showFullInvoice, setShowFullInvoice] = useState(false)
   const [qrMode, setQrMode] = useState('dynamic') // 'dynamic' (tự điền số tiền & nội dung) | 'static' (ảnh QR gốc)
   const [dynamicQrFailed, setDynamicQrFailed] = useState(false)
@@ -85,14 +86,19 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess, onCance
   const amountToTransfer = Math.round(paymentStatus === 'partially_paid' ? remainingAmount : requiredAmount)
 
   // Ảnh QR Động chuẩn EMVCo VietQR Napas247 được tạo trực tiếp qua Proxy Bảo mật của Backend (template=qronly):
+  // Luôn chờ dynamicQrUrl có chữ ký HMAC (exp/sig) từ /info để không bị 403 rồi rơi nhầm sang ảnh QR tĩnh.
   const rawBase = api.defaults?.baseURL || ''
   const apiBase = rawBase.startsWith('/') ? '' : (rawBase.replace(/\/api\/?$/, '') || (import.meta.env.PROD ? '' : 'http://localhost:5000'))
-  const rawQrUrl =
-    paymentInfo?.dynamicQrUrl ||
-    `/api/v1/payments/orders/${orderId}/qr.png?amount=${amountToTransfer}&code=${encodeURIComponent(paymentCode)}`
-  const dynamicQrSrc = rawQrUrl.startsWith('http') ? rawQrUrl : `${apiBase}${rawQrUrl}`
+  const rawQrUrl = paymentInfo?.dynamicQrUrl || ''
+  const dynamicQrSrc = rawQrUrl ? (rawQrUrl.startsWith('http') ? rawQrUrl : `${apiBase}${rawQrUrl}`) : ''
 
-  const qrImageSrc = !dynamicQrFailed ? dynamicQrSrc : sepayStaticQrImg
+  const qrImageSrc = dynamicQrSrc && !dynamicQrFailed ? dynamicQrSrc : sepayStaticQrImg
+
+  useEffect(() => {
+    if (dynamicQrSrc) {
+      setDynamicQrFailed(false)
+    }
+  }, [dynamicQrSrc])
 
   const latestTx = paymentInfo?.transactions?.[0] || null
   const sepayTxId = paymentInfo?.sepayId || latestTx?.sepayId || order?.sepayTransactionId || null
@@ -116,6 +122,8 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess, onCance
       }
     } catch {
       // Fallback sang thông tin sẵn có trên object order
+    } finally {
+      setLoadingInfo(false)
     }
   }, [orderId, resolveOrderExpiresAtMs])
 
@@ -172,11 +180,12 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess, onCance
     successTriggeredRef.current = order?.paymentStatus === 'paid'
     lastPartialAmountRef.current = Number(order?.paidAmount || 0)
 
-    const initialExpMs = resolveOrderExpiresAtMs(paymentInfo)
-    setExpiresAtMs(initialExpMs)
-    const initialRem = Math.max(0, Math.floor((initialExpMs - Date.now()) / 1000))
-    setCountdown(initialRem)
-    setIsExpired(initialRem <= 0)
+    // Chờ /info trả về mốc expiresAt chuẩn UTC và link QR động đã ký, tránh chớp "QR đã hết hạn" hoặc 403
+    setLoadingInfo(true)
+    setIsExpired(false)
+    setExpiresAtMs(null)
+    setDynamicQrFailed(false)
+    setPaymentInfo(null)
 
     fetchFullPaymentInfo()
     if (order?.paymentStatus !== 'paid') {
@@ -195,7 +204,7 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess, onCance
       clearInterval(pollInterval)
       document.body.style.overflow = 'unset'
     }
-  }, [isOpen, orderId, order?.paymentStatus, order?.paidAmount, fetchFullPaymentInfo, autoPollSePayBalance, resolveOrderExpiresAtMs])
+  }, [isOpen, orderId, order?.paymentStatus, order?.paidAmount, fetchFullPaymentInfo, autoPollSePayBalance])
 
   // Đồng hồ đếm ngược bám chặt mốc expiresAtMs cố định — đóng mở nhiều lần hay reload đều không bị reset
   useEffect(() => {
@@ -518,14 +527,18 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess, onCance
                 </div>
                 <div
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold border ${
-                    isExpired
+                    !loadingInfo && isExpired
                       ? 'bg-rose-50 text-rose-700 border-rose-200'
                       : 'bg-amber-50 text-amber-800 border-amber-200'
                   }`}
                 >
                   <Clock className="h-3.5 w-3.5" />
                   <span>
-                    {isExpired ? 'Mã QR đã hết hạn' : `Hết hạn sau ${formattedCountdown}`}
+                    {loadingInfo
+                      ? 'Đang tải phiên QR...'
+                      : isExpired
+                        ? 'Mã QR đã hết hạn'
+                        : `Hết hạn sau ${formattedCountdown}`}
                   </span>
                 </div>
               </div>
@@ -544,15 +557,24 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess, onCance
 
                 {/* QR Image */}
                 <div className="relative w-full aspect-square max-w-[210px] flex items-center justify-center">
-                  <img
-                    src={qrImageSrc}
-                    alt={`Mã QR Thanh Toán ${paymentCode}`}
-                    className={`w-full h-full object-contain select-none transition-opacity ${
-                      isExpired ? 'opacity-20 grayscale' : 'opacity-100'
-                    }`}
-                    onError={() => setDynamicQrFailed(true)}
-                  />
-                  {isExpired && (
+                  {loadingInfo && !dynamicQrSrc ? (
+                    <div className="flex flex-col items-center justify-center gap-2 text-slate-500">
+                      <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
+                      <span className="text-[11px] font-semibold">Đang tạo mã QR động...</span>
+                    </div>
+                  ) : (
+                    <img
+                      src={qrImageSrc}
+                      alt={`Mã QR Thanh Toán ${paymentCode}`}
+                      className={`w-full h-full object-contain select-none transition-opacity ${
+                        !loadingInfo && isExpired ? 'opacity-20 grayscale' : 'opacity-100'
+                      }`}
+                      onError={() => {
+                        if (dynamicQrSrc) setDynamicQrFailed(true)
+                      }}
+                    />
+                  )}
+                  {!loadingInfo && isExpired && (
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-2">
                       <AlertTriangle className="h-7 w-7 text-rose-500 mb-1" />
                       <span className="text-xs font-extrabold text-rose-700">
