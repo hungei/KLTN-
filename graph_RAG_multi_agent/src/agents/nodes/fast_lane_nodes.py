@@ -2068,7 +2068,19 @@ def node_crewai_deep_consultation_handler(state: PCBuildState) -> Dict[str, Any]
         relax_workload_floor=bool(state_meta.get("relax_workload_floor", False)),
     )
     if not feasibility.get("is_feasible", True):
+        import math as _math_f
         ref_build = get_reference_minimum_viable_build(feasibility.get("workload_type", "gaming_1080p"))
+        # Đồng bộ mức ngân sách tối thiểu với tổng giá thực tế của bảng tham khảo (làm tròn lên bội 100k)
+        # để không bao giờ mâu thuẫn giữa mức gợi ý và bảng tổng cộng, và khi khách đồng ý nâng là build được ngay
+        if ref_build and isinstance(ref_build, list):
+            ref_total = sum(int(c.get("price_vnd") or 0) for c in ref_build)
+            if ref_total > 0:
+                ref_rounded = int(_math_f.ceil(ref_total / 100_000.0) * 100_000)
+                cur_min = int(feasibility.get("min_budget") or 0)
+                if ref_rounded > cur_min:
+                    feasibility["min_budget"] = ref_rounded
+                    cur_b = int(feasibility.get("budget_vnd") or 0)
+                    feasibility["shortage"] = max(0, ref_rounded - cur_b)
         advisory_output = format_infeasible_budget_advisory(feasibility, reference_build=ref_build)
         advisory_options = build_infeasible_budget_options(feasibility, original_query=query)
         try:

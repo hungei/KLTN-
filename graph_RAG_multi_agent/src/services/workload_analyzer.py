@@ -1056,17 +1056,14 @@ def format_infeasible_budget_advisory(feasibility: Dict[str, Any], reference_bui
         return "\n".join(lines)
 
     lines = [
-        "### CÂN ĐỐI LẠI NGÂN SÁCH CHO CẤU HÌNH",
+        f"Chào bạn! Với nhu cầu **{workload_label}** ở mức ngân sách **{budget_vnd:,} VND**, hiện tại kho linh kiện mới 100% của AI Build chưa đủ để ghép trọn bộ 8 món chạy ổn định ({desc}).",
         "",
-        f"Chào bạn, AI Build đã ghi nhận nhu cầu xây dựng cấu hình cho mục đích **{workload_label}** với mức ngân sách dự kiến **{budget_vnd:,} VND**.",
+        f"Để máy vận hành mát mẻ, bền bỉ và không nghẽn cổ chai, mức ngân sách tối thiểu thực tế sẽ từ **{min_budget:,} VND** (chênh thêm khoảng **{shortage:,} VND**).",
+        f"- **Phần cứng tối thiểu khuyến nghị:** {required_hw}.",
         "",
-        f"Tuy nhiên, hiện tại **chưa tìm được cấu hình phù hợp** trong tầm giá này để đáp ứng ổn định mục tiêu {desc}.",
-        f"Để dàn máy vận hành mát mẻ, bền bỉ và không bị nghẽn cổ chai, mức ngân sách tối thiểu thực tế cho linh kiện mới 100% cần khoảng từ **{min_budget:,} VND** (chênh lệch khoảng **{shortage:,} VND**).",
-        f"- **Yêu cầu phần cứng tối thiểu:** {required_hw}.",
-        "",
-        "**Gợi ý phương án cho bạn:**",
-        f"1. **Nâng ngân sách:** Bạn có thể nâng ngân sách lên khoảng **{min_budget:,} VND** để mình lên ngay cấu hình 8 linh kiện đạt chuẩn không?",
-        f"2. **Tối ưu theo mức {budget_vnd:,} VND:** Nếu giữ cố định ngân sách, bạn cho mình biết có thể hạ nhẹ yêu cầu (hoặc dùng đồ họa tích hợp trước rồi nâng cấp card rời sau) để mình ghép cấu hình phù hợp nhất nhé.",
+        "**Mình gợi ý 2 hướng để bạn chọn:**",
+        f"1. **Nâng ngân sách lên khoảng {min_budget:,} VND:** Bạn xác nhận giúp mình (VD: nhắn *\"nâng lên {min_budget:,}đ\"* hoặc *\"chọn cách 1\"*) để mình lên ngay cấu hình 8 linh kiện tối ưu nhất nhé.",
+        f"2. **Giữ nguyên tầm {budget_vnd:,} VND:** Bạn có thể dùng CPU tích hợp đồ họa trước rồi nâng cấp card rời sau — nhắn *\"giữ nguyên {budget_vnd:,}đ\"* để mình ghép cấu hình phù hợp nhất.",
     ]
 
     if reference_build and isinstance(reference_build, list) and len(reference_build) > 0:

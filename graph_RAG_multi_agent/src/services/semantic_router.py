@@ -302,7 +302,7 @@ def _sanitize_router_result(
     }
 
 
-def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 6.0) -> Optional[str]:
+def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 9.0) -> Optional[str]:
     """
     Gọi trực tiếp Groq OpenAI-compatible Chat Completions với JSON mode ổn định:
     Ưu tiên openai/gpt-oss-120b với reasoning_effort='low' (~0.9s, giữ nguyên độ chính xác hiểu đa lượt 120B),
@@ -322,53 +322,62 @@ def _call_groq_router_json(user_prompt: str, timeout_seconds: float = 6.0) -> Op
         models_to_try.append(fallback_router_model)
 
     for model_id in models_to_try:
-        try:
-            payload: Dict[str, Any] = {
-                "model": model_id,
-                "messages": [
-                    {"role": "system", "content": _ROUTER_SYSTEM_PROMPT},
-                    {"role": "user", "content": user_prompt},
-                ],
-                "temperature": 0.0,
-                "max_tokens": 500,
-                "response_format": {"type": "json_object"},
-            }
-            if "gpt-oss" in model_id:
-                payload["reasoning_effort"] = "low"
-            import time as _t_sr
-            _t0_sr = _t_sr.perf_counter()
-            resp = client.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {groq_key}",
-                    "Content-Type": "application/json",
-                },
-                json=payload,
-                timeout=timeout_seconds,
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                try:
-                    from src.services.llm_telemetry import record_groq_usage
-                    record_groq_usage(
-                        stage="semantic_router",
-                        model=model_id,
-                        usage=data.get("usage"),
-                        temperature=0.0,
-                        max_tokens=500,
-                        reasoning_effort=payload.get("reasoning_effort"),
-                        wall_ms=(_t_sr.perf_counter() - _t0_sr) * 1000.0,
-                    )
-                except Exception:
-                    pass
-                choices = data.get("choices") or []
-                if choices:
-                    content = choices[0].get("message", {}).get("content", "")
-                    if content:
-                        return content
-        except Exception as e:
-            print(f"[SemanticRouter] Groq {model_id} warning: {e}")
-            continue
+        for attempt in range(2):
+            try:
+                payload: Dict[str, Any] = {
+                    "model": model_id,
+                    "messages": [
+                        {"role": "system", "content": _ROUTER_SYSTEM_PROMPT},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    "temperature": 0.0,
+                    "max_tokens": 500,
+                    "response_format": {"type": "json_object"},
+                }
+                if "gpt-oss" in model_id:
+                    payload["reasoning_effort"] = "low"
+                import time as _t_sr
+                _t0_sr = _t_sr.perf_counter()
+                resp = client.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {groq_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
+                    timeout=timeout_seconds,
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    try:
+                        from src.services.llm_telemetry import record_groq_usage
+                        record_groq_usage(
+                            stage="semantic_router",
+                            model=model_id,
+                            usage=data.get("usage"),
+                            temperature=0.0,
+                            max_tokens=500,
+                            reasoning_effort=payload.get("reasoning_effort"),
+                            wall_ms=(_t_sr.perf_counter() - _t0_sr) * 1000.0,
+                        )
+                    except Exception:
+                        pass
+                    choices = data.get("choices") or []
+                    if choices:
+                        content = choices[0].get("message", {}).get("content", "")
+                        if content:
+                            return content
+                if resp.status_code in (429, 500, 502, 503, 504) and attempt == 0:
+                    _t_sr.sleep(0.6)
+                    continue
+                break
+            except Exception as e:
+                print(f"[SemanticRouter] Groq {model_id} warning (attempt {attempt + 1}): {e}")
+                if attempt == 0:
+                    import time as _t_err
+                    _t_err.sleep(0.5)
+                    continue
+                break
     return None
 
 

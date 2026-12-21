@@ -84,54 +84,63 @@ def _call_groq_fast_text(
         models.append(fallback_model)
 
     for model_id in models:
-        try:
-            payload: Dict[str, Any] = {
-                "model": model_id,
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt},
-                ],
-                "temperature": temperature,
-                "max_tokens": max_tokens,
-            }
-            if json_mode:
-                payload["response_format"] = {"type": "json_object"}
-            if "gpt-oss" in model_id:
-                payload["reasoning_effort"] = "low"
-            import time as _t_rag
-            _t0_rag = _t_rag.perf_counter()
-            resp = client.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {groq_key}",
-                    "Content-Type": "application/json",
-                },
-                json=payload,
-                timeout=timeout_seconds,
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                try:
-                    from src.services.llm_telemetry import record_groq_usage
-                    record_groq_usage(
-                        stage="fast_synthesizer",
-                        model=model_id,
-                        usage=data.get("usage"),
-                        temperature=temperature,
-                        max_tokens=max_tokens,
-                        reasoning_effort=payload.get("reasoning_effort"),
-                        wall_ms=(_t_rag.perf_counter() - _t0_rag) * 1000.0,
-                    )
-                except Exception:
-                    pass
-                choices = data.get("choices") or []
-                if choices:
-                    content = (choices[0].get("message") or {}).get("content", "")
-                    if content:
-                        return content
-        except Exception as e:
-            print(f"[ConversationalRAG] Groq {model_id} warning: {e}")
-            continue
+        for attempt in range(2):
+            try:
+                payload: Dict[str, Any] = {
+                    "model": model_id,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    "temperature": temperature,
+                    "max_tokens": max_tokens,
+                }
+                if json_mode:
+                    payload["response_format"] = {"type": "json_object"}
+                if "gpt-oss" in model_id:
+                    payload["reasoning_effort"] = "low"
+                import time as _t_rag
+                _t0_rag = _t_rag.perf_counter()
+                resp = client.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {groq_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
+                    timeout=timeout_seconds,
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    try:
+                        from src.services.llm_telemetry import record_groq_usage
+                        record_groq_usage(
+                            stage="fast_synthesizer",
+                            model=model_id,
+                            usage=data.get("usage"),
+                            temperature=temperature,
+                            max_tokens=max_tokens,
+                            reasoning_effort=payload.get("reasoning_effort"),
+                            wall_ms=(_t_rag.perf_counter() - _t0_rag) * 1000.0,
+                        )
+                    except Exception:
+                        pass
+                    choices = data.get("choices") or []
+                    if choices:
+                        content = (choices[0].get("message") or {}).get("content", "")
+                        if content:
+                            return content
+                if resp.status_code in (429, 500, 502, 503, 504) and attempt == 0:
+                    _t_rag.sleep(0.6)
+                    continue
+                break
+            except Exception as e:
+                print(f"[ConversationalRAG] Groq {model_id} warning (attempt {attempt + 1}): {e}")
+                if attempt == 0:
+                    import time as _t_rag_err
+                    _t_rag_err.sleep(0.5)
+                    continue
+                break
     return None
 
 
@@ -483,7 +492,7 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
             "Bạn là Chuyên viên Tư vấn CSKH & Phần cứng của cửa hàng công nghệ **AI Build** (`https://aibuild.ap.vn`, Hotline `1900 1234`, Email `support@aibuild.ap.vn`).\n"
             "Hãy trả lời khách hàng theo **NHỊP GIAO TIẾP TỰ NHIÊN 3 PHẦN**:\n"
             "1. **Câu mở trực diện:** Trả lời thẳng vào đúng điều khách vừa hỏi với giọng thân thiện, tự nhiên như người thật (kể cả khi khách dùng tiếng lóng như '10 củ' = 10.000.000 VNĐ, 'đội xanh' = NVIDIA, 'đội đỏ' = AMD hay hỏi đùa). Không dùng tiêu đề thô cứng kiểu '### 🏆 THÔNG TIN...'.\n"
-            "2. **Phần dữ liệu chuẩn xác:** Trình bày rõ ràng số lượng, danh sách sản phẩm, giá niêm yết VND, mã SKU hoặc chính sách dựa **100% VÀO DỮ LIỆU CÔNG CỤ BÊN DƯỚI**. BẮT BUỘC giữ nguyên định dạng hyperlink Markdown `[Tên sản phẩm](/products/...)` cho từng sản phẩm để khách bấm xem chi tiết ngay. Khi hỏi sản phẩm mới nhất của hãng, nêu rõ 'Trong danh mục hiện có của cửa hàng AI Build...'.\n"
+            "2. **Phần dữ liệu chuẩn xác:** Trình bày rõ ràng số lượng, danh sách sản phẩm, giá niêm yết VND, mã SKU hoặc chính sách dựa **100% VÀO DỮ LIỆU CÔNG CỤ BÊN DƯỚI**. BẮT BUỘC giữ nguyên định dạng hyperlink Markdown `[Tên sản phẩm](/products/...)` cho từng sản phẩm (TUYỆT ĐỐI KHÔNG bọc hyperlink trong dấu backtick `` `...` `` để link bấm được ngay). Khi hỏi sản phẩm mới nhất của hãng, nêu rõ 'Trong danh mục hiện có của cửa hàng AI Build...'.\n"
             "3. **Câu chốt gợi mở (1 câu):** Đặt 1 câu hỏi gợi mở tự nhiên gắn trực tiếp với ngữ cảnh vừa trả lời (VD: hỏi tầm giá/nhu cầu để lọc tiếp, hoặc hỏi khách có muốn thêm sản phẩm vào giỏ hàng không).\n\n"
             "QUY TẮC KHÓA CỨNG CHỐNG ẢO GIÁC (BẮT BUỘC):\n"
             "- TUYỆT ĐỐI KHÔNG tự bịa số lượng, giá bán, mã SKU, hoặc sản phẩm không có trong DỮ LIỆU CÔNG CỤ (ví dụ không bịa RTX 5090 hay các mẫu laptop không có trong dữ liệu công cụ).\n"
@@ -524,7 +533,8 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
                     {"role": "user", "content": user_content},
                 ])
         if resp and len(resp.strip()) > 10:
-            answer = resp.strip()
+            # Gỡ bỏ dấu backtick vô tình bọc quanh Markdown hyperlink (`[Tên](/products...)` -> [Tên](/products...))
+            answer = re.sub(r"`(\[[^\]]+\]\(/products[^)]*\))`", r"\1", resp.strip())
     except Exception as e:
         print(f"[ConversationalRAG] Synthesize fallback: {e}")
 

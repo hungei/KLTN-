@@ -202,11 +202,25 @@ def search_components_catalog(
     else:
         where_clauses = ["(n:CPU OR n:GPU OR n:Mainboard OR n:RAM OR n:PSU OR n:Cooler OR n:Case OR n:Storage OR n:Audio OR n:Keyboard OR n:Laptop OR n:Product)"]
 
+    # Luôn loại bỏ bản ghi test rác (giá < 1000đ hoặc chứa 'test prod' / 'test admin')
+    where_clauses.append("n.name IS NOT NULL AND size(trim(n.name)) >= 2")
+    where_clauses.append("coalesce(n.price_vnd, n.price, 0) >= 1000")
+    where_clauses.append("NOT (toLower(n.name) CONTAINS 'test prod' OR toLower(n.name) CONTAINS 'test admin' OR toLower(coalesce(n.sku, '')) CONTAINS 'test')")
+    # Chỉ cho phép sản phẩm giá siêu thấp (< 50k, VD sản phẩm 10k) khi tìm đích danh theo keyword HOẶC hỏi 'rẻ nhất' (price_asc không kèm max_price lớn)
     # Khi khách/Admin tìm ĐÍCH DANH theo keyword (tên hoặc SKU): cho phép tìm MỌI sản phẩm thật đang có (kể cả sản phẩm mới thêm tên/SKU có chữ 'test' hoặc giá 10k)
     has_kw = bool(keyword and str(keyword).strip())
     where_clauses.append("n.name IS NOT NULL AND size(trim(n.name)) >= 1")
     where_clauses.append("coalesce(n.price_vnd, n.price, 0) > 0")
     is_cheapest_browse = (sort_by == "price_asc") and (max_price is None or max_price < 500_000)
+    if not (keyword and str(keyword).strip()) and not is_cheapest_browse:
+        where_clauses.append("size(trim(n.name)) >= 4")
+        where_clauses.append("coalesce(n.price_vnd, n.price, 0) >= 50000")
+        where_clauses.append("NOT (toLower(n.name) CONTAINS 'test' OR toLower(trim(n.name)) IN ['hung', 'hungne', 'demo', 'abc'])")
+        where_clauses.append("NOT (trim(n.name) =~ '^[0-9]+$')")
+        if category and category.strip().lower() in ("laptop", "pc"):
+            where_clauses.append("coalesce(n.price_vnd, n.price, 0) >= 2000000")
+            if category.strip().lower() == "laptop":
+                where_clauses.append("NOT toLower(n.name) CONTAINS 'màn hình'")
     if not has_kw:
         where_clauses.append("coalesce(n.price_vnd, n.price, 0) >= 1000")
         where_clauses.append("NOT (toLower(n.name) CONTAINS 'test prod' OR toLower(n.name) CONTAINS 'test admin' OR toLower(coalesce(n.sku, '')) CONTAINS 'test')")
@@ -665,19 +679,9 @@ def calculate_cpu_performance_index(cpu: Dict[str, Any]) -> float:
     trong Neo4j: cores, threads, boost_clock_mhz, cache_mb, và phân khúc series.
     Khắc phục triệt để việc Neo4j CPU node thiếu trường expert_score.
     """
-    def _to_num(val: Any, default: float) -> float:
-        if val is None or val == "":
-            return default
-        if isinstance(val, (int, float)):
-            return float(val)
-        m = re.search(r"\d+(?:\.\d+)?", str(val))
-        return float(m.group(0)) if m else default
-
-    cores = _to_num(cpu.get("cores"), 4.0)
-    threads = _to_num(cpu.get("threads"), cores)
-    boost_clock = _to_num(cpu.get("boost_clock_mhz"), 3600.0)
-    if boost_clock < 20:  # e.g. GHz stored as 5.3 instead of 5300 MHz
-        boost_clock *= 1000.0
+    cores = cpu.get("cores") or 4
+    threads = cpu.get("threads") or cores
+    boost_clock = cpu.get("boost_clock_mhz") or 3600
     name = (cpu.get("name") or "").lower()
 
     # Điểm xung nhịp đơn nhân (Single-core Boost Clock)
@@ -1693,30 +1697,19 @@ def validate_pc_build_rules(
             warnings.append("Không tìm thấy đủ thông tin chuẩn RAM giữa Mainboard và RAM.")
 
     # 3. Check PSU Wattage vs System Load
-    def _to_int_w(val: Any, default: int) -> int:
-        if val is None:
-            return default
-        if isinstance(val, (int, float)):
-            return int(val)
-        m = re.search(r"\d+", str(val))
-        return int(m.group(0)) if m else default
-
     cpu_tdp = 65
     gpu_power = 0
     recommended_psu = 500
 
     if cpu_name:
-        raw_tdp = resolved_cpu.get("tdp") or resolved_cpu.get("tdp_w") or resolved_cpu.get("max_tdp") or resolved_cpu.get("base_tdp") if resolved_cpu else None
-        cpu_tdp = _to_int_w(raw_tdp, 65)
+        cpu_tdp = resolved_cpu.get("tdp") or resolved_cpu.get("tdp_w") or resolved_cpu.get("max_tdp") or resolved_cpu.get("base_tdp") or 65 if resolved_cpu else 65
         has_cooler = resolved_cpu.get("has_stock_cooler", True) if resolved_cpu else True
         if not has_cooler and not cooler_name and cpu_tdp > 65:
             warnings.append(f"Lưu ý tản nhiệt: CPU ({cpu_target or cpu_name}) có TDP {cpu_tdp}W và không đi kèm tản nhiệt stock. Bắt buộc trang bị thêm tản nhiệt rời (Cooler).")
 
     if gpu_name:
-        raw_gpu_p = resolved_gpu.get("power_consumption_w") if resolved_gpu else None
-        raw_rec_psu = resolved_gpu.get("recommended_psu_w") if resolved_gpu else None
-        gpu_power = _to_int_w(raw_gpu_p, 150)
-        recommended_psu = _to_int_w(raw_rec_psu, 550)
+        gpu_power = resolved_gpu.get("power_consumption_w") or 150 if resolved_gpu else 150
+        recommended_psu = resolved_gpu.get("recommended_psu_w") or 550 if resolved_gpu else 550
 
     min_required_wattage = cpu_tdp + gpu_power + 120  # 120W buffer cho mainboard, ram, ssd, fans
     details["power_estimate"] = {
@@ -2411,9 +2404,11 @@ def get_reference_minimum_viable_build(workload_type: str = "gaming_1080p") -> L
             if psu_row:
                 results.append(dict(psu_row))
 
-            # 7. Case
+            # 7. Case (Loại bỏ quạt/fan case bị lẫn, chỉ lấy vỏ thùng máy thật)
             case_row = s.run(
                 "MATCH (cs:Case) WHERE cs.price_vnd IS NOT NULL "
+                "AND NOT toLower(coalesce(cs.name, '')) CONTAINS 'quạt' "
+                "AND NOT toLower(coalesce(cs.name, '')) CONTAINS 'fan case' "
                 "RETURN cs.name AS name, cs.price_vnd AS price_vnd, 'Case' AS category "
                 "ORDER BY cs.price_vnd ASC LIMIT 1"
             ).single()
@@ -2474,6 +2469,8 @@ def get_minimal_foundation_cost(
     CALL () {
         MATCH (cs:Case)
         WHERE coalesce(cs.price_vnd, 0) > 0
+          AND NOT toLower(coalesce(cs.name, '')) CONTAINS 'quạt'
+          AND NOT toLower(coalesce(cs.name, '')) CONTAINS 'fan case'
         RETURN coalesce(min(cs.price_vnd), 829000) AS min_case
     }
     CALL () {

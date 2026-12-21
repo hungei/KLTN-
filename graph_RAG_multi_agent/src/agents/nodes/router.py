@@ -237,7 +237,12 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
             sem_intent = "conversational_rag"
 
         # 5. SINGLE BUDGET GATE: Bảo đảm 100% nhất quán cho mọi luồng tư vấn chọn mua (Build PC, Laptop, PC lắp sẵn)
-        resolved_budget = state.get("budget_vnd") or _resolve_budget_from_spec(budget_spec, rewritten_q)
+        # Ưu tiên ngân sách chuẩn hóa từ pending_option / Semantic Router LLM (hỗ trợ '10 triệu rưỡi', 'nâng đi') trước regex thô của main.py
+        llm_resolved_budget = _resolve_budget_from_spec(budget_spec, rewritten_q)
+        if matched_pending_opt and llm_resolved_budget > 0:
+            resolved_budget = llm_resolved_budget
+        else:
+            resolved_budget = llm_resolved_budget or state.get("budget_vnd") or 0
         is_extreme_lookup = any(k in raw_query.lower() for k in ["rẻ nhất", "đắt nhất", "mới nhất", "cao cấp nhất"])
         if sem_intent in ("deep_consultation", "laptop_consultation", "desktop_consultation"):
             if resolved_budget <= 0 and not is_extreme_lookup:

@@ -310,14 +310,27 @@ async def chat_with_multi_agent(payload: ChatRequest):
         if not resolved_budget or resolved_budget <= 0:
             import re
             q_clean = payload.user_question.lower()
-            # Xử lý tiếng lóng: "củ khoai", "củ" = triệu VNĐ, khoảng ngân sách "28-30 triệu" -> lấy mốc trên
-            # Tránh bẫy đuôi model linh kiện như b760m, h610m, b650m (phải có khoảng trắng hoặc đầu câu trước m)
+            # Xử lý tiếng lóng & số lẻ tiếng Việt: "10 triệu rưỡi", "10tr5", "10 củ rưỡi", "28-30 triệu"
             range_match = re.search(r"(\d+(?:[\.,]\d+)?)\s*[-–—~đến]\s*(\d+(?:[\.,]\d+)?)\s*(?:triệu|tr\b|củ(?:\s*khoai)?)", q_clean)
             if range_match:
                 try:
                     resolved_budget = int(float(range_match.group(2).replace(",", ".")) * 1000000)
                 except Exception:
                     pass
+            if not resolved_budget or resolved_budget <= 0:
+                m_half = re.search(r"(?<![a-z0-9])(\d+)\s*(?:triệu|trieu|tr|củ(?:\s*khoai)?|m)\s*(?:rưỡi|ruoi)\b", q_clean)
+                if m_half:
+                    try:
+                        resolved_budget = int((float(m_half.group(1)) + 0.5) * 1000000)
+                    except Exception:
+                        pass
+            if not resolved_budget or resolved_budget <= 0:
+                m_short = re.search(r"(?<![a-z0-9])(\d+)\s*(?:triệu|trieu|tr|củ|m)\s*([1-9])(?![0-9])", q_clean)
+                if m_short:
+                    try:
+                        resolved_budget = int((float(m_short.group(1)) + float(m_short.group(2)) * 0.1) * 1000000)
+                    except Exception:
+                        pass
             if not resolved_budget or resolved_budget <= 0:
                 m = re.search(r"(?<![a-z0-9])(\d+(?:[\.,]\d+)?)\s*(?:triệu|tr\b|củ(?:\s*khoai)?|(?<=\s)m\b)", q_clean)
                 if m:
@@ -326,9 +339,9 @@ async def chat_with_multi_agent(payload: ChatRequest):
                     except Exception:
                         pass
         if not resolved_budget or resolved_budget <= 0:
-            # Chỉ kế thừa ngân sách cũ nếu khách đang chỉnh sửa/tiếp nối cấu hình trước đó,
-            # KHÔNG kế thừa cho câu hỏi mới hoàn toàn (tránh làm hỏng luồng Clarification First như "Tư vấn build PC cho em với").
+            # Chỉ kế thừa ngân sách cũ nếu khách đang chỉnh sửa cấu hình trước đó và KHÔNG đang chọn pending_options (VD: đồng ý nâng ngân sách)
             q_low_b = payload.user_question.lower()
+            has_pending_opts = bool(agent_memory.get_pending_options(active_session))
             is_build_followup = any(
                 kw in q_low_b
                 for kw in [
@@ -340,7 +353,7 @@ async def chat_with_multi_agent(payload: ChatRequest):
                     "lên lại cấu hình", "lên lại danh sách", "cập nhật cấu hình", "cập nhật lại",
                 ]
             )
-            if is_build_followup or agent_memory.get_pending_clarification(active_session):
+            if not has_pending_opts and (is_build_followup or agent_memory.get_pending_clarification(active_session)):
                 resolved_budget = agent_memory.get_last_budget(active_session)
 
         if resolved_budget and resolved_budget > 0:
