@@ -35,6 +35,7 @@ const SPEC_LABEL_MAP = {
   ram: 'Bộ nhớ RAM',
   storage: 'Ổ cứng',
   display: 'Màn hình',
+  screen: 'Màn hình',
   battery: 'Dung lượng pin',
   weight: 'Trọng lượng',
   color: 'Màu sắc',
@@ -43,6 +44,8 @@ const SPEC_LABEL_MAP = {
   chipset: 'Chipset',
   bus_speed: 'Tốc độ Bus',
   capacity: 'Dung lượng',
+  capacity_gb: 'Dung lượng',
+  tdp: 'Công suất tiêu thụ (TDP)',
   tdp_w: 'Công suất tiêu thụ (TDP)',
   brand: 'Thương hiệu',
   warranty: 'Bảo hành',
@@ -52,6 +55,41 @@ const SPEC_LABEL_MAP = {
   resolution: 'Độ phân giải',
   ports: 'Cổng kết nối',
   os: 'Hệ điều hành',
+  gpu_brand: 'Hãng sản xuất GPU',
+  gpu_series: 'Dòng GPU',
+  vram_gb: 'Dung lượng VRAM',
+  vram_type: 'Chuẩn bộ nhớ VRAM',
+  bus_bit: 'Giao diện bộ nhớ (Bus)',
+  pcie_version: 'Chuẩn khe cắm PCIe',
+  recommended_psu: 'Nguồn khuyến nghị',
+  recommended_psu_w: 'Nguồn khuyến nghị',
+  gpu_length_mm: 'Chiều dài card',
+  core_count: 'Số nhân CPU',
+  cores: 'Số nhân CPU',
+  thread_count: 'Số luồng CPU',
+  threads: 'Số luồng CPU',
+  base_clock: 'Xung nhịp cơ bản',
+  boost_clock: 'Xung nhịp tối đa (Boost)',
+  memory_type: 'Chuẩn bộ nhớ RAM',
+  ram_type: 'Chuẩn bộ nhớ RAM',
+  memory_speed: 'Tốc độ Bus RAM',
+  ram_speed: 'Tốc độ Bus RAM',
+  ram_slots: 'Số khe cắm RAM',
+  max_ram_gb: 'Dung lượng RAM tối đa',
+  m2_slots: 'Số khe M.2 NVMe',
+  sata_ports: 'Số cổng SATA',
+  wattage: 'Công suất danh định',
+  psu_wattage: 'Công suất danh định',
+  efficiency: 'Chứng nhận hiệu suất',
+  modular: 'Chuẩn dây nguồn',
+  interface: 'Chuẩn giao tiếp',
+  read_speed: 'Tốc độ đọc',
+  write_speed: 'Tốc độ ghi',
+  cooler_type: 'Loại tản nhiệt',
+  radiator_size: 'Kích thước két nước (Rad)',
+  fan_size: 'Kích thước quạt',
+  max_gpu_length: 'Chiều dài GPU tối đa',
+  max_cooler_height: 'Chiều cao tản CPU tối đa',
   hang_gpu: 'Hãng sản xuất GPU',
   dong_gpu: 'Dòng GPU',
   dung_luong_vram_gb: 'Dung lượng VRAM',
@@ -77,6 +115,43 @@ const SPEC_LABEL_MAP = {
   kich_thuoc_fan_mm: 'Kích thước quạt',
   chieu_cao_tan_mm: 'Chiều cao tản',
   socket_ho_tro: 'Socket hỗ trợ',
+}
+
+const HIDDEN_SPEC_KEYS = new Set(['model3d', 'model_3d', '3d_model', 'mesh_url', 'glb_url', 'internal_id'])
+
+function normalizeSpecKey(rawKey) {
+  return String(rawKey || '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[\s-]+/g, '_')
+    .toLowerCase()
+}
+
+function formatSpecLabel(rawKey) {
+  const norm = normalizeSpecKey(rawKey)
+  return SPEC_LABEL_MAP[rawKey] || SPEC_LABEL_MAP[norm] || norm.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+function formatSpecValue(rawKey, value) {
+  if (value === null || value === undefined || value === '') return null
+  if (Array.isArray(value)) {
+    const cleanArr = value.filter((v) => v !== null && v !== undefined && typeof v !== 'object')
+    return cleanArr.length ? cleanArr.join(', ') : null
+  }
+  if (typeof value === 'object') return null
+  if (typeof value === 'boolean') return value ? 'Có' : 'Không'
+  const strVal = String(value).trim()
+  if (!strVal || strVal === '[object Object]') return null
+
+  const norm = normalizeSpecKey(rawKey)
+  const isPureNumber = /^\d+(?:\.\d+)?$/.test(strVal)
+  if (isPureNumber) {
+    if (/(vram_gb|ram_gb|capacity_gb|toi_da_gb)$/.test(norm)) return `${strVal} GB`
+    if (/bus_bit$/.test(norm)) return `${strVal}-bit`
+    if (/(tdp|tdp_w|recommended_psu|recommended_psu_w|wattage|psu_wattage|cong_suat.*_w)$/.test(norm)) return `${strVal} W`
+    if (/(_mm|max_gpu_length|max_cooler_height|radiator_size|fan_size)$/.test(norm)) return `${strVal} mm`
+    if (/(bus_speed|memory_speed|ram_speed)$/.test(norm)) return `${strVal} MHz`
+  }
+  return strVal
 }
 
 function StarRating({ value, onChange, size = 'md' }) {
@@ -409,27 +484,34 @@ export default function ProductDetail() {
       </div>
 
       {/* Specs */}
-      {Object.keys(specs).length > 0 && (
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3, duration: 0.5, ease: EASE_PREMIUM }}
-          className="card mt-10 overflow-hidden border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">Thông số kỹ thuật chi tiết</h2>
-          </div>
-          <table className="w-full text-sm">
-            <tbody>
-              {Object.entries(specs).map(([key, value], i) => (
-                <tr key={key} className={i % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/60 dark:bg-slate-800/30'}>
-                  <td className="px-6 py-3.5 text-slate-500 dark:text-slate-400 font-medium w-1/3 border-b border-slate-100 dark:border-slate-800/60">
-                    {SPEC_LABEL_MAP[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
-                  </td>
-                  <td className="px-6 py-3.5 text-slate-900 dark:text-slate-100 font-semibold border-b border-slate-100 dark:border-slate-800/60">{Array.isArray(value) ? value.join(', ') : String(value)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </motion.div>
-      )}
+      {(() => {
+        const displaySpecs = Object.entries(specs)
+          .filter(([key]) => !HIDDEN_SPEC_KEYS.has(normalizeSpecKey(key)))
+          .map(([key, value]) => [key, formatSpecLabel(key), formatSpecValue(key, value)])
+          .filter(([, , formatted]) => formatted !== null)
+        if (displaySpecs.length === 0) return null
+        return (
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3, duration: 0.5, ease: EASE_PREMIUM }}
+            className="card mt-10 overflow-hidden border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Thông số kỹ thuật chi tiết</h2>
+            </div>
+            <table className="w-full text-sm">
+              <tbody>
+                {displaySpecs.map(([key, label, formatted], i) => (
+                  <tr key={key} className={i % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/60 dark:bg-slate-800/30'}>
+                    <td className="px-6 py-3.5 text-slate-500 dark:text-slate-400 font-medium w-1/3 border-b border-slate-100 dark:border-slate-800/60">
+                      {label}
+                    </td>
+                    <td className="px-6 py-3.5 text-slate-900 dark:text-slate-100 font-semibold border-b border-slate-100 dark:border-slate-800/60">{formatted}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </motion.div>
+        )
+      })()}
 
       {/* Reviews */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}

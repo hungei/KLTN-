@@ -595,39 +595,39 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
               </div>
 
               {/* Transfer Details Box */}
-              <div className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
-                  <span className="text-slate-500">Ngân hàng</span>
-                  <span className="font-bold text-slate-900 text-right">
+              <div className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 p-3.5 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-slate-700/70">
+                  <span className="text-slate-500 dark:text-slate-400">Ngân hàng</span>
+                  <span className="font-bold text-slate-900 dark:text-white text-right">
                     {paymentInfo?.bankCode || 'MBBank'} • Napas 247
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
-                  <span className="text-slate-500">Số tài khoản</span>
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-slate-700/70">
+                  <span className="text-slate-500 dark:text-slate-400">Số tài khoản</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="font-mono font-bold text-slate-900">
+                    <span className="font-mono font-bold text-slate-900 dark:text-white">
                       {paymentInfo?.accountNumber || 'Định danh tự động theo mã QR'}
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70">
-                  <span className="text-slate-500">Chủ tài khoản</span>
-                  <span className="font-bold text-slate-900 uppercase text-right">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-slate-700/70">
+                  <span className="text-slate-500 dark:text-slate-400">Chủ tài khoản</span>
+                  <span className="font-bold text-slate-900 dark:text-white uppercase text-right">
                     {paymentInfo?.accountName || 'CỔNG THANH TOÁN ĐỊNH DANH AI BUILD'}
                   </span>
                 </div>
                 <div className="space-y-1.5 pt-0.5">
-                  <span className="block text-[11px] text-slate-500">
+                  <span className="block text-[11px] text-slate-500 dark:text-slate-400">
                     Nội dung chuyển khoản (giữ nguyên để tự động xác nhận):
                   </span>
-                  <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50/90 px-3 py-2">
-                    <span className="font-mono text-xs font-black text-slate-900 tracking-wide">
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-300 dark:border-amber-600/80 bg-amber-50 dark:bg-amber-950/60 px-3 py-2">
+                    <span className="font-mono text-xs font-black text-amber-950 dark:text-amber-200 tracking-wide">
                       {transferContent}
                     </span>
                     <button
                       type="button"
                       onClick={() => copyToClipboard(transferContent, 'nội dung chuyển khoản')}
-                      className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white hover:bg-amber-100/60 px-2.5 py-1 text-[11px] font-bold text-slate-800 transition-colors cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 rounded-md border border-amber-300 dark:border-amber-600 bg-white dark:bg-slate-900 hover:bg-amber-100/60 dark:hover:bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-slate-800 dark:text-amber-200 transition-colors cursor-pointer shrink-0"
                     >
                       <Copy className="h-3 w-3" />
                       <span>Chép mã</span>
@@ -637,10 +637,10 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
               </div>
 
               {/* Live Auto-Reconcile Indicator */}
-              <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
+              <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                 <span className="inline-block h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                 <span>
-                  Đang tự động đối soát mỗi 3 giây • <b className="font-mono text-slate-700">{lastCheckedTime}</b>
+                  Đang tự động đối soát mỗi 3 giây • <b className="font-mono text-slate-700 dark:text-slate-200">{lastCheckedTime}</b>
                 </span>
               </div>
 

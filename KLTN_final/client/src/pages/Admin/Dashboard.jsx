@@ -409,6 +409,7 @@ export default function Dashboard() {
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111624] text-xs font-semibold text-slate-700 dark:text-slate-200">
             <MapPin className="h-3.5 w-3.5 text-indigo-500" />
             <select
+              aria-label="Chọn chi nhánh kho hàng"
               value={selectedWarehouse}
               onChange={e => setSelectedWarehouse(e.target.value)}
               className="bg-transparent outline-none cursor-pointer"
@@ -417,6 +418,8 @@ export default function Dashboard() {
               <option value="hcm" className="dark:bg-slate-900">Kho Trung Tâm TP.HCM</option>
               <option value="hn" className="dark:bg-slate-900">Kho Cầu Giấy Hà Nội</option>
               <option value="dn" className="dark:bg-slate-900">Kho Hải Châu Đà Nẵng</option>
+              <option value="ct" className="dark:bg-slate-900">Kho Ninh Kiều Cần Thơ</option>
+              <option value="hp" className="dark:bg-slate-900">Kho Ngô Quyền Hải Phòng</option>
             </select>
           </div>
 

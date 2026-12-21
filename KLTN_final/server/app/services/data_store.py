@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import difflib
 import hashlib
+import hmac
 import json
 import itertools
 import os
 import re
+import secrets
 import threading
 import unicodedata
 from dataclasses import dataclass, field, fields
@@ -14,15 +16,32 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from app.core.paths import get_repo_root
 
+_PBKDF2_ITERATIONS = 200_000
+
 
 def hash_password(password: str) -> str:
-    """Hash password using SHA-256 with a fixed salt prefix."""
-    salted = f"laptopai_salt_{password}_2026"
-    return hashlib.sha256(salted.encode()).hexdigest()
+    """Hash password using PBKDF2-HMAC-SHA256 with a unique 16-byte random salt."""
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), _PBKDF2_ITERATIONS)
+    return f"pbkdf2_sha256${_PBKDF2_ITERATIONS}${salt}${dk.hex()}"
 
 
 def verify_password(password: str, hashed: str) -> bool:
-    return hash_password(password) == hashed
+    """Verify password with constant-time comparison; supports PBKDF2-SHA256 and legacy SHA-256 hashes."""
+    if not hashed:
+        return False
+    if hashed.startswith("pbkdf2_sha256$"):
+        try:
+            _, iter_str, salt, expected_hex = hashed.split("$", 3)
+            dk = hashlib.pbkdf2_hmac(
+                "sha256", password.encode("utf-8"), salt.encode("utf-8"), int(iter_str)
+            )
+            return hmac.compare_digest(dk.hex(), expected_hex)
+        except Exception:
+            return False
+    # Backward compatibility for existing legacy accounts stored before migration
+    legacy = hashlib.sha256(f"laptopai_salt_{password}_2026".encode("utf-8")).hexdigest()
+    return hmac.compare_digest(legacy, hashed)
 
 
 @dataclass

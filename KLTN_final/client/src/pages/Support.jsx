@@ -174,11 +174,23 @@ export default function Support() {
                     onChange={e => setOrderId(e.target.value)}
                     className="input text-sm py-2.5 bg-white dark:bg-slate-900 dark:border-slate-700 dark:text-white"
                   >
-                    {userOrders.map(o => (
-                      <option key={o.id} value={o.id}>
-                        Đơn #{o.id} — {formatPrice(o.totalPrice)} ({o.items?.length || 1} sản phẩm) — {o.status}
-                      </option>
-                    ))}
+                    {userOrders.map(o => {
+                      const statusMap = {
+                        pending: 'Chờ xác nhận',
+                        confirmed: 'Đã xác nhận',
+                        processing: 'Đang xử lý',
+                        shipping: 'Đang giao hàng',
+                        delivered: 'Đã giao hàng',
+                        completed: 'Hoàn thành',
+                        cancelled: 'Đã hủy',
+                      }
+                      const viStatus = statusMap[String(o.status || '').toLowerCase()] || o.status
+                      return (
+                        <option key={o.id} value={o.id}>
+                          Đơn #{o.id} — {formatPrice(o.totalPrice)} ({o.items?.length || 1} sản phẩm) — {viStatus}
+                        </option>
+                      )
+                    })}
                     <option value="custom">Nhập mã đơn khác...</option>
                   </select>
 

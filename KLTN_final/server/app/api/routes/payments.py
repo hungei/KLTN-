@@ -1,7 +1,10 @@
 import asyncio
+import hashlib
+import hmac
 import time as _time
 from datetime import datetime, timezone
 from typing import Optional
+import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -75,9 +78,9 @@ async def get_public_payment_config():
         "provider": "SePay",
         "mode": settings.sepay_mode,
         "bankCode": settings.sepay_bank_code,
-        "bankFullName": "Cổng Thanh Toán Định Danh Bảo Mật SePay • LAPTOPAI",
+        "bankFullName": "Cổng Thanh Toán Định Danh Bảo Mật SePay • AI BUILD",
         "accountNumber": "Định danh tự động theo mã đơn",
-        "accountName": "HỆ THỐNG THANH TOÁN TỰ ĐỘNG LAPTOPAI",
+        "accountName": "HỆ THỐNG THANH TOÁN TỰ ĐỘNG AI BUILD",
         "paymentPrefix": settings.sepay_payment_prefix,
         "qrImageUrl": settings.sepay_qr_image_url,
         "isStaticQr": False,
@@ -88,24 +91,70 @@ _QR_PNG_CACHE: dict[tuple, tuple[float, bytes]] = {}
 _QR_PNG_CACHE_TTL = 600.0  # 10 phút cache ảnh QR trong RAM theo (order_id, amount, code)
 
 
+def _sign_qr_token(order_id: int, exp: int) -> str:
+    msg = f"qr:{order_id}:{exp}".encode("utf-8")
+    return hmac.new(settings.jwt_secret.encode("utf-8"), msg, hashlib.sha256).hexdigest()[:32]
+
+
+def _build_signed_qr_url(order_id: int, ttl_seconds: int = 1800) -> str:
+    exp = int(_time.time()) + ttl_seconds
+    sig = _sign_qr_token(order_id, exp)
+    return f"/api/payments/orders/{order_id}/qr.png?exp={exp}&sig={sig}"
+
+
+def _authorize_qr_request(order, request: Request, exp: Optional[int], sig: Optional[str]) -> bool:
+    # 1. Signed short-lived HMAC token (for <img src="..."> which cannot send Authorization headers)
+    if exp is not None and sig:
+        if int(_time.time()) <= int(exp):
+            expected = _sign_qr_token(order.id, int(exp))
+            if hmac.compare_digest(str(sig), expected):
+                return True
+    # 2. Bearer JWT of order owner or admin
+    auth_header = (request.headers.get("authorization") or "").strip()
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header[7:].strip()
+        try:
+            payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+            uid = int(payload.get("sub", 0))
+            role = str(payload.get("role", ""))
+            if role == "admin" or uid == order.user_id:
+                return True
+        except Exception:
+            pass
+    return False
+
+
 @router.get("/orders/{order_id}/qr.png")
-async def get_order_dynamic_qr_png(order_id: int, amount: Optional[float] = None):
+async def get_order_dynamic_qr_png(
+    order_id: int,
+    request: Request,
+    exp: Optional[int] = None,
+    sig: Optional[str] = None,
+):
     """
-    Endpoint Proxy tạo ảnh QR Động (template=qronly) trực tiếp từ Backend cho mọi đơn hàng mới:
-    - Tự động nhúng sẵn Số tiền nguyên VND và Nội dung chuyển khoản `THANHTOAN DHxxxxxx` vào chuẩn EMVCo VietQR.
-    - Chạy bất đồng bộ trong thread pool + cache PNG 10 phút để KHÔNG BAO GIỜ chặn event loop FastAPI.
+    Endpoint Proxy tạo ảnh QR Động (template=qronly) trực tiếp từ Backend cho đơn hàng:
+    - Yêu cầu token ký ngắn hạn (sig/exp) hoặc JWT chủ đơn hàng / admin (chống IDOR).
+    - Luôn tính số tiền trực tiếp từ dữ liệu đơn hàng trên server (KHÔNG nhận tham số amount từ client).
     """
     order = store.get_order(order_id)
     if not order:
         raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng")
+    if not _authorize_qr_request(order, request, exp, sig):
+        raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập mã QR của đơn hàng này")
+
+    required = int(round(float(order.total_price or 0)))
+    paid = int(round(float(getattr(order, "paid_amount", 0) or 0)))
+    remaining = max(0, required - paid)
+    server_amount = float(remaining if remaining > 0 else required)
+
     pay_code = get_order_payment_code(order)
-    cache_key = (int(order.id), int(round(amount)) if amount is not None else int(round(float(order.total_price or 0))), pay_code)
+    cache_key = (int(order.id), int(round(server_amount)), pay_code)
     now_ts = _time.time()
     cached = _QR_PNG_CACHE.get(cache_key)
     if cached and (now_ts - cached[0] < _QR_PNG_CACHE_TTL):
         png_bytes = cached[1]
     else:
-        png_bytes = await asyncio.to_thread(fetch_confidential_qr_png_bytes, order, amount)
+        png_bytes = await asyncio.to_thread(fetch_confidential_qr_png_bytes, order, server_amount)
         if png_bytes:
             if len(_QR_PNG_CACHE) > 200:
                 _QR_PNG_CACHE.clear()
@@ -185,8 +234,8 @@ async def get_order_payment_info(order_id: int, current_user=Depends(get_current
         "accountNumber": "Định danh tự động theo mã QR",
         "maskedAccountNumber": "Định danh tự động",
         "accountName": "CỔNG THANH TOÁN ĐỊNH DANH AI BUILD",
-        "qrImageUrl": build_dynamic_sepay_qr_url(order, amount=amount_for_qr),
-        "dynamicQrUrl": build_dynamic_sepay_qr_url(order, amount=amount_for_qr),
+        "qrImageUrl": _build_signed_qr_url(order.id),
+        "dynamicQrUrl": _build_signed_qr_url(order.id),
         "isStaticQr": False,
         "transactions": [serialize_sepay_tx(t, mask_owner=True) for t in txs],
     }

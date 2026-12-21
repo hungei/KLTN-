@@ -243,15 +243,17 @@ export default function Header() {
             {/* ── 4. Thanh tìm kiếm (Search Bar) đặt bên PHẢI nút Quà ── */}
             <div
               ref={searchRef}
-              className="relative hidden sm:flex flex-1 min-w-[130px] max-w-[200px] xl:max-w-[250px] 2xl:max-w-[360px]"
+              className="relative hidden sm:flex flex-1 min-w-[175px] max-w-[240px] xl:max-w-[280px] 2xl:max-w-[360px]"
             >
               <form onSubmit={handleSearchSubmit} className="relative flex items-center w-full">
                 <input
+                  id="header-search-input"
+                  name="q"
                   type="text"
                   ref={searchInputRef}
                   aria-label="Tìm sản phẩm"
                   placeholder="Tìm sản phẩm..."
-                  className="w-full h-10 rounded-xl bg-white text-slate-900 placeholder:text-slate-400 pl-4 pr-10 text-sm font-medium border border-indigo-200/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-400/30 shadow-xs outline-none transition-all"
+                  className="w-full h-10 rounded-xl bg-white text-slate-900 placeholder:text-slate-400 pl-3.5 pr-9 text-sm font-medium border border-indigo-200/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-400/30 shadow-xs outline-none transition-all"
                   value={searchQuery}
                   onFocus={() => setSuggestionsOpen(true)}
                   onClick={() => setSuggestionsOpen(true)}

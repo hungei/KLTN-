@@ -250,11 +250,53 @@ export default function Cart() {
                         {x.product.name}
                       </Link>
 
-                      {x.product.brand && (
-                        <span className="inline-block mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
-                          {x.product.brand}
-                        </span>
-                      )}
+                      {(() => {
+                        const KNOWN_BRANDS = [
+                          ['ASUS ROG', /\b(rog|strix)\b/i],
+                          ['ASUS', /\basus\b/i],
+                          ['MSI', /\bmsi\b/i],
+                          ['Gigabyte', /\b(gigabyte|aorus)\b/i],
+                          ['ASRock', /\basrock\b/i],
+                          ['Deepcool', /\bdeepcool\b/i],
+                          ['Cooler Master', /\bcooler\s*master\b/i],
+                          ['NZXT', /\bnzxt\b/i],
+                          ['Lian Li', /\blian\s*li\b/i],
+                          ['Fractal Design', /\bfractal\b/i],
+                          ['Corsair', /\bcorsair\b/i],
+                          ['Kingston', /\bkingston\b/i],
+                          ['G.Skill', /\bg\.?\s*skill\b/i],
+                          ['Crucial', /\bcrucial\b/i],
+                          ['Samsung', /\bsamsung\b/i],
+                          ['Western Digital', /\b(wd|western\s*digital)\b/i],
+                          ['Intel', /\bintel\b/i],
+                          ['AMD', /\b(amd|ryzen|radeon)\b/i],
+                          ['ZOTAC', /\bzotac\b/i],
+                          ['Noctua', /\bnoctua\b/i],
+                          ['Xigmatek', /\bxigmatek\b/i],
+                          ['SilverStone', /\bsilverstone\b/i],
+                          ['Seasonic', /\bseasonic\b/i],
+                          ['Thermalright', /\bthermalright\b/i],
+                          ['Aigo', /\baigo\b/i],
+                          ['Apple', /\b(apple|macbook)\b/i],
+                          ['Lenovo', /\b(lenovo|legion|thinkpad|ideapad)\b/i],
+                          ['Dell', /\bdell\b/i],
+                          ['HP', /\b(hp|victus|omen|pavilion)\b/i],
+                          ['Acer', /\b(acer|predator|nitro)\b/i],
+                          ['Logitech', /\blogitech\b/i],
+                          ['Razer', /\brazer\b/i],
+                          ['BenQ', /\bbenq\b/i],
+                          ['LG', /\blg\b/i],
+                        ]
+                        const pname = String(x.product.name || '')
+                        const detected = KNOWN_BRANDS.find(([, rx]) => rx.test(pname))?.[0]
+                        const displayBrand = detected || x.product.brand
+                        if (!displayBrand) return null
+                        return (
+                          <span className="inline-block mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                            {displayBrand}
+                          </span>
+                        )
+                      })()}
 
                       <div className="mt-1 flex flex-wrap items-center gap-2">
                         <p className="text-sm font-black text-indigo-600 dark:text-indigo-400">

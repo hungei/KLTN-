@@ -9,8 +9,8 @@ import aiBuildLogo from '../../assets/images/ai_build_logo.jpg'
 
 const footerLinks = {
   'Sản phẩm': [
-    { label: 'Laptop văn phòng',  to: '/products?category=laptop'   },
-    { label: 'Laptop gaming',     to: '/products?category=laptop'   },
+    { label: 'Laptop văn phòng',  to: '/products?category=laptop&q=v%C4%83n+ph%C3%B2ng' },
+    { label: 'Laptop gaming',     to: '/products?category=laptop&q=gaming' },
     { label: 'PC build theo yêu cầu', to: '/builder'               },
     { label: 'Linh kiện & phụ kiện', to: '/products?category=linhkien' },
   ],
@@ -22,7 +22,7 @@ const footerLinks = {
     { label: 'Theo dõi đơn hàng',         to: '/orders'          },
   ],
   'Khám phá': [
-    { label: 'Tin tức công nghệ (GearVN)', to: '/news'    },
+    { label: 'Tin tức công nghệ',       to: '/news'    },
     { label: 'Tư vấn cấu hình AI',       to: '/chatbot' },
     { label: 'PC Builder 3D',            to: '/builder' },
     { label: 'Giới thiệu AI BUILD',      to: '/about'   },

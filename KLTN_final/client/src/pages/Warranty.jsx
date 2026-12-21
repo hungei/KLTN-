@@ -205,8 +205,8 @@ export default function Warranty() {
         </div>
         <div className="warranty-hotline">
           <span><Phone aria-hidden="true" /> Tổng đài kỹ thuật</span>
-          <a href="tel:19006868">1900 6868 <small>Nhánh 2</small></a>
-          <p>08:00–21:00 · Thứ Hai đến Chủ Nhật</p>
+          <a href="tel:19001234">1900 1234 <small>Nhánh 2</small></a>
+          <p>08:00–21:30 · Thứ Hai đến Chủ Nhật</p>
         </div>
       </header>
 
@@ -371,7 +371,7 @@ export default function Warranty() {
                       Nếu bạn vừa mua tại cửa hàng, dữ liệu có thể cần 2 - 4 tiếng để đồng bộ.
                     </p>
                     <div className="mt-4 flex justify-center gap-3">
-                      <a href="tel:19006868" className="btn btn-outline btn-sm">Gọi tổng đài hỗ trợ 1900 6868</a>
+                      <a href="tel:19001234" className="btn btn-outline btn-sm">Gọi tổng đài hỗ trợ 1900 1234</a>
                       <button onClick={() => setActiveTab('request')} className="btn btn-primary btn-sm">
                         Đăng ký hỗ trợ bảo hành
                       </button>
@@ -684,7 +684,7 @@ export default function Warranty() {
             </div>
 
             <p className="text-[11px] text-slate-400 text-center">
-              Quý khách cũng có thể liên hệ trực tiếp hotline kỹ thuật: <a href="tel:19006868" className="text-brand font-bold">1900 6868 (Phím 2)</a>
+              Quý khách cũng có thể liên hệ trực tiếp hotline kỹ thuật: <a href="tel:19001234" className="text-brand font-bold">1900 1234 (Phím 2)</a>
             </p>
           </form>
         </motion.div>

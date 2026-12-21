@@ -49,8 +49,8 @@ class UpdatePromotionRequest(BaseModel):
     isActive: Optional[bool] = None
 
 
-def _serialize_promotion(p: Promotion) -> Dict[str, Any]:
-    return {
+def _serialize_promotion(p: Promotion, include_stats: bool = False) -> Dict[str, Any]:
+    data = {
         "id": p.id,
         "title": p.title,
         "subtitle": p.subtitle,
@@ -66,9 +66,11 @@ def _serialize_promotion(p: Promotion) -> Dict[str, Any]:
         "themeClass": p.theme_class,
         "accentColor": p.accent_color,
         "isActive": p.is_active,
-        "sentEmailCount": p.sent_email_count,
         "createdAt": p.created_at,
     }
+    if include_stats:
+        data["sentEmailCount"] = p.sent_email_count
+    return data
 
 
 def _get_customer_recipients() -> List[str]:
@@ -111,7 +113,7 @@ async def list_admin_promotions(_admin=Depends(require_admin)):
     promos = store.list_promotions(active_only=False)
     recipients_count = len(_get_customer_recipients())
     return {
-        "promotions": [_serialize_promotion(p) for p in promos],
+        "promotions": [_serialize_promotion(p, include_stats=True) for p in promos],
         "total": len(promos),
         "activeCount": len([p for p in promos if p.is_active]),
         "totalCustomerEmails": recipients_count,
@@ -340,29 +342,48 @@ async def get_promotion_email_preview(promo_id: int, _admin=Depends(require_admi
     return {"html": html, "campaign": promo.title}
 
 
+_ALLOWED_BANNER_MIMES = {"image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif"}
+
+
+def _detect_banner_ext(header: bytes) -> str | None:
+    if header.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if header.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if header.startswith(b"RIFF") and header[8:12] == b"WEBP":
+        return ".webp"
+    if header.startswith((b"GIF87a", b"GIF89a")):
+        return ".gif"
+    return None
+
+
 @router.post("/upload-banner")
 async def upload_banner_image(
     file: UploadFile = File(...),
     _admin=Depends(require_admin)
 ):
-    """Tải lên hình ảnh banner tùy chỉnh từ máy tính cho chương trình khuyến mãi."""
-    if not file.content_type or not (file.content_type.startswith("image/") or file.content_type == "application/octet-stream"):
-        raise HTTPException(status_code=400, detail="Chỉ chấp nhận tệp định dạng hình ảnh (PNG, JPG, WEBP, GIF)")
+    """Tải lên hình ảnh banner tùy chỉnh từ máy tính cho chương trình khuyến mãi (chỉ chấp nhận ảnh raster hợp lệ)."""
+    ctype = (file.content_type or "").lower().split(";")[0].strip()
+    if ctype not in _ALLOWED_BANNER_MIMES:
+        raise HTTPException(status_code=400, detail="Chỉ chấp nhận tệp ảnh PNG, JPG, WEBP, GIF (không hỗ trợ SVG)")
+
+    content = await file.read()
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Kích thước ảnh banner tối đa là 10MB")
+    safe_ext = _detect_banner_ext(content[:16])
+    if not safe_ext:
+        raise HTTPException(status_code=400, detail="Nội dung tệp không phải hình ảnh PNG/JPG/WEBP/GIF hợp lệ")
 
     repo_root = get_repo_root()
     banners_dir = repo_root / "Data" / "images" / "banners"
     banners_dir.mkdir(parents=True, exist_ok=True)
 
-    orig_ext = Path(file.filename or "").suffix.lower()
-    if orig_ext not in [".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"]:
-        orig_ext = ".jpg"
-
-    safe_name = f"banner_{uuid.uuid4().hex[:10]}{orig_ext}"
+    safe_name = f"banner_{uuid.uuid4().hex[:10]}{safe_ext}"
     dest_path = banners_dir / safe_name
 
     try:
         with open(dest_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
+            buffer.write(content)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Không thể lưu hình ảnh: {str(e)}")
 

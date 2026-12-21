@@ -25,10 +25,11 @@ export const NotificationProvider = ({ children }) => {
   const { user } = useAuth()
   const [notifications, setNotifications] = useState([])
 
-  const fetchNotifications = useCallback(async () => {
+  const fetchNotifications = useCallback(async (force = false) => {
+    if (typeof document !== 'undefined' && document.hidden && !force) return
     try {
-      const params = user?.id ? { user_id: user.id } : {}
-      const { data } = await api.get('/notifications', { params })
+      // Không gửi user_id qua query param; Backend tự xác thực user từ JWT Bearer token
+      const { data } = await api.get('/notifications')
       if (Array.isArray(data)) {
         const mapped = data.map((n) => ({
           ...n,
@@ -44,9 +45,9 @@ export const NotificationProvider = ({ children }) => {
   }, [user?.id])
 
   useEffect(() => {
-    fetchNotifications()
-    const interval = setInterval(fetchNotifications, 5000)
-    const handleRefreshEvent = () => fetchNotifications()
+    fetchNotifications(true)
+    const interval = setInterval(() => fetchNotifications(false), 30000)
+    const handleRefreshEvent = () => fetchNotifications(true)
     window.addEventListener('notificationsUpdated', handleRefreshEvent)
     return () => {
       clearInterval(interval)

@@ -33,6 +33,11 @@ class UpdateStatusRequest(BaseModel):
 
 @router.post("")
 async def create_ticket(payload: CreateTicketRequest, current_user=Depends(get_current_user)):
+    order = store.get_order(payload.orderId)
+    if not order:
+        raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng tương ứng")
+    if order.user_id != current_user.id and current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Bạn không có quyền gửi yêu cầu hỗ trợ cho đơn hàng này")
     ticket = store.create_support_ticket(
         user_id=current_user.id,
         user_name=current_user.full_name,

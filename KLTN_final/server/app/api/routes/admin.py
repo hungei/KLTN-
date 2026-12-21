@@ -242,29 +242,48 @@ async def _notify_ai_advisor_product_delete(sku: str):
         print(f"[AdminSync] Warning: Failed to delete product from AI Advisor: {e}")
 
 
+_ALLOWED_IMAGE_MIMES = {"image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif"}
+
+
+def _detect_safe_image_ext(header: bytes) -> str | None:
+    if header.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if header.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if header.startswith(b"RIFF") and header[8:12] == b"WEBP":
+        return ".webp"
+    if header.startswith((b"GIF87a", b"GIF89a")):
+        return ".gif"
+    return None
+
+
 @router.post("/products/upload-image")
 async def upload_product_image(
     file: UploadFile = File(...),
     _admin=Depends(require_admin)
 ):
-    """Tải lên hình ảnh sản phẩm trực tiếp từ máy tính lên máy chủ."""
-    if not file.content_type or not (file.content_type.startswith("image/") or file.content_type == "application/octet-stream"):
-        raise HTTPException(status_code=400, detail="Chỉ chấp nhận tệp định dạng hình ảnh (PNG, JPG, WEBP, GIF, SVG)")
+    """Tải lên hình ảnh sản phẩm trực tiếp từ máy tính lên máy chủ (chỉ chấp nhận ảnh raster an toàn, kiểm tra magic bytes)."""
+    ctype = (file.content_type or "").lower().split(";")[0].strip()
+    if ctype not in _ALLOWED_IMAGE_MIMES:
+        raise HTTPException(status_code=400, detail="Chỉ chấp nhận tệp ảnh PNG, JPG, WEBP, GIF (không hỗ trợ SVG/tệp nhị phân)")
+
+    content = await file.read()
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Kích thước ảnh tối đa là 10MB")
+    safe_ext = _detect_safe_image_ext(content[:16])
+    if not safe_ext:
+        raise HTTPException(status_code=400, detail="Nội dung tệp không phải hình ảnh PNG/JPG/WEBP/GIF hợp lệ")
 
     repo_root = get_repo_root()
     products_dir = repo_root / "Data" / "images" / "products"
     products_dir.mkdir(parents=True, exist_ok=True)
 
-    orig_ext = Path(file.filename or "").suffix.lower()
-    if orig_ext not in [".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"]:
-        orig_ext = ".jpg"
-
-    safe_name = f"prod_{uuid.uuid4().hex[:12]}{orig_ext}"
+    safe_name = f"prod_{uuid.uuid4().hex[:12]}{safe_ext}"
     dest_path = products_dir / safe_name
 
     try:
         with open(dest_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
+            buffer.write(content)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Không thể lưu hình ảnh: {str(e)}")
 

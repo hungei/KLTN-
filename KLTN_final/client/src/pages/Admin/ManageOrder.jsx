@@ -253,6 +253,8 @@ export default function ManageOrder() {
   const [loading, setLoading] = useState(true)
   const [tab,     setTab]     = useState('')
   const [search,  setSearch]  = useState('')
+  const [orderPage, setOrderPage] = useState(1)
+  const ORDERS_PER_PAGE = 20
   const [viewMode, setViewMode] = useState('orders') // 'orders' | 'sepay_tx' | 'audit_logs'
 
   // SePay Transactions & Reconciliation states
@@ -379,7 +381,7 @@ export default function ManageOrder() {
   }
 
   const filtered = useMemo(() => {
-    let result = tab ? orders.filter(o => o.status === tab) : orders
+    let result = tab ? orders.filter(o => o.status === tab) : [...orders]
     if (search) {
       const q = search.toLowerCase()
       result = result.filter(o =>
@@ -389,8 +391,16 @@ export default function ManageOrder() {
         String(o.id).includes(q)
       )
     }
-    return result
+    // Luôn sắp xếp đơn mới nhất lên đầu
+    return [...result].sort((a, b) => Number(b.id || 0) - Number(a.id || 0))
   }, [orders, tab, search])
+
+  const totalOrderPages = Math.max(1, Math.ceil(filtered.length / ORDERS_PER_PAGE))
+  const safeOrderPage = Math.min(orderPage, totalOrderPages)
+  const paginatedOrders = useMemo(() => {
+    const start = (safeOrderPage - 1) * ORDERS_PER_PAGE
+    return filtered.slice(start, start + ORDERS_PER_PAGE)
+  }, [filtered, safeOrderPage])
 
   const filteredTxs = useMemo(() => {
     let list = sepayTxs
@@ -603,7 +613,7 @@ export default function ManageOrder() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map(order => (
+                  {paginatedOrders.map(order => (
                     <OrderRow
                       key={order.id}
                       order={order}
@@ -612,6 +622,34 @@ export default function ManageOrder() {
                   ))}
                 </tbody>
               </table>
+            )}
+            {!loading && filtered.length > ORDERS_PER_PAGE && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-800 px-5 py-3.5 text-xs text-slate-600 dark:text-slate-400">
+                <span>
+                  Hiển thị <b>{(safeOrderPage - 1) * ORDERS_PER_PAGE + 1}</b>–<b>{Math.min(safeOrderPage * ORDERS_PER_PAGE, filtered.length)}</b> trên tổng <b>{filtered.length}</b> đơn hàng (mới nhất trước)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={safeOrderPage <= 1}
+                    onClick={() => setOrderPage(p => Math.max(1, p - 1))}
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                  >
+                    ← Trước
+                  </button>
+                  <span className="px-2 font-bold text-slate-900 dark:text-white">
+                    Trang {safeOrderPage} / {totalOrderPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safeOrderPage >= totalOrderPages}
+                    onClick={() => setOrderPage(p => Math.min(totalOrderPages, p + 1))}
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                  >
+                    Sau →
+                  </button>
+                </div>
+              </div>
             )}
           </motion.div>
         </>

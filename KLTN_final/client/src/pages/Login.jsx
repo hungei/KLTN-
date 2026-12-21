@@ -7,7 +7,7 @@ import { fadeSlideUp, EASE_PREMIUM } from '../utils/motion.js'
 import aiBuildLogo from '../assets/images/ai_build_logo.jpg'
 
 const BENEFITS = [
-  { icon: ShieldCheck, text: 'Bảo hành minh bạch 12–24 tháng' },
+  { icon: ShieldCheck, text: 'Bảo hành minh bạch 12–36 tháng' },
   { icon: Zap,         text: 'Ưu đãi hội viên giảm đến 5%'     },
   { icon: BrainCircuit,text: 'Tư vấn AI cấu hình 24/7'          },
 ]
@@ -24,8 +24,17 @@ export default function Login() {
   const [email,    setEmail]    = useState('')
   const [password, setPassword] = useState('')
   const [err,      setErr]      = useState('')
+  const [infoMsg,  setInfoMsg]  = useState('')
   const [loading,  setLoading]  = useState(false)
   const [showPw,   setShowPw]   = useState(false)
+
+  const redirectNotice = fromLoc?.pathname
+    ? fromLoc.pathname.startsWith('/builder')
+      ? 'Vui lòng đăng nhập để sử dụng PC Builder 3D và lưu cấu hình của bạn.'
+      : fromLoc.pathname.startsWith('/checkout')
+        ? 'Vui lòng đăng nhập để hoàn tất đặt hàng và theo dõi đơn hàng.'
+        : 'Vui lòng đăng nhập để tiếp tục truy cập trang yêu cầu.'
+    : ''
 
   const onSubmit = async (e) => {
     e.preventDefault()
@@ -119,7 +128,21 @@ export default function Login() {
               </div>
 
               <h1 className="text-2xl font-black text-slate-900 dark:text-white mb-1">Đăng nhập tài khoản</h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mb-8">Nhập thông tin xác thực để tiếp tục.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">Nhập thông tin xác thực để tiếp tục.</p>
+
+              {redirectNotice && !err && (
+                <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50 dark:bg-indigo-950/50 px-3.5 py-2.5 text-xs font-medium text-indigo-800 dark:text-indigo-200">
+                  <ShieldCheck className="h-4 w-4 flex-shrink-0 mt-0.5 text-indigo-600 dark:text-indigo-400" />
+                  <span>{redirectNotice}</span>
+                </div>
+              )}
+
+              {infoMsg && (
+                <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/50 px-3.5 py-2.5 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+                  <Mail className="h-4 w-4 flex-shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>{infoMsg}</span>
+                </div>
+              )}
 
               {err && (
                 <div className="alert-warning mb-6">
@@ -147,10 +170,28 @@ export default function Login() {
 
                 {/* Password */}
                 <div>
-                  <label className="input-label">Mật khẩu</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label htmlFor="login-password" className="input-label mb-0">Mật khẩu</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErr('')
+                        setInfoMsg(
+                          email.trim()
+                            ? `Nếu email ${email.trim()} tồn tại trong hệ thống, vui lòng liên hệ Hotline 1900 1234 hoặc trang Hỗ trợ để cấp lại mật khẩu an toàn.`
+                            : 'Vui lòng nhập email tài khoản của bạn hoặc liên hệ Hotline 1900 1234 để được cấp lại mật khẩu.'
+                        )
+                      }}
+                      className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                    >
+                      Quên mật khẩu?
+                    </button>
+                  </div>
                   <div className="relative">
                     <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                     <input
+                      id="login-password"
+                      name="password"
                       className="input pl-10 pr-10"
                       type={showPw ? 'text' : 'password'}
                       value={password}

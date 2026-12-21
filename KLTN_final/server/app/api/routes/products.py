@@ -69,14 +69,19 @@ async def reserve_or_release_cart_stock(
     background_tasks: BackgroundTasks,
 ):
     """
-    Đồng bộ trừ/hoàn số lượng tồn kho sản phẩm theo thời gian thực ngay khi khách bỏ vào giỏ hàng hoặc chỉnh sửa giỏ hàng:
-    - Giới hạn tốc độ theo IP (tối đa 30 yêu cầu/phút) và biên độ |delta| <= 10 để chống tấn công cạn kho (Inventory DoS).
+    Kiểm tra tồn kho theo thời gian thực cho giỏ hàng (KHÔNG trừ trực tiếp tồn kho sản phẩm khi chưa đặt hàng,
+    ngăn chặn hoàn toàn tấn công Inventory DoS / phá kho bởi khách chưa đăng nhập).
+    Tồn kho thật chỉ được trừ nguyên tử (atomic) trên server khi khách tạo đơn hàng hợp lệ tại POST /api/orders.
     """
     import time
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = (
+        (request.headers.get("x-real-ip") or "").strip()
+        or (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        or (request.client.host if request.client else "unknown")
+    )
     now_ts = time.time()
     recent = [t for t in _CART_RESERVE_HITS.get(client_ip, []) if now_ts - t < 60]
-    if len(recent) >= 30:
+    if len(recent) >= 60:
         raise HTTPException(status_code=429, detail="Thao tác giỏ hàng quá nhanh, vui lòng thử lại sau ít giây.")
     recent.append(now_ts)
     _CART_RESERVE_HITS[client_ip] = recent
@@ -89,42 +94,19 @@ async def reserve_or_release_cart_stock(
     if not product:
         raise HTTPException(status_code=404, detail="Không tìm thấy sản phẩm")
 
-    if delta < 0:
-        need = abs(delta)
-        current_stock = max(0, int(product.stock or 0))
+    current_stock = max(0, int(product.stock or 0))
+    if delta < 0 and current_stock < abs(delta):
         if current_stock <= 0:
             raise HTTPException(status_code=400, detail=f"Sản phẩm '{product.name}' đã hết hàng")
-        if current_stock < need:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Sản phẩm '{product.name}' chỉ còn {current_stock} sản phẩm trong kho",
-            )
-        product.stock = current_stock - need
-    elif delta > 0:
-        product.stock = max(0, int(product.stock or 0)) + delta
-
-    store.persist()
-
-    # Đồng bộ tức thì tồn kho mới sang AI Advisor (Neo4j) và xóa cache tồn kho cũ
-    prod_dict = {
-        "id": product.id,
-        "name": product.name,
-        "sku": product.sku,
-        "price": product.price,
-        "category": product.category,
-        "stock": int(product.stock),
-        "description": product.description,
-        "productType": product.product_type,
-        "component_type": getattr(product, "component_type", None),
-        "technical_attributes": getattr(product, "technical_attributes", {}),
-        "stock_only": True,
-    }
-    background_tasks.add_task(_notify_ai_advisor_product_sync, prod_dict)
+        raise HTTPException(
+            status_code=400,
+            detail=f"Sản phẩm '{product.name}' chỉ còn {current_stock} sản phẩm trong kho",
+        )
 
     return {
         "productId": product.id,
-        "stock": int(product.stock),
-        "inStock": int(product.stock) > 0,
+        "stock": current_stock,
+        "inStock": current_stock > 0,
     }
 
 

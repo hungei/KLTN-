@@ -127,7 +127,7 @@
   letter-spacing: 0.05em;
 }
 
-/* Layout nội dung bên trong slide */
+/* Layout nội dung bên trong slide — chừa khoảng an toàn cho nút mũi tên trái/phải */
 .hero-slide-content {
   position: relative;
   z-index: 2;
@@ -136,7 +136,7 @@
   display: grid;
   grid-template-columns: 1.25fr 0.95fr;
   align-items: center;
-  padding: clamp(1.5rem, 3.5vw, 2.75rem) clamp(1.5rem, 4vw, 3.5rem);
+  padding: clamp(1.5rem, 3.5vw, 2.75rem) clamp(3.85rem, 5.5vw, 4.85rem);
   gap: 1.5rem;
 }
 

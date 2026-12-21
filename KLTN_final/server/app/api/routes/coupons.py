@@ -28,16 +28,15 @@ def _try_get_optional_user(request: Request):
 
 def _get_user_spin_summary(user) -> Dict[str, int]:
     max_spins = int(store.spin_config.get("max_spins_per_user", 3) or 0)
-    target_user = user or store.get_user(1)
-    if not target_user:
+    if not user:
         return {
             "maxSpinsPerUser": max_spins,
             "userSpinsUsed": 0,
             "userSpinsBonus": 0,
-            "userSpinsRemaining": max_spins,
+            "userSpinsRemaining": 0,
         }
-    used = int(getattr(target_user, "spin_used", 0) or 0)
-    bonus = int(getattr(target_user, "spin_bonus", 0) or 0)
+    used = int(getattr(user, "spin_used", 0) or 0)
+    bonus = int(getattr(user, "spin_bonus", 0) or 0)
     rem = max(0, max_spins + bonus - used)
     return {
         "maxSpinsPerUser": max_spins,
@@ -177,8 +176,7 @@ async def get_spin_wheel_state(request: Request):
                 sp["minOrder"] = int(round(c_obj.min_order))
 
     active_prizes = [p for p in store.spin_prizes if p.get("isActive", True)]
-    target_user = user or store.get_user(1)
-    spin_info = _get_user_spin_summary(target_user)
+    spin_info = _get_user_spin_summary(user)
     return {
         "config": {
             "maxSpinsPerUser": spin_info["maxSpinsPerUser"],
@@ -186,25 +184,22 @@ async def get_spin_wheel_state(request: Request):
             "title": store.spin_config.get("title") or "Vòng Quay May Mắn & Săn Voucher",
         },
         **spin_info,
+        "requiresLogin": user is None,
         "prizes": active_prizes,
-        "allPrizes": store.spin_prizes,
-        "myWallet": _get_user_wallet(target_user.id) if target_user else [],
+        "allPrizes": store.spin_prizes if (user and getattr(user, "role", "") == "admin") else active_prizes,
+        "myWallet": _get_user_wallet(user.id) if user else [],
     }
 
 
 @router.post("/spin")
-async def execute_spin_wheel(request: Request):
+async def execute_spin_wheel(current_user=Depends(get_current_user)):
     """
-    Thực hiện 1 lượt quay Vòng Quay May Mắn trực tiếp trên CSDL Backend (kể cả khi khách quay trước khi đăng nhập):
+    Thực hiện 1 lượt quay Vòng Quay May Mắn trực tiếp trên CSDL Backend (yêu cầu đăng nhập để chống vượt quyền):
     - Kiểm tra giới hạn số lượt quay do Admin cài đặt (`max_spins_per_user`).
     - Chọn ngẫu nhiên một phần quà còn số lượng (`quantity > 0`).
     - Trừ 1 lượt quay, trừ 1 số lượng của phần quà (đồng bộ tức thì xuống `spin_prizes` & `coupons` trong PostgreSQL và MongoDB).
     - Lưu / cộng dồn phần quà trúng thưởng vào bảng `user_vouchers` với đầy đủ Khóa Ngoại (`user_id`, `prize_id`, `coupon_code`).
     """
-    current_user = _try_get_optional_user(request) or store.get_user(1)
-    if not current_user:
-        raise HTTPException(status_code=400, detail="Không tìm thấy hồ sơ người dùng để ghi nhận lượt quay.")
-
     if not store.spin_config.get("is_enabled", True):
         raise HTTPException(status_code=400, detail="Vòng quay may mắn hiện đang tạm đóng bởi Quản trị viên.")
 

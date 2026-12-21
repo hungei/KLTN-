@@ -6,6 +6,7 @@ import {
   ShoppingCart, PhoneCall
 } from 'lucide-react'
 import { getProducts, getFeaturedProducts } from '../services/product.service.js'
+import api from '../services/api.js'
 import ProductCard from '../components/ProductCard/ProductCard.jsx'
 import { SkeletonGrid } from '../components/Loading/SkeletonCard.jsx'
 import FeaturedDevices from '../components/TechShowcase/FeaturedDevices.jsx'
@@ -36,12 +37,12 @@ const SERVICE_PILLARS = [
   {
     icon: Truck,
     title: 'Giao Hàng Hỏa Tốc 2H',
-    sub: 'Miễn phí đơn từ 2.000.000đ',
+    sub: 'Miễn phí vận chuyển toàn quốc',
   },
   {
     icon: ShieldCheck,
     title: 'Bảo Hành Chính Hãng',
-    sub: 'Cam kết từ 24 – 36 tháng',
+    sub: 'Cam kết từ 12 – 36 tháng',
   },
   {
     icon: RotateCcw,
@@ -92,14 +93,20 @@ export default function Home() {
   const [components, setComponents] = useState([])
   const [weeklyDealsData, setWeeklyDealsData] = useState([])
   const [bestsellers, setBestsellers] = useState([])
+  const [homeNews, setHomeNews] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const { add } = useCart()
   const { addToast } = useToast()
 
   useEffect(() => {
-    Promise.allSettled([getFeaturedProducts(4), getProducts()])
-      .then(([featRes, allRes]) => {
+    Promise.allSettled([getFeaturedProducts(4), getProducts(), api.get('/news', { params: { limit: 4 } })])
+      .then(([featRes, allRes, newsRes]) => {
+        if (newsRes.status === 'fulfilled') {
+          const payload = newsRes.value?.data
+          const arr = Array.isArray(payload) ? payload : (payload?.items || payload?.articles || [])
+          if (arr.length > 0) setHomeNews(arr.slice(0, 4))
+        }
         const items = allRes.status === 'fulfilled'
           ? (Array.isArray(allRes.value) ? allRes.value : (allRes.value?.items || []))
           : []
@@ -246,15 +253,30 @@ export default function Home() {
         <section aria-labelledby="home-news">
           <SectionHeading id="home-news" title="Tin công nghệ" to="/news" action="Tất cả bài viết" />
           <div className="home-news-grid">
-            {GEARVN_NEWS.slice(0, 4).map(article => (
-              <Link key={article.slug} to={`/news/${article.slug}`} className="home-panel home-news">
-                <img src={article.image} alt="" loading="lazy" />
-                <div>
-                  <p>{article.categoryLabel} · {article.readTime || '5 phút đọc'}</p>
-                  <h3>{article.title}</h3>
-                </div>
-              </Link>
-            ))}
+            {(homeNews.length > 0 ? homeNews : GEARVN_NEWS.slice(0, 4)).map((article, idx) => {
+              const thumb = article.thumbnail || article.image || article.imageUrl || laptopHeroImg
+              const slug = article.slug || `article-${idx}`
+              const href = article.slug ? `/news/${article.slug}` : '/news'
+              return (
+                <Link key={slug} to={href} className="home-panel home-news">
+                  <img
+                    src={thumb}
+                    alt={article.title || ''}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      if (e.currentTarget.src !== laptopHeroImg) {
+                        e.currentTarget.src = laptopHeroImg
+                      }
+                    }}
+                  />
+                  <div>
+                    <p>{article.categoryLabel || 'Tin Công Nghệ'}</p>
+                    <h3>{article.title}</h3>
+                  </div>
+                </Link>
+              )
+            })}
           </div>
         </section>
 

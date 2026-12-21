@@ -140,14 +140,7 @@ def serialize_user(user):
     }
 
 
-DEFAULT_ADMIN_EMAILS = {"admin@techshop.vn", "lqhung1002@gmail.com", "vud.ng16@gmail.com"}
-
-
 def require_admin(current_user=Depends(get_current_user)):
-    user_email = (getattr(current_user, "email", "") or "").strip().lower()
-    if user_email in DEFAULT_ADMIN_EMAILS and current_user.role != "admin":
-        current_user.role = "admin"
-        store.update_user(current_user.id, role="admin")
     if current_user.role != "admin":
         raise HTTPException(status_code=403, detail="Chỉ quản trị viên mới có quyền truy cập")
     return current_user
@@ -161,7 +154,11 @@ _LOCKOUT_SECONDS = 60
 
 @router.post("/login")
 async def login(payload: LoginRequest, request: Request):
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = (
+        (request.headers.get("x-real-ip") or "").strip()
+        or (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        or (request.client.host if request.client else "unknown")
+    )
     attempt_key = f"{payload.email.strip().lower()}:{client_ip}"
     now_ts = time.time()
     recent_failures = [ts for ts in _LOGIN_ATTEMPTS.get(attempt_key, []) if now_ts - ts < _LOCKOUT_SECONDS]
@@ -179,10 +176,11 @@ async def login(payload: LoginRequest, request: Request):
         raise HTTPException(status_code=400, detail="Email hoặc mật khẩu không đúng")
 
     _LOGIN_ATTEMPTS.pop(attempt_key, None)
-    clean_email = (user.email or "").strip().lower()
-    if clean_email in DEFAULT_ADMIN_EMAILS and user.role != "admin":
-        user.role = "admin"
-        store.update_user(user.id, role="admin")
+    # Tự động nâng cấp hash mật khẩu cũ sang PBKDF2-SHA256 có muối ngẫu nhiên khi đăng nhập thành công
+    if not (user.password or "").startswith("pbkdf2_sha256$"):
+        from app.services.data_store import hash_password as _rehash
+        user.password = _rehash(payload.password)
+        store.persist()
     token = create_token(user.id, user.role)
     return {"token": token, "user": serialize_user(user)}
 
@@ -196,8 +194,7 @@ async def register(payload: RegisterRequest):
     if not payload.fullName.strip():
         raise HTTPException(status_code=400, detail="Họ tên không được để trống")
     clean_email = payload.email.strip().lower()
-    initial_role = "admin" if clean_email in DEFAULT_ADMIN_EMAILS else "user"
-    user = store.create_user(clean_email, payload.password, payload.fullName.strip(), initial_role)
+    user = store.create_user(clean_email, payload.password, payload.fullName.strip(), "user")
     token = create_token(user.id, user.role)
     return {"token": token, "user": serialize_user(user)}
 

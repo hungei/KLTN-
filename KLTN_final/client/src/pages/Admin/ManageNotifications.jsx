@@ -30,7 +30,7 @@ const QUICK_TEMPLATES = [
   },
   {
     title: '🎁 Chính Sách Tích Điểm Thưởng Mới: 10.000đ = 1 Điểm',
-    message: 'Mọi đơn hàng sau khi thanh toán và giao thành công sẽ được cộng tự động 1 điểm cho mỗi 10.000đ. Dùng điểm trừ trực tiếp khi mua hàng (1 điểm = 100đ)!',
+    message: 'Mọi đơn hàng sau khi thanh toán và giao thành công sẽ được cộng tự động điểm thưởng thành viên. Dùng điểm trừ trực tiếp khi mua hàng (1 điểm = 1.000đ)!',
     type: 'reward',
     link: '/profile',
   },

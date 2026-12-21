@@ -40,29 +40,40 @@ export function CartProvider({ children }) {
     saveCart(items)
   }, [items])
 
-  const refreshLiveStock = useCallback(async () => {
+  const stockInFlightRef = useRef(false)
+  const lastStockFetchRef = useRef(0)
+
+  const refreshLiveStock = useCallback(async (force = false) => {
+    if (typeof document !== 'undefined' && document.hidden && !force) return
+    const now = Date.now()
+    if (!force && now - lastStockFetchRef.current < 15000) return
+    if (stockInFlightRef.current) return
+    stockInFlightRef.current = true
     try {
       const { data } = await api.get('/products/stock-map')
+      lastStockFetchRef.current = Date.now()
       if (data && typeof data === 'object') {
         setLiveStockMap(data)
       }
     } catch {
       // ignore network error
+    } finally {
+      stockInFlightRef.current = false
     }
   }, [])
 
-  // Đồng bộ tồn kho thời gian thực (mỗi 2.5 giây & khi quay lại tab) để khi Admin hoặc DBeaver/Compass cập nhật số lượng mới,
-  // toàn bộ giao diện sản phẩm từ "Hết hàng" tự động chuyển sang "Còn hàng" ngay lập tức.
+  // Đồng bộ tồn kho định kỳ mỗi 30 giây (chống gọi trùng lặp & bỏ qua khi tab ẩn) + cập nhật ngay khi có sự kiện đổi kho
   useEffect(() => {
-    refreshLiveStock()
-    const timer = window.setInterval(refreshLiveStock, 2500)
-    const onFocus = () => refreshLiveStock()
+    refreshLiveStock(true)
+    const timer = window.setInterval(() => refreshLiveStock(false), 30000)
+    const onFocus = () => refreshLiveStock(false)
+    const onStockEvent = () => refreshLiveStock(true)
     window.addEventListener('focus', onFocus)
-    window.addEventListener('productStockUpdated', onFocus)
+    window.addEventListener('productStockUpdated', onStockEvent)
     return () => {
       window.clearInterval(timer)
       window.removeEventListener('focus', onFocus)
-      window.removeEventListener('productStockUpdated', onFocus)
+      window.removeEventListener('productStockUpdated', onStockEvent)
     }
   }, [refreshLiveStock])
 

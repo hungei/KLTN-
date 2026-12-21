@@ -99,23 +99,20 @@ async def create_order(
         if coupon and payload.couponCode and (not coupon.is_active or int(getattr(coupon, 'quantity', 100)) <= 0):
             raise HTTPException(status_code=400, detail='Mã giảm giá đã hết lượt sử dụng hoặc hết hạn')
     # Gộp các dòng trùng sản phẩm và phân giải ID linh hoạt (hỗ trợ int, string ID, SKU từ 3D Builder)
+    # Bỏ qua mọi trường reservedQty do client gửi lên để chống bypass kiểm tra & trừ tồn kho.
     merged: dict[int, int] = {}
-    merged_reserved: dict[int, int] = {}
     for item in payload.items:
         prod = store.get_product(item.productId)
         if not prod:
             raise HTTPException(status_code=400, detail=f"Sản phẩm ID '{item.productId}' không tồn tại hoặc đã ngừng kinh doanh")
         merged[prod.id] = merged.get(prod.id, 0) + int(item.qty)
-        merged_reserved[prod.id] = merged_reserved.get(prod.id, 0) + int(getattr(item, "reservedQty", 0) or 0)
 
-    # Bước 1: kiểm tra phần tồn kho chưa được giữ chỗ bởi giỏ hàng (tránh trừ kho 2 lần khi giỏ hàng đã trừ trực tiếp)
+    # Bước 1: kiểm tra tồn kho thật trực tiếp trên server cho toàn bộ đơn hàng
     for product_id, qty in merged.items():
         product = store.get_product(product_id)
         if not product:
             raise HTTPException(status_code=400, detail=f"Sản phẩm {product_id} không tồn tại")
-        already_reserved = min(qty, max(0, merged_reserved.get(product_id, 0)))
-        unreserved_need = max(0, qty - already_reserved)
-        if product.stock < unreserved_need:
+        if int(product.stock or 0) < qty:
             raise HTTPException(status_code=400, detail=f"Sản phẩm '{product.name}' không đủ tồn kho (Còn {product.stock})")
 
     if coupon and payload.couponCode:
@@ -123,13 +120,11 @@ async def create_order(
         if subtotal < coupon.min_order:
             raise HTTPException(status_code=400, detail=f"Đơn hàng tối thiểu {int(coupon.min_order):,}đ để dùng mã này")
 
-    # Bước 2: trừ phần tồn kho chưa giữ chỗ (nếu đặt trực tiếp không qua giỏ) và tạo dòng đơn hàng
+    # Bước 2: trừ tồn kho nguyên tử trên server và tạo dòng đơn hàng
     items = []
     for product_id, qty in merged.items():
         product = store.get_product(product_id)
-        already_reserved = min(qty, max(0, merged_reserved.get(product_id, 0)))
-        unreserved_need = max(0, qty - already_reserved)
-        product.stock = max(0, int(product.stock) - unreserved_need)
+        product.stock = max(0, int(product.stock) - qty)
         items.append(OrderItem(
             product_id=product_id,
             qty=qty,

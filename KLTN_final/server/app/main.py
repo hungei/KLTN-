@@ -7,6 +7,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 import jwt
 
 from app.api.routes import auth, orders, products, chatbot, admin, reviews, coupons, support, analytics, extra_features, builder_specs, news, payments, promotions
+from app.api.routes.auth import get_current_user
 from app.core.config import settings
 from app.services.chatbot import chat_engine
 import asyncio
@@ -15,7 +16,7 @@ from app.services.sepay_service import process_sepay_webhook, sync_order_payment
 from pydantic import BaseModel, Field
 from app.services.data_store import store
 
-app = FastAPI(title="TechShop API", version="2.0.0")
+app = FastAPI(title="AI Build API", version="2.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -416,34 +417,20 @@ async def subscribe(payload: SubscribeRequest):
     store.add_subscriber(payload.email)
     return {"message": "Subscribed successfully"}
 
+def _sanitize_public_notification(item: dict) -> dict:
+    """Ẩn trường nội bộ (created_by) và chuẩn hóa tên thương hiệu AI Build trước khi trả ra API công khai."""
+    clean = {k: v for k, v in item.items() if k != "created_by"}
+    for field in ("title", "message"):
+        val = clean.get(field)
+        if isinstance(val, str):
+            val = val.replace("TechShop", "AI Build").replace("LaptopAI", "AI Build")
+            clean[field] = val
+    return clean
+
+
 @app.get("/api/notifications")
 @app.get("/api/v1/notifications")
-async def get_notifications(request: Request, user_id: int | None = None):
-    uid = user_id
-    if uid is None:
-        auth_header = (request.headers.get("authorization") or "").strip()
-        if auth_header.lower().startswith("bearer "):
-            token = auth_header[7:].strip()
-            try:
-                payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
-                uid = int(payload.get("sub", 0))
-            except Exception:
-                uid = None
-    return store.get_user_notifications(uid)
-
-
-@app.put("/api/notifications/{noti_id}/read")
-@app.put("/api/v1/notifications/{noti_id}/read")
-async def mark_notification_as_read(noti_id: int):
-    updated = store.update_notification(noti_id, is_read=True)
-    if not updated:
-        return JSONResponse(status_code=404, content={"detail": "Không tìm thấy thông báo"})
-    return updated
-
-
-@app.put("/api/notifications/read-all")
-@app.put("/api/v1/notifications/read-all")
-async def mark_all_notifications_as_read(request: Request):
+async def get_notifications(request: Request):
     uid = None
     auth_header = (request.headers.get("authorization") or "").strip()
     if auth_header.lower().startswith("bearer "):
@@ -453,9 +440,32 @@ async def mark_all_notifications_as_read(request: Request):
             uid = int(payload.get("sub", 0))
         except Exception:
             uid = None
+    raw_items = store.get_user_notifications(uid)
+    return [_sanitize_public_notification(n) for n in raw_items if isinstance(n, dict)]
+
+
+@app.put("/api/notifications/{noti_id}/read")
+@app.put("/api/v1/notifications/{noti_id}/read")
+async def mark_notification_as_read(noti_id: int, current_user=Depends(get_current_user)):
+    target = next((n for n in store.notifications if isinstance(n, dict) and n.get("id") == noti_id), None)
+    if not target:
+        return JSONResponse(status_code=404, content={"detail": "Không tìm thấy thông báo"})
+    owner_id = target.get("user_id")
+    if owner_id is not None and owner_id != current_user.id and current_user.role != "admin":
+        return JSONResponse(status_code=403, content={"detail": "Bạn không có quyền thao tác thông báo này"})
+    updated = store.update_notification(noti_id, is_read=True)
+    if not updated:
+        return JSONResponse(status_code=404, content={"detail": "Không tìm thấy thông báo"})
+    return _sanitize_public_notification(updated)
+
+
+@app.put("/api/notifications/read-all")
+@app.put("/api/v1/notifications/read-all")
+async def mark_all_notifications_as_read(current_user=Depends(get_current_user)):
+    uid = current_user.id
     count = 0
     for n in store.notifications:
-        if isinstance(n, dict) and (n.get("user_id") is None or (uid is not None and n.get("user_id") == uid)):
+        if isinstance(n, dict) and (n.get("user_id") is None or n.get("user_id") == uid):
             if not n.get("is_read"):
                 n["is_read"] = True
                 count += 1
