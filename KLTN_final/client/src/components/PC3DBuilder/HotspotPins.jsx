@@ -8,14 +8,16 @@ import { useState } from 'react'
 import { Html } from '@react-three/drei'
 import { RefreshCw, Search } from 'lucide-react'
 
-// Well-spaced coordinates avoiding any overlapping or clustering
+// Well-spaced 8-part coordinates avoiding any overlapping or clustering
 const HOTSPOT_DEFS = [
-  { id: 'cpu',         label: 'Bộ Xử Lý (CPU)',     pos: [-0.50, 0.44, -0.35], desc: 'Socket AM5 / LGA1700' },
-  { id: 'gpu',         label: 'Card VGA Đồ Họa',   pos: [-0.18, -0.18, 0.14], desc: 'Khe PCIe 5.0 x16' },
-  { id: 'cpu_cooler',  label: 'Tản Nhiệt AIO 360',  pos: [-0.08, 1.00, 0.05],  desc: 'Radiator 360mm & 3 Fan ARGB' },
-  { id: 'ram',         label: 'Bộ Nhớ RAM DDR5',    pos: [-0.10, 0.44, -0.24], desc: 'Kênh đôi Dual-Channel RGB' },
-  { id: 'storage',     label: 'Ổ Cứng SSD M.2',     pos: [-0.46, 0.14, -0.38], desc: 'NVMe PCIe Gen 4x4' },
-  { id: 'psu',         label: 'Bộ Nguồn PSU',       pos: [-0.64, -0.92, 0.25], desc: 'Khoang nguồn ATX 3.0' },
+  { id: 'case',        label: 'Vỏ Case PC',         pos: [-0.92, 0.88, 0.48],  explodeVec: [-0.32, 0.08, 0.22], desc: 'Khung vỏ & luồng gió tản nhiệt' },
+  { id: 'motherboard', label: 'Bo Mạch Chủ',        pos: [-0.78, 0.22, -0.36], explodeVec: [0, 0, 0.08],        desc: 'Nền tảng kết nối toàn hệ thống' },
+  { id: 'cpu',         label: 'Bộ Xử Lý (CPU)',     pos: [-0.50, 0.46, -0.35], explodeVec: [0, 0, 0.22],        desc: 'Socket AM5 / LGA1700' },
+  { id: 'gpu',         label: 'Card VGA Đồ Họa',   pos: [-0.14, -0.18, 0.16], explodeVec: [0, 0, 0.48],        desc: 'Khe PCIe 5.0 x16' },
+  { id: 'cpu_cooler',  label: 'Tản Nhiệt CPU',      pos: [-0.08, 1.00, 0.05],  explodeVec: [0, 0, 0.42],        desc: 'Giải nhiệt CPU tải nặng' },
+  { id: 'ram',         label: 'Bộ Nhớ RAM',         pos: [-0.08, 0.46, -0.24], explodeVec: [0, 0, 0.30],        desc: 'Kênh đôi Dual-Channel' },
+  { id: 'storage',     label: 'Ổ Cứng SSD M.2',     pos: [-0.44, 0.10, -0.34], explodeVec: [0, 0, 0.28],        desc: 'NVMe PCIe Gen 4x4' },
+  { id: 'psu',         label: 'Bộ Nguồn PSU',       pos: [-0.64, -0.92, 0.25], explodeVec: [0, 0, 0.26],        desc: 'Khoang nguồn ATX 3.0' },
 ]
 
 function formatPrice(v) {
@@ -26,6 +28,8 @@ function formatPrice(v) {
 export default function HotspotPins({
   selections = {},
   selectedType = null,
+  hiddenParts = {},
+  explode = 0,
   onSelectPart,
   onChangePart,
   onInspectPart,
@@ -35,13 +39,31 @@ export default function HotspotPins({
 
   if (!visible) return null
 
+  const exp = Math.max(0, Math.min(1, Number(explode) || 0))
+
   return (
     <group>
       {HOTSPOT_DEFS.map((spot) => {
+        if (hiddenParts?.[spot.id]) return null
         const prod = selections[spot.id]
-        const isHdd = /hdd|barracuda|wd.*green/i.test(prod?.name || '')
-        const spotPos = spot.id === 'storage' && isHdd ? [0.35, -0.92, 0.20] : spot.pos
-        const prodLabel = spot.id === 'storage' && isHdd ? 'Ổ Cứng HDD 3.5"' : spot.label
+        const prodName = prod?.name || ''
+        const isHdd = /hdd|barracuda|wd.*green/i.test(prodName)
+        const basePos = spot.id === 'storage' && isHdd ? [0.35, -0.92, 0.20] : spot.pos
+        const ev = spot.explodeVec || [0, 0, 0]
+        const spotPos = [
+          basePos[0] + ev[0] * exp,
+          basePos[1] + ev[1] * exp,
+          basePos[2] + ev[2] * exp,
+        ]
+        let prodLabel = spot.label
+        if (spot.id === 'storage' && isHdd) prodLabel = 'Ổ Cứng HDD 3.5"'
+        else if (spot.id === 'cpu_cooler') {
+          prodLabel = /aio|nước|water|liquid|360|240|kraken/i.test(prodName)
+            ? 'Tản Nhiệt Nước AIO'
+            : 'Tản Nhiệt Khí CPU'
+        } else if (spot.id === 'ram') {
+          prodLabel = /ddr4/i.test(prodName) ? 'Bộ Nhớ RAM DDR4' : 'Bộ Nhớ RAM DDR5'
+        }
         const isHovered = hoveredId === spot.id
         const isSelected = selectedType === spot.id
         const isTopPin = spotPos[1] > 0.4

@@ -1391,6 +1391,8 @@ export default function PC3DViewer({
               <HotspotPins
                 selections={visualSelections}
                 selectedType={selectedType}
+                hiddenParts={hiddenParts}
+                explode={explode}
                 onSelectPart={focusPart}
                 onChangePart={onPartClick}
                 onInspectPart={handleInspect}
