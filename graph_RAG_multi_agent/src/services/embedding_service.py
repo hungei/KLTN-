@@ -6,7 +6,6 @@ to perform semantic search against Neo4j Vector Indexes.
 from __future__ import annotations
 
 import os
-import time
 from typing import List, Optional, Dict
 from dotenv import load_dotenv
 

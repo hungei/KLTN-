@@ -1,7 +1,7 @@
 """Helper calculation and scoring utilities."""
 from __future__ import annotations
 
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Dict, Any, List, Optional
 from src.database.cypher_queries import (
     get_component_by_name,
     get_compatible_mainboards,
@@ -17,7 +17,6 @@ from src.database.cypher_queries import (
     check_cooler_case_compatibility,
     check_cooler_cpu_compatibility,
     check_psu_gpu_compatibility,
-    check_physical_hardware_synergy,
     validate_pc_build_rules,
 )
 

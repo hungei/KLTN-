@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Optional, Set
+from typing import Any, Dict, Optional, Set
 
 HIGH_TDP_CPU_MARKERS = (
     "12600k", "13600k", "14600k", "13600", "14600",

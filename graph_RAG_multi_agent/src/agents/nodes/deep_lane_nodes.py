@@ -15,7 +15,6 @@ from src.database.cypher_queries import (
     get_gpu_candidates_for_workload,
     get_cpu_candidates_for_workload,
     check_cpu_mainboard_compatibility,
-    check_mainboard_ram_compatibility,
     check_cpu_gpu_bottleneck,
     check_mainboard_case_compatibility,
     check_cooler_case_compatibility,
@@ -23,10 +22,9 @@ from src.database.cypher_queries import (
     check_psu_gpu_compatibility,
     check_physical_hardware_synergy,
     calculate_cpu_performance_index,
-    calculate_gpu_workload_capability,
     is_ram_kit,
 )
-from src.services.workload_analyzer import analyze_workload, analyze_workload_dynamic, WorkloadProfile
+from src.services.workload_analyzer import analyze_workload, analyze_workload_dynamic
 from src.agents.nodes.helpers import (
     get_component_price,
     _get_comp_price,

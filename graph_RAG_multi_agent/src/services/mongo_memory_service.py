@@ -11,7 +11,6 @@ import time
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 from src.database.mongo_connection import mongo_db
-from src.database.cypher_queries import normalize_model_spacing
 
 # Danh sách các định danh đại diện cho khách vãng lai / chưa đăng nhập
 GUEST_IDENTIFIERS = {

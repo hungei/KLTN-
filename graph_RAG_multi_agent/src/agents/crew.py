@@ -10,7 +10,6 @@ Pipeline:
 """
 
 import asyncio
-import os
 import re
 from typing import Optional, Any
 
@@ -18,7 +17,6 @@ from crewai import Task, Crew, Process
 from dotenv import load_dotenv
 
 from src.agents.definition import (
-    create_candidate_proposer,
     create_performance_proposer,
     create_value_proposer,
     create_system_evaluator_critic,
@@ -32,21 +30,15 @@ from src.services.workload_analyzer import (
     format_clarification_advisory,
 )
 
-from src.database.cypher_queries import get_component_by_name
-
 load_dotenv()
 
 
 from src.agents.nodes.helpers import (
     _reconcile_markdown_prices,
-    _get_clean_price,
     validate_and_repair_build,
     render_deterministic_markdown_table,
 )
 
-
-
-import time
 import logging
 from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_exception_type
 

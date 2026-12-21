@@ -1,7 +1,7 @@
 import os
 import time
 import asyncio
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional
 from fastapi import FastAPI, HTTPException, Header
 from fastapi.responses import HTMLResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,7 +9,6 @@ from dotenv import load_dotenv
 
 from src.api.schemas import ChatRequest, ChatResponse
 from src.database.connection import neo4j_db
-from src.database.mongo_connection import mongo_db
 from src.agents.crew import run_graphrag_crew
 from src.agents.langgraph_workflow import run_langgraph_pipeline, run_hybrid_orchestrator
 from src.agents.memory import agent_memory
