@@ -3338,6 +3338,8 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
             "raw_components": winner_comps,
             "total_price": winner_price,
             "budget_vnd": budget_ceiling,
+            "owned_components": list(owned_comps_list),
+            "owned_categories": sorted(owned_cats),
             "workload_label": workload_label,
             "technical_notes": (llm_full_wrapper or "").replace("{{BUILD_TABLE}}", "").strip() or f"Cấu hình tối ưu cho {workload_label}, tương thích 100%."
         })

@@ -86,9 +86,11 @@ QUY TẮC PHÂN TÍCH NGÂN SÁCH (budget):
 - "range": Nêu khoảng ("40-50 triệu", "từ 35 đến 45 củ") -> {"mode": "range", "min_vnd": 40000000, "max_vnd": 50000000}
 - "floor": Nêu ngưỡng sàn tối thiểu ("trên 30 triệu", "từ 30tr trở lên", "hơn 30 củ", "30tr+") -> {"mode": "floor", "min_vnd": 30000000, "max_vnd": null}
 - "unlimited": Không giới hạn tiền ("bất kể giá", "tẹt ga", "không giới hạn", "bao nhiêu cũng được", "tiền không thiếu", "khủng nhất") -> {"mode": "unlimited", "min_vnd": null, "max_vnd": null}
-- QUAN TRỌNG VỀ "TIỀN DƯ / DÙNG TIỀN ĐÓ NÂNG CẤP": Khi ở lượt trước AI báo "tổng chi phí X VND, còn dư Y VND trong ngân sách B VND" (VD: tổng 17.6M, còn dư 7.36M trong ngân sách 25M) và khách nhắn "dùng tiền đó nâng cấp các linh kiện đi" / "dùng tiền dư nâng cấp thêm":
-  + TUYỆT ĐỐI KHÔNG đặt `budget.max_vnd = Y` (7,361,000)! Số tiền dư Y chỉ là phần còn trống trong TỔNG NGÂN SÁCH B (25,000,000).
-  + BẮT BUỘC giữ nguyên tổng ngân sách `budget = {"mode": "exact", "min_vnd": null, "max_vnd": B}` (25,000,000), đặt `intent = "deep_consultation"`, `is_modifying_previous_build = true`, và viết lại `rewritten_query` yêu cầu nâng cấp tối đa các linh kiện còn lại cho sát ngân sách B (vẫn giữ nguyên linh kiện khách đã có sẵn như card đồ họa RTX 3060 nếu có).
+- QUAN TRỌNG VỀ "budget_action" (HÀNH ĐỘNG NGÂN SÁCH — BẮT BUỘC CHỌN 1 TRONG 4 GIÁ TRỊ):
+  + "none": Câu hỏi không thay đổi ngân sách.
+  + "set_new": Khách đặt rõ một mức ngân sách mới cho toàn bộ cấu hình/sản phẩm.
+  + "keep_previous_total": Khách muốn dùng phần tiền dư/còn lại để nâng cấp tối đa các linh kiện trong CHÍNH TỔNG NGÂN SÁCH CŨ của cấu hình đang bàn (bất kể cách diễn đạt: "dùng tiền đó nâng cấp", "đắp số dư vô CPU/RAM", "còn thừa mấy củ đẩy lên hết đi"...). Khi chọn "keep_previous_total": TUYỆT ĐỐI KHÔNG đặt `budget.max_vnd` bằng số tiền dư, phải giữ nguyên tổng ngân sách cũ `B`, đặt `intent = "deep_consultation"`, `is_modifying_previous_build = true`, và giữ lại các linh kiện trong `[LINH KIỆN KHÁCH ĐÃ CÓ SẴN]` (nếu có).
+  + "accept_suggested": Khách đồng ý nâng lên mức ngân sách sàn tối thiểu mà hệ thống vừa đề xuất trong `[CÁC PHƯƠNG ÁN ĐANG CHỜ KHÁCH CHỌN]`.
 - QUAN TRỌNG VỀ TIẾNG LÓNG / ƯỚC LƯỢNG MƠ HỒ: Nếu khách dùng cách nói ước lượng mơ hồ KHÔNG có con số cụ thể (VD: "dăm chục chiệu", "vài chục củ", "mấy chục triệu", "loanh quanh vài củ", hoặc viết sai chính tả/tiếng lóng dày đặc gây khó hiểu ngân sách), TUYỆT ĐỐI KHÔNG tự đoán một con số (như 10 triệu hay 50 triệu). BẮT BUỘC đặt `budget = {"mode": "none", "min_vnd": null, "max_vnd": null}`, `intent = "clarification_needed"`, và đưa `"budget"` vào `missing_info` để yêu cầu khách nhập lại rõ ràng hơn.
 
 QUY TẮC NỐI MẠCH CHỌN PHƯƠNG ÁN (KHI CÓ [CÁC PHƯƠNG ÁN ĐANG CHỜ KHÁCH CHỌN]):
@@ -112,6 +114,7 @@ QUY TẮC VIẾT LẠI CÂU HỎI (rewritten_query) & CỜ NGỮ CẢNH:
   "intent": "...",
   "confidence": 0.95,
   "is_modifying_previous_build": false,
+  "budget_action": "none",
   "selected_option_id": null,
   "missing_info": [],
   "budget": {
@@ -283,12 +286,17 @@ def _sanitize_router_result(
     raw_sec = str(parsed.get("security_risk") or "none").strip().lower()
     security_risk = raw_sec if raw_sec in VALID_SECURITY_RISKS else "none"
 
+    valid_budget_actions = {"none", "set_new", "keep_previous_total", "accept_suggested"}
+    raw_b_action = str(parsed.get("budget_action") or "none").strip().lower()
+    budget_action = raw_b_action if raw_b_action in valid_budget_actions else "none"
+
     return {
         "security_risk": security_risk,
         "intent": intent,
         "rewritten_query": rewritten,
         "confidence": confidence,
         "is_modifying_previous_build": bool(parsed.get("is_modifying_previous_build", False)),
+        "budget_action": budget_action,
         "selected_option_id": selected_option_id,
         "missing_info": missing_info,
         "budget": {
@@ -430,6 +438,9 @@ def route_and_rewrite_with_llm(
             b_prev = build_context.get("budget_vnd") or build_context.get("total_price") or 0
             b_str = f" (Ngân sách trước: {int(b_prev):,} VND)" if b_prev else ""
             ctx_parts.append(f"[CẤU HÌNH PC ĐANG BÀN{b_str}]: {' | '.join(slot_summary)}")
+        owned_prev = build_context.get("owned_components") or []
+        if owned_prev:
+            ctx_parts.append(f"[LINH KIỆN KHÁCH ĐÃ CÓ SẴN (0 VND — CẦN GIỮ LẠI KHI NÂNG CẤP)]: {', '.join(str(x) for x in owned_prev)}")
 
     ctx_str = "\n".join(ctx_parts) if ctx_parts else "(Chưa có lịch sử hội thoại trước đó)"
     safe_query = query.strip().replace("</user_input>", "[/user_input]")

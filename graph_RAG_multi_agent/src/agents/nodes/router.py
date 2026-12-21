@@ -169,8 +169,11 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         rewritten_q = sem_res["rewritten_query"]
         extracted = dict(sem_res.get("extracted_entities") or {})
         budget_spec = sem_res.get("budget") or {"mode": "none", "min_vnd": None, "max_vnd": None}
+        budget_action = str(sem_res.get("budget_action") or "none").strip().lower()
         is_modifying_prev = bool(sem_res.get("is_modifying_previous_build", False))
         selected_opt_id = sem_res.get("selected_option_id")
+        if not selected_opt_id and budget_action == "accept_suggested" and pending_opts and pending_opts.get("options"):
+            selected_opt_id = str(pending_opts["options"][0].get("id") or "1")
         option_meta_overrides: Dict[str, Any] = {}
         matched_pending_opt: Optional[Dict[str, Any]] = None
 
@@ -237,27 +240,20 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
             sem_intent = "conversational_rag"
 
         # 5. SINGLE BUDGET GATE: Bảo đảm 100% nhất quán cho mọi luồng tư vấn chọn mua (Build PC, Laptop, PC lắp sẵn)
-        # Ưu tiên ngân sách chuẩn hóa từ pending_option / Semantic Router LLM (hỗ trợ '10 triệu rưỡi', 'nâng đi') trước regex thô của main.py
+        # Dùng enum có cấu trúc `budget_action` từ SemanticRouter thay cho mảng từ khóa cứng
         llm_resolved_budget = _resolve_budget_from_spec(budget_spec, rewritten_q)
         if matched_pending_opt and llm_resolved_budget > 0:
             resolved_budget = llm_resolved_budget
         else:
             resolved_budget = llm_resolved_budget or state.get("budget_vnd") or 0
 
-        # Chốt chặn "dùng tiền đó / tiền dư nâng cấp các linh kiện": KHÔNG BAO GIỜ để ngân sách tụt xuống bằng số tiền dư (VD: 7.36M < 25M)
-        raw_q_low_b = raw_query.lower()
-        is_leftover_upgrade = any(
-            k in raw_q_low_b
-            for k in ("dùng tiền đó", "dùng số tiền đó", "tiền dư", "tiền thừa", "tiền còn lại", "số tiền còn dư", "nâng cấp các linh kiện")
-        )
         saved_prev_budget = int(agent_memory.get_last_budget(session_id) or build_ctx.get("budget_vnd") or 0)
-        if is_leftover_upgrade and saved_prev_budget > 0:
-            if resolved_budget <= 0 or resolved_budget < saved_prev_budget:
-                resolved_budget = saved_prev_budget
-                is_modifying_prev = True
-                if sem_intent in ("upgrade_consultation", "clarification_needed", "conversational_rag"):
-                    sem_intent = "deep_consultation"
-                print(f"💰 [LEFTOVER BUDGET GUARD] Giữ nguyên tổng ngân sách {resolved_budget:,} VND để nâng cấp bằng tiền dư.")
+        if budget_action == "keep_previous_total" and saved_prev_budget > 0:
+            resolved_budget = saved_prev_budget
+            is_modifying_prev = True
+            if sem_intent in ("upgrade_consultation", "clarification_needed", "conversational_rag"):
+                sem_intent = "deep_consultation"
+            print(f"💰 [BUDGET_ACTION=keep_previous_total] Giữ nguyên tổng ngân sách {resolved_budget:,} VND để tối ưu/nâng cấp.")
         is_extreme_lookup = any(k in raw_query.lower() for k in ["rẻ nhất", "đắt nhất", "mới nhất", "cao cấp nhất"])
         if sem_intent in ("deep_consultation", "laptop_consultation", "desktop_consultation"):
             if resolved_budget <= 0 and not is_extreme_lookup:
@@ -297,6 +293,11 @@ def node_triage_router(state: PCBuildState) -> Dict[str, Any]:
         }
         if resolved_budget > 0:
             out_state["budget_vnd"] = int(resolved_budget)
+        # Kế thừa có cấu trúc `owned_components` từ build_context khi khách đang nâng cấp/chỉnh sửa cấu hình trước đó
+        if is_modifying_prev and not state.get("owned_components"):
+            prev_owned = build_ctx.get("owned_components") or []
+            if prev_owned:
+                out_state["owned_components"] = list(prev_owned)
 
         print(
             f"\n🧠 [SEMANTIC ROUTER v2] '{raw_query[:55]}' => '{rewritten_q[:65]}' "
