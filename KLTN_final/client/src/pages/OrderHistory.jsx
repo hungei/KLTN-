@@ -429,6 +429,12 @@ function OrderItemCard({ order, onStatusChange, onRefreshOrders }) {
             setShowQrModal(false)
             onRefreshOrders?.()
           }}
+          onCancelled={(oid) => {
+            setShowQrModal(false)
+            setLocalStatus('cancelled')
+            onStatusChange?.(oid, 'cancelled')
+            onRefreshOrders?.()
+          }}
           onSuccess={() => {
             setShowQrModal(false)
             onRefreshOrders?.()
@@ -444,6 +450,8 @@ export default function OrderHistory() {
   const [orders, setOrders] = useState(null)
   const [error, setError] = useState(null)
   const [statusFilter, setStatusFilter] = useState('all')
+  const [currentPage, setCurrentPage] = useState(1)
+  const ORDERS_PER_PAGE = 4
 
   const fetchOrders = () => {
     getMyOrders()
@@ -475,10 +483,21 @@ export default function OrderHistory() {
   }
 
   const filteredOrders = useMemo(() => {
-    const list = orders ? [...orders].reverse() : []
+    const list = orders ? [...orders].sort((a, b) => Number(b.id || 0) - Number(a.id || 0)) : []
     if (statusFilter === 'all') return list
     return list.filter(o => o.status === statusFilter)
   }, [orders, statusFilter])
+
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / ORDERS_PER_PAGE))
+  const safePage = Math.min(currentPage, totalPages)
+  const paginatedOrders = useMemo(() => {
+    const start = (safePage - 1) * ORDERS_PER_PAGE
+    return filteredOrders.slice(start, start + ORDERS_PER_PAGE)
+  }, [filteredOrders, safePage])
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [statusFilter])
 
   if (!orders && !error) return <Loading />
 
@@ -549,15 +568,61 @@ export default function OrderHistory() {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
-          {filteredOrders.map(order => (
-            <OrderItemCard
-              key={order.id}
-              order={order}
-              onStatusChange={handleStatusChange}
-              onRefreshOrders={fetchOrders}
-            />
-          ))}
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
+            {paginatedOrders.map(order => (
+              <OrderItemCard
+                key={order.id}
+                order={order}
+                onStatusChange={handleStatusChange}
+                onRefreshOrders={fetchOrders}
+              />
+            ))}
+          </div>
+
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-xs text-slate-600 dark:text-slate-400 shadow-2xs">
+              <span>
+                Hiển thị <b>{(safePage - 1) * ORDERS_PER_PAGE + 1}</b>–<b>{Math.min(safePage * ORDERS_PER_PAGE, filteredOrders.length)}</b> trên tổng <b>{filteredOrders.length}</b> đơn hàng
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => { setCurrentPage(p => Math.max(1, p - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  ← Trước
+                </button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1)
+                  .filter(p => p === 1 || p === totalPages || Math.abs(p - safePage) <= 1)
+                  .map((p, idx, arr) => (
+                    <React.Fragment key={p}>
+                      {idx > 0 && p - arr[idx - 1] > 1 && <span className="px-1 text-slate-400">…</span>}
+                      <button
+                        type="button"
+                        onClick={() => { setCurrentPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
+                        className={`h-8 min-w-[32px] px-2 rounded-lg font-bold transition-colors cursor-pointer ${
+                          p === safePage
+                            ? 'bg-sky-500 text-white shadow-2xs'
+                            : 'border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    </React.Fragment>
+                  ))}
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => { setCurrentPage(p => Math.min(totalPages, p + 1)); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  Sau →
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

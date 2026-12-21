@@ -26,7 +26,7 @@ import api from '../../services/api.js'
  *   sang PHIẾU XÁC NHẬN ĐƠN HÀNG ĐÃ THANH TOÁN (Paid Order Receipt Voucher) kèm mã giao dịch SePay,
  *   chi tiết mặt hàng và nút xem/in Hóa đơn VAT điện tử.
  */
-export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
+export default function VietQRModal({ isOpen, onClose, order, onSuccess, onCancelled }) {
   const { addToast } = useToast()
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -242,7 +242,8 @@ export default function VietQRModal({ isOpen, onClose, order, onSuccess }) {
     try {
       await cancelOrder(orderId)
       addToast(`Đã hủy đơn hàng #${orderId} thành công`, 'info')
-      if (onClose) onClose()
+      if (onCancelled) onCancelled(orderId)
+      else if (onClose) onClose()
     } catch (e) {
       addToast(e?.response?.data?.detail || 'Không thể hủy giao dịch lúc này', 'error')
     } finally {

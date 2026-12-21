@@ -861,6 +861,11 @@ export default function Checkout() {
             setQrModalOpen(false)
             addToast(`Đơn hàng #${placedOrder.id} đang chờ thanh toán. Bạn có thể mở lại mã QR bất cứ lúc nào.`, 'info')
           }}
+          onCancelled={() => {
+            setQrModalOpen(false)
+            setPlacedOrder(null)
+            nav('/orders', { replace: true })
+          }}
           onSuccess={(ord) => {
             setQrModalOpen(false)
             addToast('Xác nhận thanh toán thành công! Đang chuyển đến đơn hàng của bạn...', 'success')
