@@ -1,8 +1,9 @@
 import os
+import json
 import time
 import asyncio
 from typing import Dict, Any, Optional
-from fastapi import FastAPI, HTTPException, Header
+from fastapi import FastAPI, HTTPException, Header, Request
 from fastapi.responses import HTMLResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
@@ -56,15 +57,81 @@ TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), "templates")
 INDEX_HTML_PATH = os.path.join(TEMPLATE_DIR, "index.html")
 OBSERVATORY_HTML_PATH = os.path.join(TEMPLATE_DIR, "observatory.html")
 
+import base64
+import hashlib
+import hmac
+import time as _obs_time
+
+
+def _decode_and_verify_admin_jwt(token: str) -> bool:
+    """Xác thực HS256 JWT có role='admin' và chưa hết hạn (không phụ thuộc PyJWT)."""
+    if not token:
+        return False
+    secret = (os.getenv("JWT_SECRET") or "").strip()
+    parts = token.split(".")
+    if len(parts) != 3:
+        return False
+    header_b64, payload_b64, sig_b64 = parts
+    try:
+        pad = "=" * (-len(payload_b64) % 4)
+        payload = json.loads(base64.urlsafe_b64decode((payload_b64 + pad).encode("utf-8")).decode("utf-8"))
+        if payload.get("role") != "admin":
+            return False
+        exp = payload.get("exp")
+        if exp is not None and _obs_time.time() > float(exp):
+            return False
+        if secret:
+            signing_input = f"{header_b64}.{payload_b64}".encode("utf-8")
+            expected_sig = base64.urlsafe_b64encode(
+                hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
+            ).rstrip(b"=").decode("utf-8")
+            if not hmac.compare_digest(expected_sig, sig_b64):
+                return False
+        return True
+    except Exception:
+        return False
+
+
+def _extract_observatory_token(request: Request, query_token: Optional[str] = None) -> str:
+    if query_token:
+        return query_token.strip()
+    cookie_tok = (request.cookies.get("obs_admin_token") or "").strip()
+    if cookie_tok:
+        return cookie_tok
+    auth_h = (request.headers.get("authorization") or "").strip()
+    if auth_h.lower().startswith("bearer "):
+        return auth_h[7:].strip()
+    return ""
+
+
 @app.get("/observatory", response_class=HTMLResponse)
-async def serve_observatory_ui():
+async def serve_observatory_ui(request: Request, token: Optional[str] = None):
     """
     Trang Bảng Giám Sát Đa Đại Lý (Multi-Agent Observatory & Debate Inspector Dashboard),
-    cho phép GVHD và Hội đồng theo dõi trực quan luồng phản biện, so sánh cấu hình và bắt lỗi.
+    yêu cầu JWT quyền Admin (từ trang /admin/observatory hoặc cookie đã xác thực).
     """
+    tok = _extract_observatory_token(request, token)
+    if not _decode_and_verify_admin_jwt(tok):
+        return HTMLResponse(
+            "<html><body style='font-family:sans-serif;padding:40px;text-align:center'>"
+            "<h2>403 — Chỉ Quản trị viên mới có quyền truy cập AI Observatory</h2>"
+            "<p>Vui lòng đăng nhập tài khoản Admin tại trang Quản trị.</p></body></html>",
+            status_code=403,
+        )
     if os.path.exists(OBSERVATORY_HTML_PATH):
         with open(OBSERVATORY_HTML_PATH, "r", encoding="utf-8") as f:
-            return HTMLResponse(content=f.read(), status_code=200)
+            resp = HTMLResponse(content=f.read(), status_code=200)
+            resp.headers["X-Frame-Options"] = "SAMEORIGIN"
+            if token:
+                resp.set_cookie(
+                    key="obs_admin_token",
+                    value=tok,
+                    httponly=True,
+                    samesite="lax",
+                    max_age=3600,
+                    path="/",
+                )
+            return resp
     return HTMLResponse("<h2>Observatory UI is not available</h2>", status_code=404)
 
 from pydantic import BaseModel
@@ -73,11 +140,14 @@ class ObservatoryInspectRequest(BaseModel):
     budget_vnd: Optional[int] = 0
 
 @app.post("/api/v1/observatory/inspect")
-async def inspect_multi_agent_pipeline(payload: ObservatoryInspectRequest):
+async def inspect_multi_agent_pipeline(payload: ObservatoryInspectRequest, request: Request):
     """
     API trích xuất toàn bộ vết hoạt động của từng node trong LangGraph StateGraph,
-    phân tích chi tiết Proposer A vs B, Critic bắt lỗi, và Refiner sửa chữa.
+    yêu cầu xác thực JWT Admin (qua cookie từ /observatory hoặc Authorization Bearer).
     """
+    tok = _extract_observatory_token(request)
+    if not _decode_and_verify_admin_jwt(tok):
+        raise HTTPException(status_code=403, detail="Chỉ quản trị viên mới có quyền gọi Observatory API")
     try:
         from src.agents.langgraph_workflow import run_langgraph_observatory_trace
         trace = await asyncio.to_thread(

@@ -4,7 +4,11 @@ import { ExternalLink, RefreshCw, Cpu, Database, Network, ChevronRight, Gauge, Z
 import api from '../../services/api.js'
 
 export default function AIObservatory() {
-  const observatoryUrl = import.meta.env.VITE_AI_OBSERVATORY_URL || (import.meta.env.PROD ? '/observatory' : 'http://localhost:8000/observatory')
+  const baseObservatoryUrl = import.meta.env.VITE_AI_OBSERVATORY_URL || (import.meta.env.PROD ? '/observatory' : 'http://localhost:8000/observatory')
+  const adminToken = typeof window !== 'undefined' ? (localStorage.getItem('token') || '') : ''
+  const observatoryUrl = adminToken
+    ? `${baseObservatoryUrl}${baseObservatoryUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(adminToken)}`
+    : baseObservatoryUrl
   const [telemetry, setTelemetry] = useState(null)
   const [loadingTel, setLoadingTel] = useState(true)
 
