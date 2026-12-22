@@ -311,8 +311,8 @@ def search_components_catalog(
     else:
         order_stmt = "ORDER BY coalesce(n.price_vnd, n.price, 0) ASC"
 
-    # Khi sort_by="latest" hoặc cần khử trùng lặp, lấy tập ứng viên rộng hơn rồi xếp hạng theo thế hệ kiến trúc thật
-    fetch_limit = max(limit * 6, 40) if sort_by == "latest" else max(limit * 2, limit + 5)
+    # Khi sort_by="latest" hoặc "diverse", lấy tập ứng viên rộng hơn để xếp hạng theo thế hệ hoặc rải đều dải giá
+    fetch_limit = max(limit * 6, 48) if sort_by in ("latest", "diverse") else max(limit * 2, limit + 5)
     params["fetch_limit"] = fetch_limit
 
     query = f"""
@@ -338,6 +338,14 @@ def search_components_catalog(
         if r.get("graph_brand") and not comp.get("brand"):
             comp["brand"] = r["graph_brand"]
         output.append(comp)
+
+    if sort_by == "diverse" and len(output) > limit:
+        # Stratified Diversity Sampling: lấy mẫu rải đều từ rẻ -> trung -> cao để bao phủ mọi tiểu loại & phân khúc
+        # (VD: tản khí + tản nước, laptop mỏng nhẹ + gaming, chuột văn phòng + gaming) cho truy vấn cảm tính.
+        n_total = len(output)
+        step = (n_total - 1) / max(1, limit - 1)
+        picked_indices = sorted({min(n_total - 1, int(round(i * step))) for i in range(limit)})
+        return [output[i] for i in picked_indices]
 
     if sort_by == "latest" and output:
         def _generation_rank(c: Dict[str, Any]) -> tuple:

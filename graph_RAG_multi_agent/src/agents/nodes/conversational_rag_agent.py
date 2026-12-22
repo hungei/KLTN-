@@ -34,9 +34,12 @@ Nhiệm vụ: Đọc câu hỏi của khách hàng và chọn 0 đến 3 công c
 DANH SÁCH CÔNG CỤ:
 1. "count_catalog": Dùng khi khách hỏi SỐ LƯỢNG mặt hàng/sản phẩm (VD: "dòng i5 có mấy mặt hàng", "có bao nhiêu card RTX").
    Args: {"category": "CPU|GPU|Mainboard|RAM|PSU|Cooler|Case|Storage|Laptop|null", "keyword": "từ khóa ngắn như i5, rtx, asus, ddr5 hoặc null"}
-2. "search_catalog": Dùng khi khách hỏi sản phẩm mới nhất/rẻ nhất/đắt nhất/liệt kê/tìm theo tên hoặc hãng.
-   Args: {"category": "CPU|GPU|Mainboard|RAM|PSU|Cooler|Case|Storage|Monitor|Mouse|Keyboard|Audio|Laptop|Desktop|null", "keyword": "tên model hoặc hãng ngắn gọn (VD: nvidia, amd, intel, rtx 4060, ddr5) hoặc null", "sort_by": "latest|price_asc|price_desc|score", "max_price": 0, "limit": 5}
-   (Lưu ý: dùng sort_by="latest" khi khách hỏi "mới nhất / đời mới nhất / thế hệ mới nhất"; dùng sort_by="price_desc" khi hỏi "đắt nhất / cao cấp nhất"; dùng sort_by="price_asc" khi hỏi "rẻ nhất".)
+2. "search_catalog": Dùng khi khách hỏi sản phẩm mới nhất/rẻ nhất/đắt nhất/liệt kê/tìm theo tên, hãng HOẶC tìm theo nhu cầu cảm tính (VD: "bàn phím gõ êm", "chuột nhẹ cho nữ", "laptop pin trâu mỏng nhẹ", "tản nhiệt chạy êm buổi tối", "màn hình chuẩn màu").
+   Args: {"category": "CPU|GPU|Mainboard|RAM|PSU|Cooler|Case|Storage|Monitor|Mouse|Keyboard|Audio|Laptop|Desktop|null", "keyword": "CHỈ điền tên hãng, mã model hoặc chuẩn kỹ thuật cứng (VD: nvidia, asus, rtx 4060, ddr5, oled, air, liquid) hoặc null", "sort_by": "diverse|latest|price_asc|price_desc|score", "max_price": 0, "limit": 10}
+   QUY TẮC TÁCH BỘ LỌC CỨNG vs CẢM TÍNH:
+   - TUYỆT ĐỐI KHÔNG đưa tính từ cảm tính/mô tả ngữ cảnh (như "êm", "yên tĩnh", "buổi tối", "nhẹ", "đẹp", "pin trâu", "bền", "cho nữ", "văn phòng", "chơi game mượt") vào trường "keyword" vì tên sản phẩm trong kho không chứa các từ này.
+   - Khi khách tìm theo cảm tính/nhu cầu mô tả -> đặt "keyword": null (hoặc chỉ giữ từ kỹ thuật cứng như "air"/"liquid"/"oled"), đặt "sort_by": "diverse", "limit": 12 để lấy tập mẫu đa dạng nhiều phân khúc rồi chọn lọc theo đúng nhu cầu khách.
+   - Dùng sort_by="latest" khi hỏi "mới nhất / đời mới nhất"; "price_desc" khi hỏi "đắt nhất / cao cấp nhất"; "price_asc" khi hỏi "rẻ nhất".
 3. "lookup_sku": Dùng khi khách hỏi theo mã sản phẩm / SKU (VD: "#P00105", "260801015", "CPU-INTEL-12400F").
    Args: {"sku": "mã sku"}
 4. "search_store_policy": Dùng khi khách hỏi thông tin/chính sách cửa hàng AI Build (địa chỉ, chi nhánh, bãi đậu xe, giờ mở cửa, bảo hành, đổi trả, trả góp, thanh toán, giao hàng, tích điểm, voucher, liên hệ).
@@ -327,9 +330,10 @@ def _execute_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     if name == "search_catalog":
         cat = args.get("category") or None
         kw = args.get("keyword") or None
-        sort_by = args.get("sort_by") or "score"
+        sort_by = args.get("sort_by") or "diverse"
         max_price = int(args.get("max_price") or 0) or None
-        limit = min(int(args.get("limit") or 5), 8)
+        max_cap = 12 if (sort_by == "diverse" or not kw) else 8
+        limit = min(int(args.get("limit") or (12 if not kw else 6)), max_cap)
         # Khi duyệt gợi ý theo ngân sách (VD: laptop tầm 13 triệu) mà không có keyword -> ưu tiên mẫu sát ngân sách nhất (price_desc) thay vì lôi đồ giá siêu rẻ lên đầu
         effective_sort = sort_by
         if max_price and max_price >= 1_000_000 and not kw and sort_by == "price_asc":
@@ -364,17 +368,17 @@ def _execute_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
                         + _format_products_block(comps_near)
                     ),
                 }
-        # Nếu tìm theo category + keyword mà không khớp (thường do LLM truyền kèm tính từ mô tả như 'êm', 'yên tĩnh', 'đẹp'...),
-        # tự động trả các mẫu thực tế trong cùng category để LLM tư vấn đúng hàng đang có thay vì báo 'hết hàng/không có'.
+        # Nếu tìm theo category + keyword mà không khớp (thường do từ khóa mang tính cảm tính/mô tả như 'êm', 'nhẹ', 'pin trâu', 'cho nữ'...),
+        # tự động lấy mẫu đa dạng (stratified diverse) trong cùng category để LLM dùng tri thức phần cứng chọn lọc đúng hàng đang có.
         if cat and kw:
-            comps_cat = search_components_catalog(category=cat, keyword=None, max_price=max_price, sort_by=effective_sort, limit=limit)
+            comps_cat = search_components_catalog(category=cat, keyword=None, max_price=max_price, sort_by="diverse", limit=12)
             if comps_cat:
                 return {
                     "tool": "search_catalog",
                     "found": True,
                     "products": comps_cat,
                     "summary": (
-                        f"Các mẫu {cat} thực tế hiện có trong kho AI Build (lọc rộng theo danh mục {cat} do từ khóa '{kw}' mang tính mô tả):\n"
+                        f"Tập mẫu {cat} đa dạng phân khúc hiện có trong kho AI Build (hãy chọn 2–4 mẫu phù hợp nhất với tiêu chí '{kw}' của khách và giải thích rõ lý do):\n"
                         + _format_products_block(comps_cat)
                     ),
                 }
