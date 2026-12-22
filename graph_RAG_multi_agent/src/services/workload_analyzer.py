@@ -1067,18 +1067,22 @@ def format_infeasible_budget_advisory(feasibility: Dict[str, Any], reference_bui
     ]
 
     if reference_build and isinstance(reference_build, list) and len(reference_build) > 0:
+        from urllib.parse import quote
         lines.append("")
         lines.append("#### 📋 CẤU HÌNH THAM KHẢO TỐI THIỂU THỰC TẾ TRONG KHO (GIÁ TỐT NHẤT):")
-        lines.append("| Linh kiện | Tên sản phẩm | Đơn giá tham khảo |")
-        lines.append("| :--- | :--- | :--- |")
+        lines.append("| STT | Loại | Tên sản phẩm | Đơn giá |")
+        lines.append("| :---: | :--- | :--- | :---: |")
         total_ref = 0
-        for comp in reference_build:
+        for idx, comp in enumerate(reference_build, 1):
             cat = comp.get("category", "Linh kiện")
             name = comp.get("name", "N/A")
-            price = comp.get("price_vnd", 0)
+            sku = str(comp.get("sku") or "").strip()
+            price = int(comp.get("price_vnd", 0) or 0)
             total_ref += price
-            lines.append(f"| **{cat}** | {name} | {price:,} VNĐ |")
-        lines.append(f"| **TỔNG CỘNG** | **Dàn 8 linh kiện đạt chuẩn tối thiểu** | **{total_ref:,} VNĐ** |")
+            q_val = quote(sku if sku else name, safe="")
+            linked_name = f"[{name}](/products?q={q_val})"
+            lines.append(f"| {idx} | **{cat}** | {linked_name} | {price:,} VNĐ |")
+        lines.append(f"| | **TỔNG CỘNG** | **Dàn {len(reference_build)} linh kiện đạt chuẩn tối thiểu** | **{total_ref:,} VNĐ** |")
 
     return "\n".join(lines)
 
