@@ -47,6 +47,8 @@ DANH SÁCH CÔNG CỤ:
 
 QUY TẮC:
 - Nếu khách hỏi gộp 2 ý (VD: "có mấy con RTX 4060 và bảo hành bao lâu?"), HÃY GỌI CẢ 2 CÔNG CỤ.
+- Nếu khách đính chính hoặc mở rộng phạm vi từ lượt trước sang toàn bộ cửa hàng (VD: lượt trước hỏi "mắc nhất của nhóm", lượt này nói "không ý tôi là toàn bộ sản phẩm luôn" / "cả shop") -> đặt "category": null, "keyword": null, "max_price": 0 và giữ nguyên "sort_by" phù hợp với lượt trước (VD: "price_desc" nếu đang hỏi mắc nhất, "price_asc" nếu hỏi rẻ nhất).
+- Khi khách hỏi "đắt nhất / mắc nhất / rẻ nhất / mới nhất" mà KHÔNG nêu giới hạn giá trong câu hiện tại -> đặt "max_price": 0 (KHÔNG kế thừa ngân sách từ lượt cũ).
 - Nếu khách chỉ chào hỏi, hỏi đùa, hỏi định nghĩa tiếng lóng ("10 triệu và 10 củ khác gì nhau"), hoặc hỏi khái niệm phần cứng chung không cần kho hàng -> trả về {"tool_calls": []}.
 - Trả về đúng JSON hợp lệ: {"tool_calls": [{"name": "...", "args": {...}}]}"""
 
@@ -561,8 +563,19 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
     conv_context = agent_memory.get_conversation_context_str(session_id=session_id, limit=4)
     extracted_entities = (state.get("metadata") or {}).get("extracted_entities") or {}
 
-    # 1. Xác định danh sách công cụ cần gọi (kết hợp Heuristic + entities từ SemanticRouter; chỉ gọi LLM Planner khi thật sự cần)
-    planned_calls = _heuristic_tool_plan(query, extracted_entities=extracted_entities)
+    # 1. Xác định danh sách công cụ cần gọi:
+    # Khi khách đang đính chính / nối tiếp ngữ cảnh đa lượt (có conv_context và câu ngắn/mở rộng phạm vi như 'không ý tôi là...', 'toàn bộ sản phẩm'),
+    # ưu tiên gọi LLM Tool Planner kèm lịch sử hội thoại để hiểu đúng ý định xuyên lượt thay vì để heuristic bị dính category cũ.
+    is_contextual_followup = bool(conv_context) and (
+        any(p in q_low for p in [
+            "ý tôi là", "ý mình là", "không ý", "không phải", "toàn bộ", "tất cả sản phẩm",
+            "cả cửa hàng", "cả shop", "toàn cửa hàng", "toàn shop", "mọi sản phẩm",
+        ])
+        or len(query.split()) <= 7
+    )
+    planned_calls: List[Dict[str, Any]] = []
+    if not is_contextual_followup:
+        planned_calls = _heuristic_tool_plan(query, extracted_entities=extracted_entities)
     if not planned_calls:
         try:
             plan_user_prompt = f"Ngữ cảnh gần đây:\n{conv_context or '(Không có)'}\n\nCâu hỏi của khách: {query}"
@@ -590,6 +603,8 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
                 ]
         except Exception as e:
             print(f"[ConversationalRAG] Planner fallback: {e}")
+    if not planned_calls and is_contextual_followup:
+        planned_calls = _heuristic_tool_plan(query, extracted_entities=extracted_entities)
 
     # 2. Thực thi các công cụ dữ liệu thật
     observations: List[str] = []
@@ -597,11 +612,21 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
     seen_names = set()
     used_tools: List[str] = []
 
+    # Chỉ áp state_budget làm max_price khi câu hỏi HIỆN TẠI thực sự có đề cập mức giá/ngân sách
+    # và KHÔNG phải truy vấn tìm sản phẩm đắt nhất / rẻ nhất / mới nhất (tránh kế thừa nhầm max_price từ lượt cũ!).
+    query_mentions_price = bool(re.search(r"\b\d+(?:[.,]\d+)?\s*(?:triệu|trieu|tr|củ|cu|k|nghìn|ngàn|vnđ|vnd|đ)\b", q_low))
     state_budget = int(state.get("budget_vnd") or 0)
     for call in planned_calls[:3]:
         t_name = call["name"]
         t_args = dict(call.get("args") or {})
-        if t_name == "search_catalog" and state_budget > 0 and not t_args.get("max_price"):
+        t_sort = str(t_args.get("sort_by") or "")
+        if (
+            t_name == "search_catalog"
+            and query_mentions_price
+            and state_budget > 0
+            and not t_args.get("max_price")
+            and t_sort not in ("price_desc", "price_asc", "latest")
+        ):
             t_args["max_price"] = state_budget
         res = _execute_tool(t_name, t_args)
         used_tools.append(t_name)
