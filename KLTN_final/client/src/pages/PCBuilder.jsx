@@ -139,6 +139,7 @@ export default function PCBuilder() {
   const [sidebarTab, setSidebarTab]           = useState('parts') // 'parts' | 'telemetry'
   const [selectedColor, setSelectedColor]     = useState('white')
   const [activePreset, setActivePreset]       = useState('flagship')
+  const [aiSavedBuild, setAiSavedBuild]       = useState(null)
   const [showGuideModal, setShowGuideModal]   = useState(false)
   const [showFpsModal, setShowFpsModal]       = useState(false)
   const { add } = useCart()
@@ -384,6 +385,7 @@ export default function PCBuilder() {
       if (Object.keys(rec).length > 0) {
         setGroupedProducts(updatedGrp)
         setSelected(rec)
+        setAiSavedBuild(rec)
         setActivePreset('custom_ai')
         return true
       }
@@ -670,14 +672,24 @@ export default function PCBuilder() {
           {/* Preset Selector Pills */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-semibold text-slate-400 mr-1 hidden xl:inline">Cấu hình mẫu:</span>
-            {activePreset === 'custom_ai' && (
-              <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-xs border border-cyan-400">
+            {aiSavedBuild && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelected(aiSavedBuild)
+                  setActivePreset('custom_ai')
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                  activePreset === 'custom_ai'
+                    ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-xs border-cyan-400'
+                    : 'bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border-cyan-300 dark:border-cyan-700 hover:bg-cyan-100 dark:hover:bg-cyan-900/50'
+                }`}
+              >
                 🤖 Gợi ý từ AI
-              </span>
+              </button>
             )}
             {[
               { key: 'flagship', label: 'Flagship RTX 4090' },
-              { key: 'dream_pc', label: '✨ Dream Watercooling' },
               { key: 'esport',   label: 'Esport 240Hz' },
               { key: 'creator',  label: '3D & AI Creator' },
             ].map((p) => {

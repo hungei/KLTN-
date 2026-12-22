@@ -2995,9 +2995,10 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                             remaining_budget -= price_diff
                             break
 
-        # Tự động tối ưu hóa theo Vector nhu cầu 4 chiều (CPU-F, PL2 Cooler, VRAM >= 12GB, RAM 32GB)
+        # Tự động tối ưu hóa theo Vector nhu cầu 4 chiều + Bộ tái phân bổ ngân sách cho ràng buộc tường minh (RAM 32GB, SSD 1TB...)
         owned_cats_ref = {categorize_owned_component(c) for c in (state.get("owned_components") or []) if categorize_owned_component(c)}
         fixed_cats_ref = set(user_fixed_comps.keys()) | owned_cats_ref
+        opt_report: Dict[str, Any] = {"locked_cats": set(), "tradeoffs": [], "unmet_constraints": []}
         try:
             from src.services.build_optimizer import apply_objective_refinements
             apply_objective_refinements(
@@ -3010,9 +3011,16 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
                 get_price_fn=_get_comp_price,
                 get_component_fn=get_component_by_name,
                 neo4j_query_fn=neo4j_db.execute_query,
+                report_out=opt_report,
             )
+            # Khóa các danh mục vừa nâng cấp theo yêu cầu khách để bước repair không hạ ngược lại
+            fixed_cats_ref = fixed_cats_ref | set(opt_report.get("locked_cats") or set())
         except Exception as _opt_err:
             print(f"[Refiner] Objective refinement warning: {_opt_err}")
+        cand["optimization_report"] = {
+            "tradeoffs": list(opt_report.get("tradeoffs") or []),
+            "unmet_constraints": list(opt_report.get("unmet_constraints") or []),
+        }
 
         # Tự động đồng bộ và sửa chữa toàn bộ xung đột phần cứng (4 quan hệ Neo4j) và ngân sách (1 lượt duy nhất)
         build = validate_and_repair_build(
@@ -3196,6 +3204,13 @@ def node_finalize_verdict(state: PCBuildState) -> Dict[str, Any]:
         if u_prefs.get("brand_preferences"):
             for bp_k, bp_v in u_prefs["brand_preferences"].items():
                 req_notes.append(f"- Hãng ưu tiên: {bp_k} = {bp_v.upper()}")
+        winner_opt_rep = (winner.get("optimization_report") or {}) if isinstance(winner, dict) else {}
+        for tr_note in (winner_opt_rep.get("tradeoffs") or []):
+            req_notes.append(f"- ĐÃ TÁI PHÂN BỔ NGÂN SÁCH THÀNH CÔNG: {tr_note} (hãy nêu rõ sự đánh đổi này cho khách).")
+        for unmet_note in (winner_opt_rep.get("unmet_constraints") or []):
+            req_notes.append(
+                f"- RÀNG BUỘC CHƯA ĐẠT ĐƯỢC (BẮT BUỘC BÁO TRUNG THỰC, TUYỆT ĐỐI KHÔNG NÓI 'ĐÃ CẬP NHẬT'): {unmet_note}"
+            )
         req_str = "\n".join(req_notes) if req_notes else "Không có yêu cầu linh kiện/hãng cố định."
 
         owned_note = (

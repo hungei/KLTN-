@@ -326,6 +326,238 @@ def evaluate_build_objective(
     }
 
 
+def extract_explicit_spec_constraints(user_query: str) -> Dict[str, int]:
+    """
+    Trích xuất các ràng buộc định lượng tường minh từ câu hỏi của khách hàng
+    (VD: 'muốn 32GB RAM', 'lên SSD 1TB', 'card 16GB VRAM') để khóa ưu tiên tái phân bổ ngân sách.
+    """
+    q = (user_query or "").lower()
+    constraints: Dict[str, int] = {}
+
+    # 1. Explicit RAM capacity (tránh nhầm với VRAM / GPU)
+    ram_m = re.search(
+        r"(?:\bram\s*(?:lên|len|tối\s*thiểu|>=|từ)?\s*(\d{2,3})\s*g(?:b)?\b|\b(\d{2,3})\s*g(?:b)?\s*ram\b)",
+        q,
+    )
+    if ram_m:
+        gb = int(ram_m.group(1) or ram_m.group(2) or 0)
+        if gb in (16, 24, 32, 48, 64, 96, 128):
+            constraints["min_ram_gb"] = gb
+
+    # 2. Explicit Storage capacity (SSD/NVMe/ổ cứng 512GB / 1TB / 2TB)
+    sto_m = re.search(
+        r"(?:(?:ssd|nvme|ổ\s*cứng|o\s*cung|storage)\s*(?:lên|len|>=|từ)?\s*(\d+(?:\.\d+)?)\s*(tb|gb)|\b(\d+(?:\.\d+)?)\s*(tb|gb)\s*(?:ssd|nvme|ổ\s*cứng))",
+        q,
+    )
+    if sto_m:
+        val = float(sto_m.group(1) or sto_m.group(3) or 0)
+        unit = (sto_m.group(2) or sto_m.group(4) or "gb").lower()
+        gb_val = int(round(val * 1000)) if unit == "tb" else int(round(val))
+        if gb_val >= 256:
+            constraints["min_storage_gb"] = gb_val
+
+    # 3. Explicit VRAM capacity
+    vram_m = re.search(
+        r"(?:\bvram\s*(?:>=|từ|lên)?\s*(\d{1,2})\s*g(?:b)?\b|\b(\d{1,2})\s*g(?:b)?\s*vram\b)",
+        q,
+    )
+    if vram_m:
+        vgb = int(vram_m.group(1) or vram_m.group(2) or 0)
+        if vgb in (8, 10, 12, 16, 20, 24):
+            constraints["min_vram_gb"] = vgb
+
+    return constraints
+
+
+def _extract_storage_gb(storage_name: str, storage_node: Optional[Dict[str, Any]] = None) -> int:
+    if storage_node and int(storage_node.get("capacity_gb") or 0) > 0:
+        return int(storage_node["capacity_gb"])
+    s = (storage_name or "").lower()
+    m_tb = re.search(r"\b(\d+)\s*tb\b", s)
+    if m_tb:
+        return int(m_tb.group(1)) * 1000
+    m_gb = re.search(r"\b(\d{3,4})\s*gb\b", s)
+    if m_gb:
+        return int(m_gb.group(1))
+    return 0
+
+
+def _reallocate_budget_for_upgrade(
+    build: Dict[str, str],
+    target_cat: str,
+    new_name: str,
+    new_price: int,
+    budget_vnd: int,
+    fixed: Set[str],
+    get_price_fn: Callable[[str], int],
+    get_component_fn: Callable[[str], Optional[Dict[str, Any]]],
+    neo4j_query_fn: Callable[[str, Dict[str, Any]], List[Dict[str, Any]]],
+    min_storage_gb: int = 0,
+) -> Tuple[bool, List[str], int]:
+    """
+    Bộ tái phân bổ ngân sách tổng quát (Priority-Driven Budget Reallocator):
+    Khi nâng cấp `target_cat` lên `new_name` (giá `new_price`) vượt trần `budget_vnd`,
+    tự động hạ cấp tuần tự các linh kiện phụ trợ không bị khóa (Case -> Cooler -> Storage -> PSU -> Mainboard -> CPU)
+    mà vẫn giữ nguyên 100% tương thích (Socket, DDR, PL2, PSU wattage, SSD) cho tới khi tổng giá <= budget_vnd.
+    Trả về: (success, tradeoff_notes, remaining_shortage_vnd).
+    """
+    cur_total = sum(get_price_fn(v) for v in build.values() if v)
+    cur_target_p = get_price_fn(build.get(target_cat) or "")
+    projected_total = cur_total - cur_target_p + new_price
+    if budget_vnd <= 0 or projected_total <= budget_vnd:
+        build[target_cat] = new_name
+        return True, [], 0
+
+    deficit = projected_total - budget_vnd
+    planned_swaps: Dict[str, str] = {target_cat: new_name}
+    swap_notes: List[str] = []
+    saved = 0
+
+    # Ngữ cảnh tương thích từ dàn máy hiện tại
+    cpu_node = get_component_fn(build.get("CPU") or "") or {}
+    mb_node = get_component_fn(build.get("Mainboard") or "") or {}
+    gpu_node = get_component_fn(build.get("GPU") or "") or {}
+    cpu_tdp = int(cpu_node.get("tdp_w") or cpu_node.get("tdp") or 65)
+    _, req_cooler_tier = estimate_cpu_real_pl2_w(build.get("CPU") or "", cpu_tdp)
+    req_psu_w = int(gpu_node.get("recommended_psu") or gpu_node.get("cong_suat_nguon_khuyen_nghi_w") or 550)
+    cpu_socket = str(cpu_node.get("socket") or mb_node.get("socket") or "").strip().lower()
+    mb_low = (build.get("Mainboard") or "").lower()
+    ddr_target = "ddr5" if ("ddr5" in mb_low or "d5" in mb_low) else "ddr4"
+
+    # Thứ tự hy sinh từ ít ảnh hưởng hiệu năng nhất -> nhiều nhất
+    sacrifice_order = ["Case", "Cooler", "Storage", "PSU", "Mainboard", "CPU"]
+
+    for cat in sacrifice_order:
+        if saved >= deficit:
+            break
+        if cat == target_cat or cat.lower() in fixed:
+            continue
+        cur_name = build.get(cat) or ""
+        if not cur_name:
+            continue
+        cur_p = get_price_fn(cur_name)
+        if cur_p <= 0:
+            continue
+
+        rows: List[Dict[str, Any]] = []
+        if cat == "Case":
+            rows = neo4j_query_fn(
+                """
+                MATCH (c:Case)
+                WHERE c.price_vnd IS NOT NULL AND c.price_vnd < $cur_p
+                  AND (c.stock IS NULL OR c.stock > 0)
+                  AND NOT toLower(c.name) CONTAINS 'quạt' AND NOT toLower(c.name) CONTAINS 'fan case'
+                RETURN c.name AS name, c.price_vnd AS price_vnd
+                ORDER BY c.price_vnd DESC
+                LIMIT 15
+                """,
+                {"cur_p": int(cur_p)},
+            ) or []
+        elif cat == "Cooler":
+            raw_rows = neo4j_query_fn(
+                """
+                MATCH (cl:Cooler)
+                WHERE cl.price_vnd IS NOT NULL AND cl.price_vnd < $cur_p
+                  AND (cl.stock IS NULL OR cl.stock > 0)
+                RETURN cl.name AS name, cl.price_vnd AS price_vnd
+                ORDER BY cl.price_vnd DESC
+                LIMIT 20
+                """,
+                {"cur_p": int(cur_p)},
+            ) or []
+            rows = [r for r in raw_rows if _is_strong_cooler(r["name"], int(r["price_vnd"]), req_cooler_tier)]
+        elif cat == "Storage":
+            raw_rows = neo4j_query_fn(
+                """
+                MATCH (s:Storage)
+                WHERE s.price_vnd IS NOT NULL AND s.price_vnd < $cur_p
+                  AND (s.stock IS NULL OR s.stock > 0)
+                RETURN s.name AS name, s.price_vnd AS price_vnd, coalesce(s.capacity_gb, 0) AS capacity_gb
+                ORDER BY s.price_vnd DESC
+                LIMIT 20
+                """,
+                {"cur_p": int(cur_p)},
+            ) or []
+            for r in raw_rows:
+                nm_low = r["name"].lower()
+                if budget_vnd >= 15_000_000 and ("hdd" in nm_low and "ssd" not in nm_low and "nvme" not in nm_low):
+                    continue
+                if min_storage_gb > 0 and _extract_storage_gb(r["name"], r) < min_storage_gb:
+                    continue
+                rows.append(r)
+        elif cat == "PSU":
+            rows = neo4j_query_fn(
+                """
+                MATCH (p:PSU)
+                WHERE p.price_vnd IS NOT NULL AND p.price_vnd < $cur_p
+                  AND (p.stock IS NULL OR p.stock > 0)
+                  AND coalesce(p.wattage, 0) >= $min_w
+                RETURN p.name AS name, p.price_vnd AS price_vnd
+                ORDER BY p.price_vnd DESC
+                LIMIT 15
+                """,
+                {"cur_p": int(cur_p), "min_w": int(req_psu_w)},
+            ) or []
+        elif cat == "Mainboard" and cpu_socket:
+            raw_rows = neo4j_query_fn(
+                """
+                MATCH (m:Mainboard)
+                WHERE m.price_vnd IS NOT NULL AND m.price_vnd < $cur_p
+                  AND (m.stock IS NULL OR m.stock > 0)
+                  AND toLower(coalesce(m.socket, '')) = $sock
+                RETURN m.name AS name, m.price_vnd AS price_vnd
+                ORDER BY m.price_vnd DESC
+                LIMIT 15
+                """,
+                {"cur_p": int(cur_p), "sock": cpu_socket},
+            ) or []
+            for r in raw_rows:
+                ml = r["name"].lower()
+                is_d5 = "ddr5" in ml or "d5" in ml
+                if (ddr_target == "ddr5" and is_d5) or (ddr_target == "ddr4" and not is_d5):
+                    rows.append(r)
+        elif cat == "CPU" and cpu_socket:
+            rows = neo4j_query_fn(
+                """
+                MATCH (c:CPU)
+                WHERE c.price_vnd IS NOT NULL AND c.price_vnd < $cur_p
+                  AND (c.stock IS NULL OR c.stock > 0)
+                  AND toLower(coalesce(c.socket, '')) = $sock
+                RETURN c.name AS name, c.price_vnd AS price_vnd
+                ORDER BY c.price_vnd DESC
+                LIMIT 15
+                """,
+                {"cur_p": int(cur_p), "sock": cpu_socket},
+            ) or []
+
+        if not rows:
+            continue
+
+        # Chọn phương án cắt giảm VỪA ĐỦ phần thiếu (ưu tiên giữ chất lượng cao nhất có thể thay vì tụt xuống món rẻ nhất)
+        need_more = deficit - saved
+        best_pick = None
+        for r in rows:
+            cand_save = cur_p - int(r["price_vnd"])
+            if cand_save >= need_more:
+                best_pick = r
+                break  # Vì rows đã ORDER BY price_vnd DESC nên bản ghi đầu tiên đạt >= need_more là bản tốt nhất!
+        if best_pick is None:
+            # Chưa đủ 1 mình -> lấy bản rẻ nhất trong danh sách hợp lệ để tích lũy sang bước tiếp theo
+            best_pick = rows[-1]
+
+        delta_save = cur_p - int(best_pick["price_vnd"])
+        if delta_save > 0:
+            planned_swaps[cat] = best_pick["name"]
+            saved += delta_save
+            swap_notes.append(f"{cat}: {cur_name} -> {best_pick['name']} (giảm {delta_save:,}đ)")
+
+    if saved >= deficit:
+        for k, v in planned_swaps.items():
+            build[k] = v
+        return True, swap_notes, 0
+    return False, [], max(0, deficit - saved)
+
+
 def apply_objective_refinements(
     build: Dict[str, str],
     budget_vnd: int,
@@ -336,13 +568,20 @@ def apply_objective_refinements(
     get_price_fn: Callable[[str], int],
     get_component_fn: Callable[[str], Optional[Dict[str, Any]]],
     neo4j_query_fn: Callable[[str, Dict[str, Any]], List[Dict[str, Any]]],
+    report_out: Optional[Dict[str, Any]] = None,
 ) -> List[str]:
     """
-    Bộ tự tái cân bằng theo Vector nhu cầu 4 chiều D (tôn trọng 100% fixed_cats và trần budget_vnd).
+    Bộ tự tái cân bằng theo Vector nhu cầu 4 chiều D + Tái phân bổ ngân sách cho ràng buộc tường minh của khách
+    (tôn trọng 100% fixed_cats và trần budget_vnd).
     """
     fixed = {c.lower() for c in (fixed_cats or set())}
     vec = infer_demand_vector(workload_type, user_query, workload_profile)
+    explicit = extract_explicit_spec_constraints(user_query)
     applied: List[str] = []
+    if report_out is not None:
+        report_out.setdefault("locked_cats", set())
+        report_out.setdefault("tradeoffs", [])
+        report_out.setdefault("unmet_constraints", [])
 
     def _total() -> int:
         return sum(get_price_fn(v) for k, v in build.items() if v)
@@ -417,32 +656,120 @@ def apply_objective_refinements(
                 build["GPU"] = best_g["name"]
                 applied.append(f"VRAM {cur_vram}GB -> {best_g.get('vram_gb', 12)}GB ({best_g['name']})")
 
-    # D. Nâng RAM lên 32GB Dual-Channel khi vector d_ram & ngân sách yêu cầu
+    # D. Nâng RAM lên 32GB/64GB Dual-Channel khi khách yêu cầu trực tiếp HOẶC vector d_ram & ngân sách yêu cầu
     ram_name = build.get("RAM") or ""
-    ram_target = 32 if ((budget_vnd >= 28_000_000 and vec.d_ram >= 0.65) or (budget_vnd >= 20_000_000 and vec.d_ram >= 0.85)) else 16
+    explicit_ram_gb = int(explicit.get("min_ram_gb") or 0)
+    auto_ram_target = 32 if ((budget_vnd >= 28_000_000 and vec.d_ram >= 0.65) or (budget_vnd >= 20_000_000 and vec.d_ram >= 0.85)) else 16
+    ram_target = max(explicit_ram_gb, auto_ram_target)
     if ram_name and ram_target >= 32 and "ram" not in fixed:
         ram_node = get_component_fn(ram_name)
         cur_ram_gb = _extract_ram_gb(ram_name, ram_node)
-        if 0 < cur_ram_gb < 32:
+        if 0 < cur_ram_gb < ram_target:
             cur_ram_p = get_price_fn(ram_name)
             max_ram_budget = max(cur_ram_p, budget_vnd - _total() + cur_ram_p)
             mb_low = (build.get("Mainboard") or "").lower()
             ddr_target = "ddr5" if ("ddr5" in mb_low or "d5" in mb_low or "ddr5" in ram_name.lower()) else "ddr4"
+            # Nếu là yêu cầu tường minh của khách (VD: '32GB RAM giữ nguyên 28tr'), tìm kit đạt chuẩn rẻ nhất trong kho
+            # kể cả khi vượt phần tiền dư hiện tại để kích hoạt Bộ tái phân bổ ngân sách (Trade-off Engine).
+            query_max_p = int(budget_vnd) if explicit_ram_gb >= 32 else int(max_ram_budget)
             rows = neo4j_query_fn(
                 """
                 MATCH (r:RAM)
                 WHERE r.price_vnd IS NOT NULL AND r.price_vnd <= $max_p
                   AND (r.stock IS NULL OR r.stock > 0)
                   AND toLower(r.name) CONTAINS $ddr
-                  AND (coalesce(r.capacity_gb, 0) >= 32 OR toLower(r.name) CONTAINS '32g' OR toLower(r.name) CONTAINS '2x16')
+                  AND (coalesce(r.capacity_gb, 0) >= $target_gb OR toLower(r.name) CONTAINS $gb_tag)
                 RETURN r.name AS name, r.price_vnd AS price_vnd
                 ORDER BY r.price_vnd ASC
                 LIMIT 5
                 """,
-                {"max_p": int(max_ram_budget), "ddr": ddr_target},
+                {
+                    "max_p": query_max_p,
+                    "ddr": ddr_target,
+                    "target_gb": int(ram_target),
+                    "gb_tag": f"{ram_target}g",
+                },
             ) or []
             if rows:
-                build["RAM"] = rows[0]["name"]
-                applied.append(f"RAM {cur_ram_gb}GB -> 32GB ({rows[0]['name']})")
+                target_ram = rows[0]
+                ok, swaps, shortage = _reallocate_budget_for_upgrade(
+                    build=build,
+                    target_cat="RAM",
+                    new_name=target_ram["name"],
+                    new_price=int(target_ram["price_vnd"]),
+                    budget_vnd=budget_vnd,
+                    fixed=fixed,
+                    get_price_fn=get_price_fn,
+                    get_component_fn=get_component_fn,
+                    neo4j_query_fn=neo4j_query_fn,
+                    min_storage_gb=int(explicit.get("min_storage_gb") or 0),
+                )
+                if ok:
+                    applied.append(f"RAM {cur_ram_gb}GB -> {ram_target}GB ({target_ram['name']})")
+                    fixed.add("ram")
+                    if report_out is not None:
+                        report_out["locked_cats"].add("RAM")
+                        if swaps:
+                            report_out["tradeoffs"].append(
+                                f"Đã nâng RAM lên {ram_target}GB ({target_ram['name']}) và tối ưu lại: " + "; ".join(swaps)
+                            )
+                        else:
+                            report_out["tradeoffs"].append(f"Đã nâng RAM lên {ram_target}GB ({target_ram['name']}) trong ngân sách.")
+                elif explicit_ram_gb >= 32 and report_out is not None:
+                    report_out["unmet_constraints"].append(
+                        f"Không thể nâng RAM lên {ram_target}GB ({target_ram['name']}) trong trần {budget_vnd:,} VND ngay cả sau khi tối ưu các linh kiện phụ trợ (còn thiếu tối thiểu {shortage:,} VND)."
+                    )
+            elif explicit_ram_gb >= 32 and report_out is not None:
+                report_out["unmet_constraints"].append(
+                    f"Kho hiện không có kit RAM {ram_target}GB chuẩn {ddr_target.upper()} còn hàng phù hợp."
+                )
+
+    # E. Nâng Storage lên 1TB/2TB nếu khách yêu cầu trực tiếp
+    explicit_sto_gb = int(explicit.get("min_storage_gb") or 0)
+    sto_name = build.get("Storage") or ""
+    if sto_name and explicit_sto_gb >= 500 and "storage" not in fixed:
+        sto_node = get_component_fn(sto_name)
+        cur_sto_gb = _extract_storage_gb(sto_name, sto_node)
+        if cur_sto_gb < explicit_sto_gb:
+            tb_tag = f"{explicit_sto_gb // 1000}tb" if explicit_sto_gb >= 1000 else f"{explicit_sto_gb}g"
+            rows = neo4j_query_fn(
+                """
+                MATCH (s:Storage)
+                WHERE s.price_vnd IS NOT NULL AND s.price_vnd <= $max_p
+                  AND (s.stock IS NULL OR s.stock > 0)
+                  AND (coalesce(s.capacity_gb, 0) >= $target_gb OR toLower(s.name) CONTAINS $tag)
+                RETURN s.name AS name, s.price_vnd AS price_vnd
+                ORDER BY s.price_vnd ASC
+                LIMIT 5
+                """,
+                {"max_p": int(budget_vnd), "target_gb": int(explicit_sto_gb), "tag": tb_tag},
+            ) or []
+            if rows:
+                target_sto = rows[0]
+                ok, swaps, shortage = _reallocate_budget_for_upgrade(
+                    build=build,
+                    target_cat="Storage",
+                    new_name=target_sto["name"],
+                    new_price=int(target_sto["price_vnd"]),
+                    budget_vnd=budget_vnd,
+                    fixed=fixed,
+                    get_price_fn=get_price_fn,
+                    get_component_fn=get_component_fn,
+                    neo4j_query_fn=neo4j_query_fn,
+                    min_storage_gb=explicit_sto_gb,
+                )
+                if ok:
+                    applied.append(f"Storage -> {target_sto['name']}")
+                    fixed.add("storage")
+                    if report_out is not None:
+                        report_out["locked_cats"].add("Storage")
+                        if swaps:
+                            report_out["tradeoffs"].append(
+                                f"Đã nâng ổ cứng lên {target_sto['name']} và tối ưu lại: " + "; ".join(swaps)
+                            )
+                elif report_out is not None:
+                    report_out["unmet_constraints"].append(
+                        f"Không thể nâng ổ cứng lên {target_sto['name']} trong trần {budget_vnd:,} VND (còn thiếu tối thiểu {shortage:,} VND)."
+                    )
 
     return applied
