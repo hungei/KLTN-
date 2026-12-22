@@ -563,71 +563,51 @@ def node_conversational_rag_handler(state: PCBuildState) -> Dict[str, Any]:
     conv_context = agent_memory.get_conversation_context_str(session_id=session_id, limit=4)
     extracted_entities = (state.get("metadata") or {}).get("extracted_entities") or {}
 
-    # 1. Xác định danh sách công cụ cần gọi:
-    # Khi khách đang đính chính / nối tiếp ngữ cảnh đa lượt (có conv_context và câu ngắn/mở rộng phạm vi như 'không ý tôi là...', 'toàn bộ sản phẩm'),
-    # ưu tiên gọi LLM Tool Planner kèm lịch sử hội thoại để hiểu đúng ý định xuyên lượt thay vì để heuristic bị dính category cũ.
-    is_contextual_followup = bool(conv_context) and (
-        any(p in q_low for p in [
-            "ý tôi là", "ý mình là", "không ý", "không phải", "toàn bộ", "tất cả sản phẩm",
-            "cả cửa hàng", "cả shop", "toàn cửa hàng", "toàn shop", "mọi sản phẩm",
-        ])
-        or len(query.split()) <= 7
-    )
+    # 1. LLM-First Structured Tool Planner (luôn đọc ngữ cảnh hội thoại gần nhất để hiểu mọi câu nối tiếp,
+    # đính chính, mở rộng phạm vi hay yêu cầu cảm tính mà không phụ thuộc danh sách từ khóa cứng).
+    # _heuristic_tool_plan chỉ chạy làm phương án dự phòng khi LLM Planner gặp lỗi mạng/timeout.
     planned_calls: List[Dict[str, Any]] = []
-    if not is_contextual_followup:
-        planned_calls = _heuristic_tool_plan(query, extracted_entities=extracted_entities)
-    if not planned_calls:
-        try:
-            plan_user_prompt = f"Ngữ cảnh gần đây:\n{conv_context or '(Không có)'}\n\nCâu hỏi của khách: {query}"
-            plan_resp = _call_groq_fast_text(
-                _TOOL_PLANNER_PROMPT,
-                plan_user_prompt,
-                max_tokens=300,
-                temperature=0.0,
-                json_mode=True,
-                timeout_seconds=6.0,
-            )
-            if not plan_resp:
-                from src.agents.definition import get_fast_llm
-                llm = get_fast_llm()
-                if llm:
-                    plan_resp = llm.call([
-                        {"role": "system", "content": _TOOL_PLANNER_PROMPT},
-                        {"role": "user", "content": plan_user_prompt},
-                    ])
-            parsed = _extract_json_object(plan_resp or "")
-            if parsed and isinstance(parsed.get("tool_calls"), list):
-                planned_calls = [
-                    tc for tc in parsed["tool_calls"][:3]
-                    if isinstance(tc, dict) and tc.get("name") in ("count_catalog", "search_catalog", "lookup_sku", "search_store_policy")
-                ]
-        except Exception as e:
-            print(f"[ConversationalRAG] Planner fallback: {e}")
-    if not planned_calls and is_contextual_followup:
+    planner_succeeded = False
+    try:
+        plan_user_prompt = f"Ngữ cảnh gần đây:\n{conv_context or '(Không có)'}\n\nCâu hỏi của khách: {query}"
+        plan_resp = _call_groq_fast_text(
+            _TOOL_PLANNER_PROMPT,
+            plan_user_prompt,
+            max_tokens=300,
+            temperature=0.0,
+            json_mode=True,
+            timeout_seconds=6.0,
+        )
+        if not plan_resp:
+            from src.agents.definition import get_fast_llm
+            llm = get_fast_llm()
+            if llm:
+                plan_resp = llm.call([
+                    {"role": "system", "content": _TOOL_PLANNER_PROMPT},
+                    {"role": "user", "content": plan_user_prompt},
+                ])
+        parsed = _extract_json_object(plan_resp or "")
+        if parsed and isinstance(parsed.get("tool_calls"), list):
+            planner_succeeded = True
+            planned_calls = [
+                tc for tc in parsed["tool_calls"][:3]
+                if isinstance(tc, dict) and tc.get("name") in ("count_catalog", "search_catalog", "lookup_sku", "search_store_policy")
+            ]
+    except Exception as e:
+        print(f"[ConversationalRAG] LLM Planner error, falling back to heuristic: {e}")
+
+    if not planner_succeeded:
         planned_calls = _heuristic_tool_plan(query, extracted_entities=extracted_entities)
 
-    # 2. Thực thi các công cụ dữ liệu thật
+    # 2. Thực thi các công cụ dữ liệu thật (tôn trọng hoàn toàn tham số max_price/category/sort_by do Tool Planner quyết định)
     observations: List[str] = []
     collected_products: List[Dict[str, Any]] = []
     seen_names = set()
     used_tools: List[str] = []
 
-    # Chỉ áp state_budget làm max_price khi câu hỏi HIỆN TẠI thực sự có đề cập mức giá/ngân sách
-    # và KHÔNG phải truy vấn tìm sản phẩm đắt nhất / rẻ nhất / mới nhất (tránh kế thừa nhầm max_price từ lượt cũ!).
-    query_mentions_price = bool(re.search(r"\b\d+(?:[.,]\d+)?\s*(?:triệu|trieu|tr|củ|cu|k|nghìn|ngàn|vnđ|vnd|đ)\b", q_low))
-    state_budget = int(state.get("budget_vnd") or 0)
     for call in planned_calls[:3]:
         t_name = call["name"]
         t_args = dict(call.get("args") or {})
-        t_sort = str(t_args.get("sort_by") or "")
-        if (
-            t_name == "search_catalog"
-            and query_mentions_price
-            and state_budget > 0
-            and not t_args.get("max_price")
-            and t_sort not in ("price_desc", "price_asc", "latest")
-        ):
-            t_args["max_price"] = state_budget
         res = _execute_tool(t_name, t_args)
         used_tools.append(t_name)
         if res.get("summary"):
