@@ -3033,9 +3033,11 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
             owned_categories=owned_cats_ref,
         )
         # Khóa cứng tuyệt đối các linh kiện khách đã chỉ định sau mọi bước repair
+        re_imposed = False
         for fc_cat, fc_name in user_fixed_comps.items():
-            if fc_name and fc_cat not in owned_cats_ref:
+            if fc_name and fc_cat not in owned_cats_ref and build.get(fc_cat) != fc_name:
                 build[fc_cat] = fc_name
+                re_imposed = True
         re_check = validate_pc_build_rules(
             cpu_name=build.get("CPU"),
             main_name=build.get("Mainboard"),
@@ -3045,6 +3047,27 @@ def node_refiner_adjust(state: PCBuildState) -> Dict[str, Any]:
             cooler_name=build.get("Cooler"),
             case_name=build.get("Case")
         )
+        # Nếu việc ghi đè CPU/Mainboard khách chỉ định tạo ra xung đột Socket/DDR (VD: CPU Intel LGA1700 vs Main AMD AM4),
+        # chạy lại 1 lượt repair với tập khóa bao gồm linh kiện khách chỉ định để đồng bộ lại 100% tương thích!
+        if re_imposed and not re_check.get("is_compatible"):
+            build = validate_and_repair_build(
+                build,
+                budget_ceiling,
+                workload_type=workload_type,
+                strategy=build_key,
+                fixed_categories=fixed_cats_ref | {k for k, v in user_fixed_comps.items() if v},
+                brand_preferences=brand_prefs,
+                owned_categories=owned_cats_ref,
+            )
+            re_check = validate_pc_build_rules(
+                cpu_name=build.get("CPU"),
+                main_name=build.get("Mainboard"),
+                ram_name=build.get("RAM"),
+                gpu_name=build.get("GPU"),
+                psu_name=build.get("PSU"),
+                cooler_name=build.get("Cooler"),
+                case_name=build.get("Case")
+            )
         cand["components"] = build
         cand["rule_check"] = re_check
         cand["total_price"] = _calculate_total_price(build)
