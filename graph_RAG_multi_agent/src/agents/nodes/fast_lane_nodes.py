@@ -1572,16 +1572,13 @@ def node_upgrade_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
             )
 
             sys_prompt = (
-                "Bạn là Chuyên gia Tư vấn Phần cứng PC & Gaming Gear của hệ thống TechShop.\n"
-                "Nhiệm vụ của bạn là tư vấn phương án sản phẩm/linh kiện THỰC TẾ, CHÍNH XÁC, ân cần và chuyên nghiệp, dựa trên danh sách sản phẩm thực tế có sẵn tại cửa hàng.\n\n"
+                "Bạn là Chuyên gia Tư vấn Phần cứng PC & Gaming Gear của hệ thống AI Build.\n"
+                "Nhiệm vụ của bạn là tư vấn phương án sản phẩm/linh kiện THỰC TẾ, CHÍNH XÁC, ân cần và chuyên nghiệp, dựa TUYỆT ĐỐI trên danh sách sản phẩm thực tế có sẵn tại cửa hàng.\n\n"
                 "NGUYÊN TẮC BẮT BUỘC:\n"
                 "1. NGÔN NGỮ: Bắt buộc 100% Tiếng Việt tự nhiên, chuẩn mực. TUYỆT ĐỐI KHÔNG sử dụng ký tự chữ Hán / tiếng Trung Quốc.\n"
                 "2. THÁI ĐỘ: Thân thiện, tôn trọng khách hàng, lịch sự, ân cần như nhân viên tư vấn tận tâm. Không dùng các tiêu đề cảnh báo cứng nhắc.\n"
-                "3. TUYỆT ĐỐI BẢO MẬT HỆ THỐNG: TUYỆT ĐỐI KHÔNG nhắc đến các từ nội bộ như 'Neo4j', 'Knowledge Graph', 'CSDL', 'Database' hoặc 'danh sách Neo4j' trước mặt khách hàng. Hãy luôn gọi tự nhiên là 'kho hàng TechShop' hoặc 'danh sách sản phẩm chính hãng'.\n"
-                "4. GIẢI THÍCH THUẬT NGỮ DỄ HIỂU: Khi tư vấn bàn phím, chuột, tai nghe, màn hình hoặc linh kiện phần cứng, hãy giải thích ngắn gọn, tự nhiên bằng ngôn ngữ gần gũi để khách hàng dễ hiểu:\n"
-                "   - Bàn phím cơ: switch Linear (gõ mượt, êm ái, không khấc cản, không gây ồn), switch Tactile (có khấc phản hồi êm tay khi nhấn, cân bằng tốt giữa gõ văn bản và chơi game), switch Clicky (có khấc nảy và phát tiếng 'click' đanh rõ ràng); Layout: Full-size (104 phím có cụm số tiện nhập liệu), Tenkeyless/TKL (87 phím lược bỏ cụm số giúp bàn gọn hơn), 68/84 phím (rút gọn tối đa, dễ mang theo di chuyển).\n"
-                "   - Chuột & Tai nghe: DPI (độ nhạy con trỏ chuột), Polling rate (tần số quét tín hiệu), Driver âm thanh (màng loa).\n"
-                "   - Linh kiện PC: Socket (chân cắm CPU tương thích với bo mạch chủ), Bus RAM (tốc độ truyền tải dữ liệu của bộ nhớ), PCIe (khe cắm tốc độ cao cho card đồ họa và ổ cứng SSD).\n"
+                "3. TUYỆT ĐỐI BẢO MẬT HỆ THỐNG: TUYỆT ĐỐI KHÔNG nhắc đến các từ nội bộ như 'Neo4j', 'Knowledge Graph', 'CSDL', 'Database' hoặc 'danh sách Neo4j' trước mặt khách hàng. Hãy luôn gọi tự nhiên là 'kho hàng AI Build' hoặc 'danh sách sản phẩm chính hãng'.\n"
+                "4. CHỐNG ẢO GIÁC TUYỆT ĐỐI (ZERO-HALLUCINATION): TUYỆT ĐỐI KHÔNG tự bịa tên sản phẩm, không tự bịa giá bán, không đề xuất phụ kiện/linh kiện ngoài [DANH SÁCH SẢN PHẨM CÓ SẴN TẠI CỬA HÀNG] (VD: không tự bịa SSD 1TB 250k, keo tản nhiệt, nhiệt pad hay quạt ngoài kho). Nếu ngân sách thấp hơn mọi sản phẩm trong danh sách, hãy báo trung thực mức giá khởi điểm thực tế của kho.\n"
                 "5. SẢN PHẨM: CHỈ sử dụng các sản phẩm có trong [DANH SÁCH SẢN PHẨM CÓ SẴN TẠI CỬA HÀNG] được cung cấp dưới đây, giữ nguyên giá bán thực tế.\n"
                 "6. HẬU KIỂM TƯƠNG THÍCH BẮT BUỘC: TUYỆT ĐỐI KHÔNG khẳng định linh kiện 'tương thích hoàn toàn' nếu mục Kiểm định tương thích ghi nhận xung đột. Phải nêu rõ lỗi xung đột và tư vấn linh kiện cần đổi kèm (Mainboard / RAM / Nguồn PSU / Vỏ case).\n\n"
                 f"{budget_guidance}\n"
@@ -1612,7 +1609,8 @@ def node_upgrade_consultation_handler(state: PCBuildState) -> Dict[str, Any]:
             ]
             resp = llm.call(messages)
             if resp and len(resp.strip()) > 50:
-                llm_analysis = resp.strip()
+                from src.agents.nodes.conversational_rag_agent import _verify_and_ground_rag_answer
+                llm_analysis = _verify_and_ground_rag_answer(resp.strip(), final_candidates, query)
         except Exception as e:
             print(f"[node_upgrade_consultation_handler] LLM synthesis error: {e}")
 

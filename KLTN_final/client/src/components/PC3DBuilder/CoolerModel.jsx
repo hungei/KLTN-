@@ -83,6 +83,63 @@ function TryxPanoramaPumpBlock({ rgbThemeKey = 'cyberpunk', isWhite = false }) {
   )
 }
 
+/** Clean, Centered PBR AIO Pump Block resting flush on the CPU IHS with 2 rotary 90° hose fittings */
+function StandardAioPumpBlock({ rgbThemeKey = 'cyberpunk', isWhite = false }) {
+  const theme = RGB_THEMES[rgbThemeKey] || RGB_THEMES.cyberpunk
+  const bodyColor = isWhite ? '#f1f5f9' : '#111622'
+  const capColor = isWhite ? '#e2e8f0' : '#0a0e16'
+  const fittingColor = isWhite ? '#cbd5e1' : '#334155'
+
+  return (
+    <group position={[0, 0, 0.01]}>
+      {/* Copper coldplate flush on CPU IHS */}
+      <mesh position={[0, 0, 0.008]} castShadow receiveShadow>
+        <boxGeometry args={[0.24, 0.24, 0.016]} />
+        <meshStandardMaterial color="#b87333" metalness={0.92} roughness={0.22} />
+      </mesh>
+      {/* Main CNC aluminum pump housing */}
+      <mesh position={[0, 0, 0.052]} castShadow receiveShadow>
+        <boxGeometry args={[0.22, 0.22, 0.076]} />
+        <meshStandardMaterial color={bodyColor} metalness={0.55} roughness={0.28} />
+      </mesh>
+      {/* Glossy infinity mirror face cap */}
+      <mesh position={[0, 0, 0.092]}>
+        <boxGeometry args={[0.19, 0.19, 0.008]} />
+        <meshStandardMaterial color={capColor} metalness={0.85} roughness={0.12} />
+      </mesh>
+      {/* Synchronized ARGB Ring */}
+      <mesh position={[0, 0, 0.097]}>
+        <ringGeometry args={[0.055, 0.072, 32]} />
+        <meshStandardMaterial
+          color={theme.primary}
+          emissive={theme.primary}
+          emissiveIntensity={Math.max(0.8, theme.intensity * 0.9)}
+          toneMapped={false}
+        />
+      </mesh>
+      {/* Center emblem pip */}
+      <mesh position={[0, 0, 0.097]}>
+        <circleGeometry args={[0.022, 24]} />
+        <meshStandardMaterial
+          color={theme.secondary || theme.primary}
+          emissive={theme.secondary || theme.primary}
+          emissiveIntensity={Math.max(0.6, theme.intensity * 0.6)}
+          toneMapped={false}
+        />
+      </mesh>
+      {/* Two 90-degree rotary barb fittings on the right side matching tube1/tube2 start points [0.11, ±0.035, 0.09] */}
+      <mesh position={[0.105, 0.035, 0.068]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.021, 0.021, 0.042, 16]} />
+        <meshStandardMaterial color={fittingColor} metalness={0.85} roughness={0.25} />
+      </mesh>
+      <mesh position={[0.105, -0.035, 0.068]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <cylinderGeometry args={[0.021, 0.021, 0.042, 16]} />
+        <meshStandardMaterial color={fittingColor} metalness={0.85} roughness={0.25} />
+      </mesh>
+    </group>
+  )
+}
+
 /**
  * Real Corsair iCUE H150i Elite 360mm AIO Liquid Cooler loaded directly from
  * /models/real/corsair_h150i_elitie_cpu_liquid_cooler.glb
@@ -178,17 +235,17 @@ function RealCorsairH150iAIO({
   // Placing radGroup at local [0.16, 0.50, 0.28] centers it cleanly under the top case ceiling (world Z ≈ -0.05).
   const radLocalPos = [0.16, 0.50, 0.28 - explode * 0.20]
 
-  // Route braided coolant hoses cleanly IN FRONT OF the RAM sticks (Z >= 0.28 over X ∈ [0.22..0.48])
-  // so tubes curve naturally from the pump rotary fittings up to the radiator barbs without ever clipping through RAM.
+  // Route braided coolant hoses cleanly FROM the pump rotary barb fittings ([0.11, ±0.035, 0.075])
+  // and IN FRONT OF the RAM sticks (Z >= 0.28 over X ∈ [0.22..0.48]) up to the radiator barbs.
   const tube1Points = [
-    [0.11,  0.035, 0.09 + explode * 0.25],
+    [0.11,  0.035, 0.075 + explode * 0.25],
     [0.24,  0.09 + explode * 0.10, 0.28 + explode * 0.20],
     [0.48,  0.22 + explode * 0.18, 0.35 + explode * 0.12],
     [0.70,  0.37 + explode * 0.28, 0.36 + explode * 0.06],
     [radLocalPos[0] + 0.66, radLocalPos[1] - 0.03, radLocalPos[2] + 0.08],
   ]
   const tube2Points = [
-    [0.11, -0.035, 0.09 + explode * 0.25],
+    [0.11, -0.035, 0.075 + explode * 0.25],
     [0.26,  0.01 + explode * 0.10, 0.31 + explode * 0.20],
     [0.52,  0.17 + explode * 0.18, 0.37 + explode * 0.12],
     [0.73,  0.34 + explode * 0.28, 0.30 + explode * 0.06],
@@ -199,12 +256,12 @@ function RealCorsairH150iAIO({
 
   return (
     <group>
-      {/* Pump Block on CPU Socket */}
+      {/* Pump Block centered flush on CPU Socket with rotary fittings matching hoses */}
       <group position={[0, 0, explode * 0.25]}>
         {isPanorama ? (
           <TryxPanoramaPumpBlock rgbThemeKey={rgbThemeKey} isWhite={isWhite} />
         ) : (
-          <primitive object={pumpGroup} />
+          <StandardAioPumpBlock rgbThemeKey={rgbThemeKey} isWhite={isWhite} />
         )}
       </group>
 
