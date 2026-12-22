@@ -174,24 +174,24 @@ function RealCorsairH150iAIO({
     return { pumpGroup: pWrapper, radGroup: rWrapper }
   }, [scene, isWhite, theme])
 
-  // CPU cooler PartShell is at world [-0.26, 0.44, -0.39].
-  // Placing radGroup at local [0.16, 0.50, 0.37] puts it at world [-0.10, 0.94, -0.02],
-  // tucked cleanly under the NZXT top interior ceiling (Y = 1.15) and never punching through the roof on explode!
-  const radLocalPos = [0.16, 0.50, 0.37 - explode * 0.22]
+  // CPU cooler PartShell sits on MB_POSITION Z = -0.37 (+0.040 = -0.33).
+  // Placing radGroup at local [0.16, 0.50, 0.28] centers it cleanly under the top case ceiling (world Z ≈ -0.05).
+  const radLocalPos = [0.16, 0.50, 0.28 - explode * 0.20]
 
-  // Connect braided hoses from the real pump fittings ([0.14, ±0.03, 0.05]) to the real radiator barb fittings
+  // Route braided coolant hoses cleanly IN FRONT OF the RAM sticks (Z >= 0.28 over X ∈ [0.22..0.48])
+  // so tubes curve naturally from the pump rotary fittings up to the radiator barbs without ever clipping through RAM.
   const tube1Points = [
-    [0.14,  0.035, 0.05 + explode * 0.25],
-    [0.32,  0.10 + explode * 0.12, 0.18 + explode * 0.18],
-    [0.54,  0.22 + explode * 0.22, 0.30 + explode * 0.12],
-    [0.72,  0.36 + explode * 0.35, 0.41 + explode * 0.06],
-    [radLocalPos[0] + 0.66, radLocalPos[1] - 0.03, radLocalPos[2] + 0.09],
+    [0.11,  0.035, 0.09 + explode * 0.25],
+    [0.24,  0.09 + explode * 0.10, 0.28 + explode * 0.20],
+    [0.48,  0.22 + explode * 0.18, 0.35 + explode * 0.12],
+    [0.70,  0.37 + explode * 0.28, 0.36 + explode * 0.06],
+    [radLocalPos[0] + 0.66, radLocalPos[1] - 0.03, radLocalPos[2] + 0.08],
   ]
   const tube2Points = [
-    [0.14, -0.035, 0.05 + explode * 0.25],
-    [0.35,  0.04 + explode * 0.12, 0.22 + explode * 0.18],
-    [0.58,  0.18 + explode * 0.22, 0.33 + explode * 0.12],
-    [0.75,  0.34 + explode * 0.35, 0.33 + explode * 0.06],
+    [0.11, -0.035, 0.09 + explode * 0.25],
+    [0.26,  0.01 + explode * 0.10, 0.31 + explode * 0.20],
+    [0.52,  0.17 + explode * 0.18, 0.37 + explode * 0.12],
+    [0.73,  0.34 + explode * 0.28, 0.30 + explode * 0.06],
     [radLocalPos[0] + 0.66, radLocalPos[1] - 0.03, radLocalPos[2] - 0.08],
   ]
 
