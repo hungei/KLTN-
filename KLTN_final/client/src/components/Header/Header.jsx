@@ -186,11 +186,11 @@ export default function Header() {
         className={`navbar ${scrolled ? 'navbar-scrolled' : 'navbar-top'}`}
       >
         <div className="page-container relative">
-          <div className="flex min-h-16 items-center gap-x-2 xl:gap-x-3">
+          <div className="flex min-h-16 items-center gap-x-1.5 xl:gap-x-2 2xl:gap-x-3">
 
             {/* ── Logo (AI BUILD — Smart PC Store & AI Advisor) ── */}
-            <Link to="/" className="group flex shrink-0 items-center gap-2">
-              <div className="relative h-9 w-9 rounded-xl xl:h-10 xl:w-10 overflow-hidden border border-cyan-500/40 shadow-sm bg-slate-950 shrink-0 group-hover:scale-105 transition-transform">
+            <Link to="/" className="group flex shrink-0 items-center gap-1.5 xl:gap-2">
+              <div className="relative h-9 w-9 rounded-xl 2xl:h-10 2xl:w-10 overflow-hidden border border-cyan-500/40 shadow-sm bg-slate-950 shrink-0 group-hover:scale-105 transition-transform">
                 <img
                   src={aiBuildLogo}
                   alt="AI BUILD — Smart PC Store & AI Advisor"
@@ -198,7 +198,7 @@ export default function Header() {
                 />
               </div>
               <div className="leading-tight hidden sm:block">
-                <span className="block text-base xl:text-lg font-extrabold text-white tracking-tight whitespace-nowrap">
+                <span className="block text-sm xl:text-base 2xl:text-lg font-extrabold text-white tracking-tight whitespace-nowrap">
                   AI <span className="text-brand-300">BUILD</span>
                 </span>
               </div>
@@ -214,13 +214,13 @@ export default function Header() {
                       <Link
                         to={to}
                         aria-current={active ? 'page' : undefined}
-                        className={`inline-flex min-h-9 xl:min-h-10 items-center gap-1 2xl:gap-1.5 whitespace-nowrap rounded-xl px-2.5 2xl:px-3 text-[13px] 2xl:text-sm font-semibold transition-all ${
+                        className={`inline-flex min-h-9 2xl:min-h-10 items-center gap-1 2xl:gap-1.5 whitespace-nowrap rounded-xl px-2 xl:px-2.5 2xl:px-3 text-xs xl:text-[13px] 2xl:text-sm font-semibold transition-all ${
                           active
                             ? 'bg-[#dbeafe] text-slate-900 dark:bg-blue-600 dark:text-white shadow-xs font-bold'
                             : 'text-slate-100 hover:bg-slate-700/70 hover:text-white'
                         }`}
                       >
-                        <Icon aria-hidden="true" className="h-4 w-4 2xl:h-[18px] 2xl:w-[18px] shrink-0" />
+                        <Icon aria-hidden="true" className="hidden min-[1420px]:inline-block h-4 w-4 2xl:h-[18px] 2xl:w-[18px] shrink-0" />
                         {label}
                       </Link>
                     </li>
@@ -235,15 +235,15 @@ export default function Header() {
               aria-label="Vòng quay Voucher & Quà tặng"
               title="Vòng quay Voucher & Quà tặng"
               onClick={() => window.dispatchEvent(new Event('openSpinWheel'))}
-              className="hidden sm:inline-flex h-9 w-9 xl:h-10 xl:w-10 shrink-0 items-center justify-center rounded-xl bg-[#F59E0B] text-slate-950 hover:bg-amber-400 shadow-sm transition-all hover:scale-105 active:scale-95"
+              className="hidden sm:inline-flex h-9 w-9 2xl:h-10 2xl:w-10 shrink-0 items-center justify-center rounded-xl bg-[#F59E0B] text-slate-950 hover:bg-amber-400 shadow-sm transition-all hover:scale-105 active:scale-95"
             >
-              <Gift aria-hidden="true" className="h-[18px] w-[18px] xl:h-5 xl:w-5" />
+              <Gift aria-hidden="true" className="h-[18px] w-[18px] 2xl:h-5 2xl:w-5" />
             </button>
 
             {/* ── 4. Thanh tìm kiếm (Search Bar) đặt bên PHẢI nút Quà ── */}
             <div
               ref={searchRef}
-              className="relative hidden sm:flex flex-1 min-w-[175px] max-w-[240px] xl:max-w-[280px] 2xl:max-w-[360px]"
+              className="relative hidden sm:flex flex-1 min-w-[140px] max-w-[200px] xl:max-w-[240px] 2xl:max-w-[340px]"
             >
               <form onSubmit={handleSearchSubmit} className="relative flex items-center w-full">
                 <input
@@ -253,7 +253,7 @@ export default function Header() {
                   ref={searchInputRef}
                   aria-label="Tìm sản phẩm"
                   placeholder="Tìm sản phẩm..."
-                  className="w-full h-10 rounded-xl bg-white text-slate-900 placeholder:text-slate-400 pl-3.5 pr-9 text-sm font-medium border border-indigo-200/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-400/30 shadow-xs outline-none transition-all"
+                  className="w-full h-9 2xl:h-10 rounded-xl bg-white text-slate-900 placeholder:text-slate-400 pl-3 pr-8 text-xs xl:text-sm font-medium border border-indigo-200/90 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-400/30 shadow-xs outline-none transition-all"
                   value={searchQuery}
                   onFocus={() => setSuggestionsOpen(true)}
                   onClick={() => setSuggestionsOpen(true)}
