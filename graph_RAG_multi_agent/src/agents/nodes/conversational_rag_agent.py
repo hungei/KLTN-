@@ -364,6 +364,20 @@ def _execute_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
                         + _format_products_block(comps_near)
                     ),
                 }
+        # Nếu tìm theo category + keyword mà không khớp (thường do LLM truyền kèm tính từ mô tả như 'êm', 'yên tĩnh', 'đẹp'...),
+        # tự động trả các mẫu thực tế trong cùng category để LLM tư vấn đúng hàng đang có thay vì báo 'hết hàng/không có'.
+        if cat and kw:
+            comps_cat = search_components_catalog(category=cat, keyword=None, max_price=max_price, sort_by=effective_sort, limit=limit)
+            if comps_cat:
+                return {
+                    "tool": "search_catalog",
+                    "found": True,
+                    "products": comps_cat,
+                    "summary": (
+                        f"Các mẫu {cat} thực tế hiện có trong kho AI Build (lọc rộng theo danh mục {cat} do từ khóa '{kw}' mang tính mô tả):\n"
+                        + _format_products_block(comps_cat)
+                    ),
+                }
         return {"tool": "search_catalog", "found": False, "products": [], "summary": f"Hiện tại trong kho AI Build không có sản phẩm nào khớp [{cat or ''} {kw or ''}]."}
 
     if name == "search_store_policy":

@@ -244,14 +244,27 @@ def search_components_catalog(
 
     if keyword and keyword.strip():
         kw_clean = keyword.strip().lower()
-        if kw_clean in ["aio", "nước", "nuoc", "liquid"]:
+        is_liquid_kw = (
+            kw_clean in ["aio", "nước", "nuoc", "liquid", "water", "tản nhiệt nước", "tan nhiet nuoc", "tản nước", "liquid cooler", "water cooler"]
+            or (category and category.strip().lower() == "cooler" and any(t in kw_clean for t in ["aio", "nước", "nuoc", "liquid", "water"]))
+        )
+        is_air_kw = (
+            kw_clean in ["khí", "khi", "air", "tản nhiệt khí", "tan nhiet khi", "tản khí", "tan khi", "air cooler"]
+            or (category and category.strip().lower() == "cooler" and any(t in kw_clean for t in ["khí", "khi", "air"]))
+        )
+        if is_liquid_kw:
             where_clauses.append(
                 "(toLower(n.name) CONTAINS 'aio' OR toLower(n.name) CONTAINS 'liquid' OR "
-                "toLower(n.name) CONTAINS 'nước' OR toLower(coalesce(n.cooler_type, '')) CONTAINS 'liquid')"
+                "toLower(n.name) CONTAINS 'nước' OR toLower(n.name) CONTAINS 'water' OR "
+                "toLower(coalesce(n.cooler_type, '')) CONTAINS 'liquid')"
             )
-        elif kw_clean in ["khí", "khi", "air"]:
+        elif is_air_kw:
             where_clauses.append(
-                "(toLower(n.name) CONTAINS 'khí' OR toLower(coalesce(n.cooler_type, '')) CONTAINS 'air')"
+                "(toLower(n.name) CONTAINS 'khí' OR toLower(coalesce(n.cooler_type, '')) CONTAINS 'air' OR "
+                "(NOT (toLower(n.name) CONTAINS 'aio' OR toLower(n.name) CONTAINS 'liquid' OR "
+                "toLower(n.name) CONTAINS 'nước' OR toLower(n.name) CONTAINS 'water' OR "
+                "toLower(n.name) CONTAINS 'fan case' OR toLower(n.name) CONTAINS 'quạt case' OR "
+                "toLower(coalesce(n.cooler_type, '')) CONTAINS 'liquid')))"
             )
         elif kw_clean == "ddr5":
             where_clauses.append(
