@@ -13,6 +13,7 @@ Kiến trúc Master Graph:
 
 from __future__ import annotations
 
+import re
 from typing import Dict, Any, List, Optional
 
 # Cache compiled StateGraph singletons để tránh compile lại trên mỗi request
@@ -217,11 +218,12 @@ def run_langgraph_observatory_trace(user_query: str, budget_vnd: int = 0) -> Dic
                 })
         comp_diffs[cand_key] = diffs
 
-    # Tính điểm toàn diện để xác định winner
+    # Tính điểm toàn diện để xác định winner (chuẩn hóa về thang 0-100 để khớp hiển thị /100 trên Observatory)
     effective_b = wp.get("budget_vnd", budget_vnd) or budget_vnd
     scores = {}
     for k, v in (s3.get("proposals") or {}).items():
-        scores[k] = round(_calculate_holistic_score(v, wp, effective_b), 2)
+        raw_sc = float(_calculate_holistic_score(v, wp, effective_b) or 0.0)
+        scores[k] = round(raw_sc * 10.0, 1) if raw_sc <= 10.0 else round(raw_sc, 1)
 
     sorted_scores = sorted(scores.items(), key=lambda x: x[1], reverse=True)
     winner_key = sorted_scores[0][0] if sorted_scores else "performance"
@@ -278,7 +280,17 @@ def run_langgraph_observatory_trace(user_query: str, budget_vnd: int = 0) -> Dic
         + f"👉 KẾT LUẬN KIỂM TOÁN: Quyết định điều hướng: {route_decision.upper()}! Yêu cầu Refiner hoán đổi linh kiện khắc phục lỗi và tái cân bằng ngân sách!"
     )
 
-    win_p = refined_proposals.get(winner_key, {}).get("total_price", 0)
+    win_p = int(refined_proposals.get(winner_key, {}).get("total_price") or 0)
+    # Đồng bộ 100% tổng giá với bảng chính thức trong final_output (tránh lệch nếu finalize_verdict có điều chỉnh hậu kỳ)
+    final_out_str = str(s4.get("final_output") or "")
+    m_tot = re.search(r"TỔNG\s+CỘNG[^|\n]*\|[^|\n]*\|[^|\n]*?([\d.,]+)\s*(?:VND|VNĐ)", final_out_str, flags=re.IGNORECASE)
+    if m_tot:
+        try:
+            parsed_tot = int(re.sub(r"[^\d]", "", m_tot.group(1)))
+            if parsed_tot > 0:
+                win_p = parsed_tot
+        except Exception:
+            pass
     win_sav = max(0, effective_b - win_p)
     refiner_actions = []
     for d in comp_diffs.get(winner_key, []):
